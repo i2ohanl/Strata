@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A637A86C304DCCBF0049773F /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A637A86B304DCCBF0049773F /* GRDB */; };
+		A637A86E304DCCC80049773F /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A637A86D304DCCC80049773F /* GRDB */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		A637A856304DC5E70049773F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -39,6 +44,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A637A86C304DCCBF0049773F /* GRDB in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -46,6 +52,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A637A86E304DCCC80049773F /* GRDB in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -57,6 +64,7 @@
 			children = (
 				A637A842304DC41A0049773F /* CalendarApp */,
 				A637A853304DC5E70049773F /* CalendarAppTests */,
+				A637A86A304DCCBF0049773F /* Frameworks */,
 				A637A841304DC41A0049773F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -68,6 +76,13 @@
 				A637A852304DC5E60049773F /* CalendarAppTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A637A86A304DCCBF0049773F /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -90,6 +105,7 @@
 			);
 			name = CalendarApp;
 			packageProductDependencies = (
+				A637A86B304DCCBF0049773F /* GRDB */,
 			);
 			productName = CalendarApp;
 			productReference = A637A840304DC41A0049773F /* CalendarApp.app */;
@@ -113,6 +129,7 @@
 			);
 			name = CalendarAppTests;
 			packageProductDependencies = (
+				A637A86D304DCCC80049773F /* GRDB */,
 			);
 			productName = CalendarAppTests;
 			productReference = A637A852304DC5E60049773F /* CalendarAppTests.xctest */;
@@ -146,6 +163,9 @@
 			);
 			mainGroup = A637A837304DC41A0049773F;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A637A869304DCB730049773F /* XCRemoteSwiftPackageReference "GRDB" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A637A841304DC41A0049773F /* Products */;
 			projectDirPath = "";
@@ -447,6 +467,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		A637A869304DCB730049773F /* XCRemoteSwiftPackageReference "GRDB" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/groue/GRDB.swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.11.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A637A86B304DCCBF0049773F /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A637A869304DCB730049773F /* XCRemoteSwiftPackageReference "GRDB" */;
+			productName = GRDB;
+		};
+		A637A86D304DCCC80049773F /* GRDB */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A637A869304DCB730049773F /* XCRemoteSwiftPackageReference "GRDB" */;
+			productName = GRDB;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A637A838304DC41A0049773F /* Project object */;
 }
