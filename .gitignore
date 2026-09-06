@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Xcode build products
+build/
+DerivedData/
+
+# Xcode per-user state (xcshareddata/ is deliberately NOT ignored --
+# shared schemes must survive a clean clone)
+*.xcuserstate
+xcuserdata/
+
+# Swift Package Manager
+.swiftpm/
+.build/
