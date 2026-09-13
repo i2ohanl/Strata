@@ -9,9 +9,22 @@ import SwiftUI
 
 @main
 struct CalendarAppApp: App {
+    @State private var projectStore: ProjectStore
+
+    init() {
+        // A local-first app with no database has nothing to show; failing
+        // loudly here beats a blank window that silently drops every write.
+        do {
+            _projectStore = State(initialValue: try ProjectStore(database: try AppDatabase.onDisk()))
+        } catch {
+            fatalError("Could not open the calendar database: \(error)")
+        }
+    }
+
     var body: some Scene {
         WindowGroup("Calendar") {
             ContentView()
+                .environment(projectStore)
         }
     }
 }

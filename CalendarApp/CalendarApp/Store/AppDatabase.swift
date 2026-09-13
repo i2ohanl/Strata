@@ -56,6 +56,20 @@ nonisolated struct AppDatabase {
         try AppDatabase(DatabaseQueue())
     }
 
+    // MARK: - Settings
+
+    /// The constant local owner seeded by the v1 migration (§3).
+    func ownerID() throws -> UUID {
+        try dbQueue.read { db in
+            let value = try String.fetchOne(
+                db, sql: "SELECT value FROM settings WHERE key = 'owner_id'")
+            guard let value, let uuid = UUID(uuidString: value) else {
+                throw DatabaseError(message: "settings.owner_id is missing or not a UUID")
+            }
+            return uuid
+        }
+    }
+
     // MARK: - Migrations
 
     static let migrator: DatabaseMigrator = {
