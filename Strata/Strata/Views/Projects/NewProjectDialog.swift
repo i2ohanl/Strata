@@ -77,12 +77,12 @@ struct NewProjectDialog: View {
                 Spacer()
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.cancelAction)
+                    .buttonStyle(HoverButtonStyle())
                 Button("Create", action: create)
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(HoverButtonStyle(prominent: true))
                     .disabled(!canCreate)
             }
-            .controlSize(.large)
         }
         .padding(20)
         .frame(width: 420)
@@ -98,6 +98,7 @@ struct NewProjectDialog: View {
                 .fill(Color(color.assetName))
                 .overlay(Circle().strokeBorder(.black.opacity(0.15)))
                 .frame(width: 28, height: 28)
+                .swatchRing(.hover)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Colour")
@@ -136,6 +137,39 @@ private extension View {
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
                     .strokeBorder(focused ? AnyShapeStyle(.tint) : AnyShapeStyle(.gray.opacity(0.45))))
+            // `.plain` also loses the system I-beam over the padded box, so
+            // set it ourselves for the whole drawn field, not just the text.
+            .onHover { hovering in
+                if hovering { NSCursor.iBeam.push() } else { NSCursor.pop() }
+            }
+    }
+}
+
+/// The ring drawn just outside a colour swatch. `.selected` is always on;
+/// `.hover` is the same ring, fainter, and only while the pointer is over it.
+private enum SwatchRing { case selected, hover }
+
+private struct SwatchRingModifier: ViewModifier {
+    let ring: SwatchRing
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if ring == .selected || isHovered {
+                    Circle()
+                        .strokeBorder(ring == .selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary),
+                                      lineWidth: 2)
+                        .padding(-3)
+                }
+            }
+            .onHover { isHovered = $0 }
+    }
+}
+
+private extension View {
+    func swatchRing(_ ring: SwatchRing) -> some View {
+        modifier(SwatchRingModifier(ring: ring))
     }
 }
 
@@ -154,13 +188,7 @@ struct PalettePicker: View {
                     Circle()
                         .fill(Color(swatch.assetName))
                         .frame(width: 28, height: 28)
-                        .overlay {
-                            if swatch == selection {
-                                Circle()
-                                    .strokeBorder(.primary, lineWidth: 2)
-                                    .padding(-3)
-                            }
-                        }
+                        .swatchRing(swatch == selection ? .selected : .hover)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(describing: swatch))

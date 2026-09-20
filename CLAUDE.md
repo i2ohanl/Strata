@@ -1,4 +1,4 @@
-# CLAUDE.md — Calendar App
+# CLAUDE.md — Strata
 
 Context brief for coding agents. Read this before proposing or writing anything.
 
@@ -180,7 +180,7 @@ Deliberately omitted:
 ### Schema
 
 ```sql
--- Calendar App — v1 SQLite schema
+-- Strata — v1 SQLite schema
 -- Single-user, local-only. Sync/users/auth deferred to v2.
 
 PRAGMA foreign_keys = ON;

@@ -45,7 +45,7 @@ struct ProjectSidebar: View {
                 Label("New Project", systemImage: "plus")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(HoverButtonStyle())
             .padding(10)
         }
         .onAppear(perform: load)
