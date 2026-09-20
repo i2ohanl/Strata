@@ -1,6 +1,6 @@
 //
 //  ProjectSidebar.swift
-//  CalendarApp
+//  Strata
 //
 
 import SwiftUI

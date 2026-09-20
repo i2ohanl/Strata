@@ -1,6 +1,6 @@
 //
 //  AppDatabase.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation
@@ -42,11 +42,11 @@ nonisolated struct AppDatabase {
                  in: .userDomainMask,
                  appropriateFor: nil,
                  create: true)
-            .appendingPathComponent("CalendarApp", isDirectory: true)
+            .appendingPathComponent("Strata", isDirectory: true)
 
         try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
 
-        let url = folder.appendingPathComponent("calendar.sqlite")
+        let url = folder.appendingPathComponent("strata.sqlite")
         return try AppDatabase(DatabaseQueue(path: url.path))
     }
 

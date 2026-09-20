@@ -1,6 +1,6 @@
 //
 //  Block.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

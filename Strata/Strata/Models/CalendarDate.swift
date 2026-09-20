@@ -1,6 +1,6 @@
 //
 //  CalendarDate.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

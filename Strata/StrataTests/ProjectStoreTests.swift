@@ -1,12 +1,12 @@
 //
 //  ProjectStoreTests.swift
-//  CalendarAppTests
+//  StrataTests
 //
 
 import Foundation
 import GRDB
 import Testing
-@testable import CalendarApp
+@testable import Strata
 
 @MainActor
 struct ProjectStoreTests {

@@ -1,6 +1,6 @@
 //
 //  BlockTime.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

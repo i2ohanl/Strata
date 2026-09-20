@@ -1,6 +1,6 @@
 //
 //  ProjectStore.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

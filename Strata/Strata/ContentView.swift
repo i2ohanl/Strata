@@ -1,6 +1,6 @@
 //
 //  ContentView.swift
-//  CalendarApp
+//  Strata
 //
 //  Created by Rohan Lingeri on 07/09/26.
 //

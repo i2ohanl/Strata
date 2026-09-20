@@ -1,6 +1,6 @@
 //
 //  ClockTime.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

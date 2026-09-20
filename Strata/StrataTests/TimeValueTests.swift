@@ -1,11 +1,11 @@
 //
 //  TimeValueTests.swift
-//  CalendarAppTests
+//  StrataTests
 //
 
 import Foundation
 import Testing
-@testable import CalendarApp
+@testable import Strata
 
 struct CalendarDateTests {
 

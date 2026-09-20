@@ -1,12 +1,12 @@
 //
 //  AppDatabaseTests.swift
-//  CalendarAppTests
+//  StrataTests
 //
 
 import Foundation
 import GRDB
 import Testing
-@testable import CalendarApp
+@testable import Strata
 
 /// Proves the CLAUDE.md §5 schema reaches SQLite as written, and that the
 /// constraints it relies on are actually live.

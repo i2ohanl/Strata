@@ -1,6 +1,6 @@
 //
 //  TimeZoneID.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

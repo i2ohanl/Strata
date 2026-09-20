@@ -1,6 +1,6 @@
 //
 //  BlockRecord.swift
-//  CalendarApp
+//  Strata
 //
 
 import Foundation

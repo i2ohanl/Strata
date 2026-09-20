@@ -1,11 +1,11 @@
 //
 //  BlockTests.swift
-//  CalendarAppTests
+//  StrataTests
 //
 
 import Foundation
 import Testing
-@testable import CalendarApp
+@testable import Strata
 
 /// Decodes the encoded form back into a plain dictionary, so tests can assert
 /// on which keys are present — §4's placed/unplaced distinction is carried by

@@ -1,6 +1,6 @@
 //
 //  NewProjectDialog.swift
-//  CalendarApp
+//  Strata
 //
 
 import SwiftUI

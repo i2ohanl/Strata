@@ -1,13 +1,13 @@
 //
-//  CalendarAppTests.swift
-//  CalendarAppTests
+//  StrataTests.swift
+//  StrataTests
 //
 //  Created by Rohan Lingeri on 07/09/26.
 //
 
 import Testing
 
-struct CalendarAppTests {
+struct StrataTests {
 
     @Test func example() async throws {
         // Write your test here and use APIs like `#expect(...)` to check expected conditions.

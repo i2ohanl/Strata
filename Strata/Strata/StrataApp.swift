@@ -1,6 +1,6 @@
 //
-//  CalendarAppApp.swift
-//  CalendarApp
+//  StrataApp.swift
+//  Strata
 //
 //  Created by Rohan Lingeri on 07/09/26.
 //
@@ -8,7 +8,7 @@
 import SwiftUI
 
 @main
-struct CalendarAppApp: App {
+struct StrataApp: App {
     @State private var projectStore: ProjectStore
 
     init() {

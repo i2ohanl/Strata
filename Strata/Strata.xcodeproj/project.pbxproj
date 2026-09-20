@@ -17,24 +17,24 @@
 			containerPortal = A637A838304DC41A0049773F /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = A637A83F304DC41A0049773F;
-			remoteInfo = CalendarApp;
+			remoteInfo = Strata;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		A637A840304DC41A0049773F /* CalendarApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CalendarApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A637A852304DC5E60049773F /* CalendarAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CalendarAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A637A840304DC41A0049773F /* Strata.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Strata.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A637A852304DC5E60049773F /* StrataTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StrataTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		A637A842304DC41A0049773F /* CalendarApp */ = {
+		A637A842304DC41A0049773F /* Strata */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CalendarApp;
+			path = Strata;
 			sourceTree = "<group>";
 		};
-		A637A853304DC5E70049773F /* CalendarAppTests */ = {
+		A637A853304DC5E70049773F /* StrataTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = CalendarAppTests;
+			path = StrataTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -62,8 +62,8 @@
 		A637A837304DC41A0049773F = {
 			isa = PBXGroup;
 			children = (
-				A637A842304DC41A0049773F /* CalendarApp */,
-				A637A853304DC5E70049773F /* CalendarAppTests */,
+				A637A842304DC41A0049773F /* Strata */,
+				A637A853304DC5E70049773F /* StrataTests */,
 				A637A86A304DCCBF0049773F /* Frameworks */,
 				A637A841304DC41A0049773F /* Products */,
 			);
@@ -72,8 +72,8 @@
 		A637A841304DC41A0049773F /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				A637A840304DC41A0049773F /* CalendarApp.app */,
-				A637A852304DC5E60049773F /* CalendarAppTests.xctest */,
+				A637A840304DC41A0049773F /* Strata.app */,
+				A637A852304DC5E60049773F /* StrataTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -88,9 +88,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		A637A83F304DC41A0049773F /* CalendarApp */ = {
+		A637A83F304DC41A0049773F /* Strata */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A637A84B304DC41B0049773F /* Build configuration list for PBXNativeTarget "CalendarApp" */;
+			buildConfigurationList = A637A84B304DC41B0049773F /* Build configuration list for PBXNativeTarget "Strata" */;
 			buildPhases = (
 				A637A83C304DC41A0049773F /* Sources */,
 				A637A83D304DC41A0049773F /* Frameworks */,
@@ -101,19 +101,19 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A637A842304DC41A0049773F /* CalendarApp */,
+				A637A842304DC41A0049773F /* Strata */,
 			);
-			name = CalendarApp;
+			name = Strata;
 			packageProductDependencies = (
 				A637A86B304DCCBF0049773F /* GRDB */,
 			);
-			productName = CalendarApp;
-			productReference = A637A840304DC41A0049773F /* CalendarApp.app */;
+			productName = Strata;
+			productReference = A637A840304DC41A0049773F /* Strata.app */;
 			productType = "com.apple.product-type.application";
 		};
-		A637A851304DC5E60049773F /* CalendarAppTests */ = {
+		A637A851304DC5E60049773F /* StrataTests */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = A637A858304DC5E70049773F /* Build configuration list for PBXNativeTarget "CalendarAppTests" */;
+			buildConfigurationList = A637A858304DC5E70049773F /* Build configuration list for PBXNativeTarget "StrataTests" */;
 			buildPhases = (
 				A637A84E304DC5E60049773F /* Sources */,
 				A637A84F304DC5E60049773F /* Frameworks */,
@@ -125,14 +125,14 @@
 				A637A857304DC5E70049773F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
-				A637A853304DC5E70049773F /* CalendarAppTests */,
+				A637A853304DC5E70049773F /* StrataTests */,
 			);
-			name = CalendarAppTests;
+			name = StrataTests;
 			packageProductDependencies = (
 				A637A86D304DCCC80049773F /* GRDB */,
 			);
-			productName = CalendarAppTests;
-			productReference = A637A852304DC5E60049773F /* CalendarAppTests.xctest */;
+			productName = StrataTests;
+			productReference = A637A852304DC5E60049773F /* StrataTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
@@ -154,7 +154,7 @@
 					};
 				};
 			};
-			buildConfigurationList = A637A83B304DC41A0049773F /* Build configuration list for PBXProject "CalendarApp" */;
+			buildConfigurationList = A637A83B304DC41A0049773F /* Build configuration list for PBXProject "Strata" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -171,8 +171,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				A637A83F304DC41A0049773F /* CalendarApp */,
-				A637A851304DC5E60049773F /* CalendarAppTests */,
+				A637A83F304DC41A0049773F /* Strata */,
+				A637A851304DC5E60049773F /* StrataTests */,
 			);
 		};
 /* End PBXProject section */
@@ -214,7 +214,7 @@
 /* Begin PBXTargetDependency section */
 		A637A857304DC5E70049773F /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = A637A83F304DC41A0049773F /* CalendarApp */;
+			target = A637A83F304DC41A0049773F /* Strata */;
 			targetProxy = A637A856304DC5E70049773F /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -356,7 +356,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.CalendarApp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.Strata;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -386,7 +386,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.CalendarApp;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.Strata;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -406,14 +406,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.CalendarAppTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.StrataTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CalendarApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CalendarApp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Strata.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Strata";
 			};
 			name = Debug;
 		};
@@ -425,21 +425,21 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.CalendarAppTests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.rohan.StrataTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CalendarApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/CalendarApp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Strata.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Strata";
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		A637A83B304DC41A0049773F /* Build configuration list for PBXProject "CalendarApp" */ = {
+		A637A83B304DC41A0049773F /* Build configuration list for PBXProject "Strata" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A637A849304DC41B0049773F /* Debug */,
@@ -448,7 +448,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A637A84B304DC41B0049773F /* Build configuration list for PBXNativeTarget "CalendarApp" */ = {
+		A637A84B304DC41B0049773F /* Build configuration list for PBXNativeTarget "Strata" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A637A84C304DC41B0049773F /* Debug */,
@@ -457,7 +457,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		A637A858304DC5E70049773F /* Build configuration list for PBXNativeTarget "CalendarAppTests" */ = {
+		A637A858304DC5E70049773F /* Build configuration list for PBXNativeTarget "StrataTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				A637A859304DC5E70049773F /* Debug */,

@@ -1,12 +1,12 @@
 //
 //  BlockRecordTests.swift
-//  CalendarAppTests
+//  StrataTests
 //
 
 import Foundation
 import GRDB
 import Testing
-@testable import CalendarApp
+@testable import Strata
 
 /// The row <-> `Block` translation, exercised through a real in-memory table
 /// so the JSON it writes has also passed the schema's `json_valid` checks.

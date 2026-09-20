@@ -1,6 +1,6 @@
 //
 //  Color+Stored.swift
-//  CalendarApp
+//  Strata
 //
 
 import SwiftUI
