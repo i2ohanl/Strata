@@ -5,29 +5,41 @@
 
 import SwiftUI
 
-/// A project opened from the sidebar (§4, "Project surface"). For now only
-/// the header: title and description on the left, last-updated and delete on
-/// the right. The body — the project's events, tasks, clouds and notes —
-/// comes later and is left empty.
+/// A project opened from the sidebar (§4, "Project surface"). The header —
+/// title and description on the left, last-updated and delete on the right —
+/// sits over a split body: the project's content blocks on the left, and on
+/// the right its calendar blocks, which come later and are left empty.
 ///
 /// There is no "created" date: §5 dropped `created_at`, and nothing else
 /// stored can recover it.
 struct ProjectPage: View {
+    @Environment(ProjectStore.self) private var store
+
     let project: Block
     var onEdit: () -> Void
     var onDelete: () throws -> Void
 
     @State private var isConfirmingDelete = false
     @State private var deleteError: String?
+    @State private var contentBlocks: [Block] = []
+    @State private var loadError: String?
 
     var body: some View {
         if case let .project(content) = project.kind {
             VStack(spacing: 0) {
                 header(content)
                 Divider()
-                Spacer()
+                HStack(spacing: 0) {
+                    contentSide
+                    Divider()
+                    // The calendar blocks — events, tasks, clouds — go here
+                    // next; for now the column only holds its place.
+                    Color.clear
+                        .frame(width: 320)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task(id: project.children) { loadContent() }
             .alert("Delete “\(content.title)”?", isPresented: $isConfirmingDelete) {
                 Button("Delete Project", role: .destructive, action: delete)
                 Button("Cancel", role: .cancel) {}
@@ -95,6 +107,28 @@ struct ProjectPage: View {
         }
     }
 
+    @ViewBuilder
+    private var contentSide: some View {
+        if let loadError {
+            Text(loadError)
+                .font(.callout)
+                .foregroundStyle(.red)
+                .padding(24)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            ProjectContentPane(blocks: contentBlocks)
+        }
+    }
+
+    private func loadContent() {
+        do {
+            contentBlocks = try store.contentBlocks(of: project)
+            loadError = nil
+        } catch {
+            loadError = "Couldn't load this project's page: \(error.localizedDescription)"
+        }
+    }
+
     private func delete() {
         do {
             try onDelete()
@@ -122,4 +156,11 @@ private struct EditIconButton: View {
         .help("Edit project")
         .accessibilityLabel("Edit project")
     }
+}
+
+#Preview {
+    let store = ProjectStore.previewThesis()
+    return ProjectPage(project: store.projects[0], onEdit: {}, onDelete: {})
+        .environment(store)
+        .frame(width: 900, height: 600)
 }

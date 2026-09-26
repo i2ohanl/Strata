@@ -234,3 +234,14 @@ These are working preferences, and they matter as much as the technical content 
 - **Decisions are made deliberately, with stated rationale, before implementation begins.** If a decision hasn't been made yet, say so and ask; don't pick one silently and build on it.
 - **Deferred means deferred.** If something is on the deferred list, don't design for it, don't leave hooks for it, and don't argue for pulling it forward unless there's a concrete reason the current step is blocked without it.
 - **Commits are made by the author, never by the agent.** Do not run `git commit`, `git add`, `git push`, or `git commit --amend`. Leave finished work in the working tree and describe what changed; staging, the commit, and its message are done by hand. Approval to *do* a step is not approval to commit it — this holds even when the work is finished and verified.
+
+### The "Claude Playground" project — the agent's sample data
+
+The real on-disk database holds a project named **Claude Playground**. It exists so the agent has somewhere to put sample blocks for checking its own work in the running app. Every other project is the author's real data.
+
+- **Put sample data here, and nowhere else.** When a step needs blocks to look at, add them to Claude Playground. Don't create other sample projects, and never add, edit or delete blocks in the author's own projects.
+- **Where it lives:** `~/Library/Containers/com.rohan.Strata/Data/Library/Application Support/Strata/strata.sqlite` (the app is sandboxed). Until editing exists in the UI, write to it directly with a script.
+- **Direct writes follow §5 like app code does.** Turn on `PRAGMA foreign_keys = ON`. Update `children` and `parent_id` together in one transaction. Use uppercase UUIDs, epoch-ms `updated_at`, and the `owner_id` from `settings`. Write `content`/`time` JSON in exactly the shape the Swift `Codable` types produce, and leave optional keys out rather than writing them as `null`.
+- **Back up the database before writing** (`sqlite3 <db> ".backup <path>"`), into scratch space rather than the repo.
+- **Relaunch the app afterwards.** The sidebar reads projects once, when it appears, so it won't see rows written from outside while it's running.
+- **Current contents:** the project-page wireframe's content blocks, in order: `header_2` "Research question", `text`, `note` "Sample size questions", three `todo`s (the first done), `header_2` "Method", `text`. Extend it as later steps need, and keep this list current.

@@ -149,6 +149,44 @@ struct ProjectStoreTests {
         #expect(reloaded.projects == [kept])
     }
 
+    /// The page lists a project's direct content children in `children`
+    /// order, not row order — and nothing that isn't a live, unarchived
+    /// content block, nor anything nested deeper.
+    @Test func contentBlocksFollowChildrenOrderAndSkipTheRest() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let ownerID = try database.ownerID()
+        var project = try store.createProject(title: "Thesis", color: .mint, description: "")
+
+        func child(_ kind: BlockKind) -> Block {
+            Block(ownerID: ownerID, parentID: project.id, kind: kind, updatedAt: Date())
+        }
+        let heading = child(.header2(Header2Content(text: "Heading")))
+        let text = child(.text(TextContent(text: "Text")))
+        let note = child(.note(NoteContent(title: "Note")))
+        let todo = child(.todo(TodoContent(text: "Todo")))
+        let event = child(.event(
+            .unplaced(startDate: CalendarDate(year: 2026, month: 9, day: 26)!, durationMinutes: 30),
+            EventContent(title: "Event")))
+        var deleted = child(.text(TextContent(text: "Deleted")))
+        deleted.deletedAt = Date()
+        var archived = child(.text(TextContent(text: "Archived")))
+        archived.archivedAt = Date()
+        let nested = Block(ownerID: ownerID, parentID: note.id,
+                           kind: .text(TextContent(text: "Inside the note")), updatedAt: Date())
+
+        // Inserted in one order, listed in another.
+        project.children = [todo, deleted, heading, event, archived, note, text].map(\.id)
+        try database.dbQueue.write { db in
+            for block in [heading, text, note, todo, event, deleted, archived, nested] {
+                try BlockRecord(block).insert(db)
+            }
+            try BlockRecord(project).update(db)
+        }
+
+        #expect(try store.contentBlocks(of: project).map(\.id) == [todo, heading, note, text].map(\.id))
+    }
+
     private func titles(_ store: ProjectStore) -> [String] {
         store.projects.compactMap {
             if case let .project(content) = $0.kind { content.title } else { nil }

@@ -48,6 +48,35 @@ final class ProjectStore {
         }
     }
 
+    /// The content blocks directly inside a project — `header_2`, `text`,
+    /// `note` and `todo` — in the project's `children` order. Nothing
+    /// deeper: a note's own children belong to the note's page.
+    ///
+    /// Rows come back by `parent_id` and are then laid out by `children`,
+    /// which §5 makes the source of truth for order. An id in `children`
+    /// with no live row behind it is skipped rather than treated as an
+    /// error.
+    ///
+    /// Archived-ness is the child's own flag plus the ancestor walk (§4).
+    /// The only ancestor is the project, and an archived project never
+    /// reaches the page, so `archived_at IS NULL` on the child is the
+    /// whole walk here.
+    func contentBlocks(of project: Block) throws -> [Block] {
+        let rows = try database.dbQueue.read { db in
+            try BlockRecord
+                .fetchAll(db, sql: """
+                    SELECT * FROM blocks
+                    WHERE parent_id = ? AND deleted_at IS NULL AND archived_at IS NULL
+                    """, arguments: [project.id.uuidString])
+                .map { try $0.block() }
+        }
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+
+        return project.children
+            .compactMap { byID[$0] }
+            .filter { $0.type.isContentBlock }
+    }
+
     /// Creates a top-level project and appends it to `projects`.
     ///
     /// `description` is stored as `nil` when blank: "optional" in the dialog
