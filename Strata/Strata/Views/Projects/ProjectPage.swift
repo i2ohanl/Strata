@@ -23,6 +23,7 @@ struct ProjectPage: View {
     @State private var deleteError: String?
     @State private var contentBlocks: [Block] = []
     @State private var loadError: String?
+    @State private var editError: String?
 
     var body: some View {
         if case let .project(content) = project.kind {
@@ -51,6 +52,12 @@ struct ProjectPage: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(deleteError ?? "")
+            }
+            .alert("Couldn't save that change",
+                   isPresented: Binding(get: { editError != nil }, set: { if !$0 { editError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(editError ?? "")
             }
         }
     }
@@ -116,7 +123,7 @@ struct ProjectPage: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            ProjectContentPane(blocks: contentBlocks)
+            ProjectContentPane(blocks: contentBlocks, onToggleTodo: toggle, onMove: move)
         }
     }
 
@@ -126,6 +133,30 @@ struct ProjectPage: View {
             loadError = nil
         } catch {
             loadError = "Couldn't load this project's page: \(error.localizedDescription)"
+        }
+    }
+
+    /// Writes first, then shows what was written — so the box on screen
+    /// never claims a state the database doesn't have.
+    private func toggle(_ todo: Block) {
+        guard case let .todo(content) = todo.kind,
+              let index = contentBlocks.firstIndex(where: { $0.id == todo.id }) else { return }
+        do {
+            contentBlocks[index] = try store.setTodoDone(id: todo.id, done: !content.done)
+        } catch {
+            editError = error.localizedDescription
+        }
+    }
+
+    /// Reorders, then reloads from what was written. The reload happens
+    /// here rather than waiting for the `.task` on `children`, so the rows
+    /// move inside the drop's animation.
+    private func move(_ id: UUID, before beforeID: UUID?) {
+        do {
+            let updated = try store.moveChild(id, before: beforeID, inParent: project.id)
+            contentBlocks = try store.contentBlocks(of: updated)
+        } catch {
+            editError = error.localizedDescription
         }
     }
 

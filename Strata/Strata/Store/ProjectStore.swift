@@ -77,6 +77,81 @@ final class ProjectStore {
             .filter { $0.type.isContentBlock }
     }
 
+    /// Moves a block to a new place among its siblings: just before
+    /// `beforeID`, or to the end when that is `nil`. Returns the parent as
+    /// written.
+    ///
+    /// Only the parent's `children` array changes. The block keeps its
+    /// parent, so `parent_id` is already right and invariant 1 has nothing
+    /// else to write. The parent's `updated_at` moves because its row did
+    /// change.
+    ///
+    /// Positions are given as sibling ids, not indexes, because a view shows
+    /// only some of the children — the page hides calendar blocks, deleted
+    /// and archived ones — and an index into what's on screen would land in
+    /// the wrong place in the full array.
+    ///
+    /// Written against any parent, not only projects, so notes can reuse it.
+    /// If the parent is a listed project, `projects` is updated to match.
+    @discardableResult
+    func moveChild(_ id: UUID, before beforeID: UUID?, inParent parentID: UUID) throws -> Block {
+        let parent = try database.dbQueue.write { db in
+            guard let record = try BlockRecord.fetchOne(db, key: parentID.uuidString),
+                  record.deletedAt == nil else {
+                throw ProjectStoreError.notFound(parentID)
+            }
+            var parent = try record.block()
+            guard let from = parent.children.firstIndex(of: id) else {
+                throw ProjectStoreError.notAChild(id, parent: parentID)
+            }
+            if id == beforeID { return parent }
+
+            parent.children.remove(at: from)
+            if let beforeID {
+                guard let to = parent.children.firstIndex(of: beforeID) else {
+                    throw ProjectStoreError.notAChild(beforeID, parent: parentID)
+                }
+                parent.children.insert(id, at: to)
+            } else {
+                parent.children.append(id)
+            }
+            parent.updatedAt = .nowForStorage
+
+            try BlockRecord(parent).update(db)
+            return parent
+        }
+
+        if let index = projects.firstIndex(where: { $0.id == parentID }) {
+            projects[index] = parent
+        }
+        return parent
+    }
+
+    /// Checks or unchecks a todo and returns it as written.
+    ///
+    /// Only the todo's own row changes. `updated_at` is per row — it is what
+    /// v2's last-write-wins compares — so the project above it is left
+    /// alone rather than stamped with a change it didn't have.
+    @discardableResult
+    func setTodoDone(id: UUID, done: Bool) throws -> Block {
+        try database.dbQueue.write { db in
+            guard let record = try BlockRecord.fetchOne(db, key: id.uuidString),
+                  record.deletedAt == nil else {
+                throw ProjectStoreError.notFound(id)
+            }
+            var todo = try record.block()
+            guard case var .todo(content) = todo.kind else {
+                throw ProjectStoreError.notATodo(id)
+            }
+            content.done = done
+            todo.kind = .todo(content)
+            todo.updatedAt = .nowForStorage
+
+            try BlockRecord(todo).update(db)
+            return todo
+        }
+    }
+
     /// Creates a top-level project and appends it to `projects`.
     ///
     /// `description` is stored as `nil` when blank: "optional" in the dialog
@@ -160,4 +235,6 @@ final class ProjectStore {
 
 nonisolated enum ProjectStoreError: Error, Equatable {
     case notFound(UUID)
+    case notATodo(UUID)
+    case notAChild(UUID, parent: UUID)
 }
