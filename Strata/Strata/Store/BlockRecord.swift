@@ -77,6 +77,9 @@ nonisolated struct BlockRecord: Codable, Sendable, FetchableRecord, PersistableR
         case let .text(content):
             self.time = nil
             self.content = try json(content)
+        case let .header2(content):
+            self.time = nil
+            self.content = try json(content)
         case let .project(content):
             self.time = nil
             self.content = try json(content)
@@ -114,6 +117,8 @@ nonisolated struct BlockRecord: Codable, Sendable, FetchableRecord, PersistableR
             .todo(try blob(content, "content", as: TodoContent.self))
         case .text:
             .text(try blob(content, "content", as: TextContent.self))
+        case .header2:
+            .header2(try blob(content, "content", as: Header2Content.self))
         case .project:
             .project(try blob(content, "content", as: ProjectContent.self))
         }

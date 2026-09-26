@@ -159,10 +159,10 @@ struct CloudTimeTests {
 
 struct BlockTypeTests {
 
-    @Test func coversAllSevenTypes() {
-        #expect(BlockType.allCases.count == 7)
+    @Test func coversAllEightTypes() {
+        #expect(BlockType.allCases.count == 8)
         #expect(Set(BlockType.allCases.map(\.rawValue)) ==
-                ["event", "task", "cloud", "note", "todo", "text", "project"])
+                ["event", "task", "cloud", "note", "todo", "text", "header_2", "project"])
     }
 
     /// The registry replaces a DB CHECK — this is where an unknown type is
@@ -177,7 +177,7 @@ struct BlockTypeTests {
     }
 
     @Test func onlyContentBlocksMayLiveInsideANote() {
-        #expect(BlockType.allCases.filter(\.isContentBlock) == [.note, .todo, .text])
+        #expect(BlockType.allCases.filter(\.isContentBlock) == [.note, .todo, .text, .header2])
     }
 }
 
@@ -244,6 +244,7 @@ struct BlockTests {
             .note(NoteContent(title: "n")),
             .todo(TodoContent(text: "d")),
             .text(TextContent(text: "x")),
+            .header2(Header2Content(text: "h")),
             .project(ProjectContent(title: "p")),
         ]
 

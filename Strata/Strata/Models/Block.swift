@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Everything is a block (§1). One type for all seven, because `parent_id`
+/// Everything is a block (§1). One type for all eight, because `parent_id`
 /// must be able to point at any of them.
 ///
 /// Not `Codable`: a block is assembled from table columns plus two JSON blobs,
@@ -65,7 +65,7 @@ nonisolated struct Block: Hashable, Sendable, Identifiable {
     }
 }
 
-/// The seven-type union (§2 — enums with associated values). Each case carries
+/// The eight-type union (§2 — enums with associated values). Each case carries
 /// exactly the blobs its type has: calendar types a time and a content,
 /// content types and `project` a content alone.
 nonisolated enum BlockKind: Hashable, Sendable {
@@ -75,6 +75,7 @@ nonisolated enum BlockKind: Hashable, Sendable {
     case note(NoteContent)
     case todo(TodoContent)
     case text(TextContent)
+    case header2(Header2Content)
     case project(ProjectContent)
 
     var type: BlockType {
@@ -85,6 +86,7 @@ nonisolated enum BlockKind: Hashable, Sendable {
         case .note: .note
         case .todo: .todo
         case .text: .text
+        case .header2: .header2
         case .project: .project
         }
     }

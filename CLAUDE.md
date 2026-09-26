@@ -39,7 +39,7 @@ There is a secondary goal: the project is a learning vehicle toward AI engineeri
 
 **Why GRDB over SwiftData.** The schema is hand-crafted and deliberate (see §5). SwiftData wants to own the persistence model and would fight or erase those decisions. GRDB is a thin, well-behaved layer over SQLite that leaves the schema exactly as written.
 
-**Swift enums with associated values** map the seven-type block union more cleanly than a TypeScript discriminated union would. This was a bonus of the switch, not the reason for it.
+**Swift enums with associated values** map the eight-type block union more cleanly than a TypeScript discriminated union would. This was a bonus of the switch, not the reason for it.
 
 **Why the AI work is a separate sidecar.** Keeping AI in a standalone FastAPI + Anthropic service makes the shell language *orthogonal* to the AI engineering goal. The Swift decision therefore costs nothing on that front. It also means a future TypeScript/React **web shell** could talk to the same sidecar without duplicating any AI work.
 
@@ -59,9 +59,9 @@ There is a secondary goal: the project is a learning vehicle toward AI engineeri
 
 ## 4. v1 scope
 
-### The seven block types
+### The eight block types
 
-Sketch is deliberately **not** an eighth type — see the end of this section.
+Sketch is deliberately **not** a ninth type — see the end of this section.
 
 #### Calendar blocks — have a `time` blob, render on the calendar
 
@@ -81,13 +81,16 @@ Sketch is deliberately **not** an eighth type — see the end of this section.
 
 #### Content blocks — no `time`, live inside a parent's tree
 
-**`note`** — an openable page. Contains only content blocks: `text`, `todo`, and other `note`s (recursive). **Cannot contain calendar blocks.**
+**`note`** — an openable page. Contains only content blocks: `text`, `header_2`, `todo`, and other `note`s (recursive). **Cannot contain calendar blocks.**
 - `content`: `title`
 
 **`todo`** — a single checklist line. Has no date; if it needs one it should become a `task` (conversion is deferred).
 - `content`: `text`, `done`
 
 **`text`** — a run of writing. Plain string in v1; rich text is deferred and accepted as a small future migration.
+- `content`: `text`
+
+**`header_2`** — a second-level heading. Same shape as `text`, but a standalone type so the two can diverge independently. Lives wherever `text` can.
 - `content`: `text`
 
 #### Container
@@ -111,7 +114,7 @@ Sketches live **only** in sketch-mode session state. They never hit storage. The
 
 **Parenting is containment.** Single parent via `parent_id`, cascading on delete and archive.
 - Top-level events, tasks and clouds: `parent_id` is their project, or `NULL` if none. This knowingly **fuses containment with project-membership** for events. The later multi-project migration untangles it into a link table.
-- `note` / `todo` / `text`: parent is the containing note, project, event or cloud.
+- `note` / `todo` / `text` / `header_2`: parent is the containing note, project, event or cloud.
 
 **Project membership (v1):** a single project, expressed via `parent_id`. **No link table in v1.** Deleting or archiving a project cascades to its events.
 
@@ -146,7 +149,7 @@ Sketches live **only** in sketch-mode session state. They never hit storage. The
 
 ### Shape
 
-**One table for all seven block types.** The reason is specific: `parent_id` must be able to point at *any* block regardless of type, and per-type tables cannot express that cleanly. A `type` discriminator plus two JSON blobs carries the per-type variation.
+**One table for all eight block types.** The reason is specific: `parent_id` must be able to point at *any* block regardless of type, and per-type tables cannot express that cleanly. A `type` discriminator plus two JSON blobs carries the per-type variation.
 
 `type` is **free text**, validated by a code-side type registry rather than a DB `CHECK`. Adding a type later is then a code change, never a table rebuild.
 

@@ -87,6 +87,16 @@ nonisolated struct TextContent: Hashable, Sendable, Codable {
     }
 }
 
+/// §4: a second-level heading. Same shape as `text`, but its own type so the
+/// two can diverge independently.
+nonisolated struct Header2Content: Hashable, Sendable, Codable {
+    var text: String
+
+    init(text: String) {
+        self.text = text
+    }
+}
+
 nonisolated struct ProjectContent: Hashable, Sendable, Codable {
     var title: String
     var color: String?

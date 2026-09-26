@@ -98,6 +98,7 @@ struct BlockRecordTests {
         .note(NoteContent(title: "n")),
         .todo(TodoContent(text: "d", done: true)),
         .text(TextContent(text: "x")),
+        .header2(Header2Content(text: "h")),
     ])
     func everyKindRoundTrips(kind: BlockKind) throws {
         let block = Block(ownerID: UUID(), kind: kind, updatedAt: Date(timeIntervalSince1970: 0))
