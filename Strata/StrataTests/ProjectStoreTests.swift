@@ -84,6 +84,71 @@ struct ProjectStoreTests {
         #expect(titles(store) == ["Visible"])
     }
 
+    @Test func updateRewritesContentAndPersists() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let created = try store.createProject(title: "Thesis", color: .mint, description: "Draft")
+
+        let updated = try store.updateProject(
+            id: created.id, title: "  Thesis v2 ", color: .coral, description: "  ")
+
+        #expect(updated.kind == .project(ProjectContent(title: "Thesis v2", color: "#ff7480", description: nil)))
+        #expect(updated.updatedAt >= created.updatedAt)
+        #expect(store.projects == [updated])
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.projects == [updated])
+    }
+
+    @Test func updateOfUnknownProjectThrows() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let id = UUID()
+        #expect(throws: ProjectStoreError.notFound(id)) {
+            try store.updateProject(id: id, title: "x", color: .mint, description: "")
+        }
+    }
+
+    /// §5 invariant 3: the whole subtree is tombstoned, at every depth, and
+    /// nothing outside it is touched.
+    @Test func deleteSoftDeletesTheWholeSubtree() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let ownerID = try database.ownerID()
+
+        let doomed = try store.createProject(title: "Doomed", color: .mint, description: "")
+        let kept = try store.createProject(title: "Kept", color: .mint, description: "")
+
+        let note = Block(ownerID: ownerID, parentID: doomed.id,
+                         kind: .note(NoteContent(title: "Child")), updatedAt: Date())
+        let text = Block(ownerID: ownerID, parentID: note.id,
+                         kind: .text(TextContent(text: "Grandchild")), updatedAt: Date())
+        let keptNote = Block(ownerID: ownerID, parentID: kept.id,
+                             kind: .note(NoteContent(title: "Other child")), updatedAt: Date())
+        try database.dbQueue.write { db in
+            for block in [note, text, keptNote] { try BlockRecord(block).insert(db) }
+        }
+
+        try store.deleteProject(id: doomed.id)
+
+        #expect(store.projects == [kept])
+
+        let deletedIDs = try database.dbQueue.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM blocks WHERE deleted_at IS NOT NULL")
+        }
+        #expect(Set(deletedIDs) == Set([doomed.id, note.id, text.id].map(\.uuidString)))
+
+        // Soft, not hard: every row is still there.
+        let rowCount = try database.dbQueue.read { db in
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM blocks")
+        }
+        #expect(rowCount == 5)
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.projects == [kept])
+    }
+
     private func titles(_ store: ProjectStore) -> [String] {
         store.projects.compactMap {
             if case let .project(content) = $0.kind { content.title } else { nil }

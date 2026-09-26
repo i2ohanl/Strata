@@ -5,8 +5,9 @@
 
 import SwiftUI
 
-/// The project list (§4, "Project surface"). Visibility toggles and the
-/// project page come later; for now a row is a coloured dot and a name.
+/// The project list (§4, "Project surface"). Visibility toggles come later;
+/// for now a row is a coloured dot and a name, and selecting one opens its
+/// page in the detail column.
 ///
 /// Two parts, stacked: the list, which scrolls, and beneath it a pinned
 /// "New Project" button that is not a row. The list ends where the button
@@ -14,11 +15,9 @@ import SwiftUI
 struct ProjectSidebar: View {
     @Environment(ProjectStore.self) private var store
 
-    /// The project to show selected — set briefly after a create.
-    var highlightedProjectID: UUID?
+    @Binding var selection: UUID?
     var onNewProject: () -> Void
 
-    @State private var selection: UUID?
     @State private var loadError: String?
 
     var body: some View {
@@ -49,9 +48,6 @@ struct ProjectSidebar: View {
             .padding(10)
         }
         .onAppear(perform: load)
-        .onChange(of: highlightedProjectID) { _, id in
-            selection = id
-        }
     }
 
     private func load() {

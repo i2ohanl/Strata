@@ -10,46 +10,61 @@ import SwiftUI
 struct ContentView: View {
     @Environment(ProjectStore.self) private var store
 
+    @State private var selectedProjectID: UUID?
     @State private var isCreatingProject = false
-    @State private var highlightedProjectID: UUID?
-    @State private var highlightTask: Task<Void, Never>?
+    @State private var editingProject: Block?
+
+    private var selectedProject: Block? {
+        store.projects.first { $0.id == selectedProjectID }
+    }
 
     var body: some View {
         NavigationSplitView {
-            ProjectSidebar(highlightedProjectID: highlightedProjectID) {
+            ProjectSidebar(selection: $selectedProjectID) {
                 isCreatingProject = true
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
-            // The calendar grid lives here; nothing is designed for it yet.
-            Color.clear
+            if let project = selectedProject {
+                ProjectPage(
+                    project: project,
+                    onEdit: { editingProject = project },
+                    onDelete: { try deleteProject(project.id) })
+                // A fresh page per project, so alert state never leaks
+                // from one project to the next.
+                .id(project.id)
+            } else {
+                // The calendar grid lives here; nothing is designed for it yet.
+                Color.clear
+            }
         }
         .overlay {
             if isCreatingProject {
-                NewProjectDialog(
+                ProjectDialog(
                     onCancel: { isCreatingProject = false },
                     onCreate: createProject)
+            } else if let project = editingProject, case let .project(content) = project.kind {
+                ProjectDialog(
+                    editing: content,
+                    onCancel: { editingProject = nil },
+                    onSave: { title, color, description in
+                        try store.updateProject(id: project.id, title: title, color: color, description: description)
+                        editingProject = nil
+                    })
             }
         }
     }
 
+    /// A new project opens straight away: it is selected, and its page shows.
     private func createProject(title: String, color: ProjectPalette, description: String) throws {
         let project = try store.createProject(title: title, color: color, description: description)
         isCreatingProject = false
-        highlight(project.id)
+        selectedProjectID = project.id
     }
 
-    /// The new row is selected for a moment so the eye lands on it, then the
-    /// highlight clears — selection has no further meaning until the project
-    /// page exists.
-    private func highlight(_ id: UUID) {
-        highlightedProjectID = id
-        highlightTask?.cancel()
-        highlightTask = Task {
-            try? await Task.sleep(for: .seconds(1.2))
-            guard !Task.isCancelled, highlightedProjectID == id else { return }
-            highlightedProjectID = nil
-        }
+    private func deleteProject(_ id: UUID) throws {
+        try store.deleteProject(id: id)
+        selectedProjectID = nil
     }
 }
 

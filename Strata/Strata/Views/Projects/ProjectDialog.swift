@@ -1,27 +1,60 @@
 //
-//  NewProjectDialog.swift
+//  ProjectDialog.swift
 //  Strata
 //
 
 import SwiftUI
 
-/// The centred "New Project" modal. It is drawn over the whole window with a
-/// dimming layer beneath, so the sidebar is visibly and actually disabled
-/// while it is up: creation is a committed step, not an inline edit.
-struct NewProjectDialog: View {
+/// The centred project modal, used both to create a project and to edit one.
+/// It is drawn over the whole window with a dimming layer beneath, so the
+/// sidebar is visibly and actually disabled while it is up: creating or
+/// editing is a committed step, not an inline edit.
+struct ProjectDialog: View {
+    var heading: String
+    var confirmLabel: String
     var onCancel: () -> Void
-    var onCreate: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
+    var onConfirm: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
 
-    @State private var title = ""
-    @State private var description = ""
-    @State private var color = ProjectPalette.defaultProject
+    @State private var title: String
+    @State private var description: String
+    @State private var color: ProjectPalette
     @State private var isPickingColor = false
     @State private var error: String?
+
+    /// A blank dialog for a new project.
+    init(onCancel: @escaping () -> Void,
+         onCreate: @escaping (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void) {
+        self.heading = "New Project"
+        self.confirmLabel = "Create"
+        self.onCancel = onCancel
+        self.onConfirm = onCreate
+        _title = State(initialValue: "")
+        _description = State(initialValue: "")
+        _color = State(initialValue: .defaultProject)
+    }
+
+    /// A dialog pre-filled from an existing project. A stored colour that is
+    /// not one of the seven swatches starts the picker on the default.
+    init(editing content: ProjectContent,
+         onCancel: @escaping () -> Void,
+         onSave: @escaping (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void) {
+        self.heading = "Edit Project"
+        self.confirmLabel = "Save"
+        self.onCancel = onCancel
+        self.onConfirm = onSave
+        _title = State(initialValue: content.title)
+        _description = State(initialValue: content.description ?? "")
+        _color = State(initialValue: content.color.flatMap(ProjectPalette.init(hex:)) ?? .defaultProject)
+    }
 
     @FocusState private var isTitleFocused: Bool
     @FocusState private var isDescriptionFocused: Bool
 
-    private var canCreate: Bool {
+    /// Keeps the description short enough to read as a subtitle on the
+    /// project page rather than a body of text.
+    static let descriptionLimit = 200
+
+    private var canConfirm: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -39,7 +72,7 @@ struct NewProjectDialog: View {
     private var dialog: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                Text("New Project")
+                Text(heading)
                     .font(.title2.weight(.semibold))
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -64,6 +97,18 @@ struct NewProjectDialog: View {
                         .lineLimit(3...6)
                         .focused($isDescriptionFocused)
                         .dialogField(focused: isDescriptionFocused)
+                        // Typing or pasting past the limit is cut back to it.
+                        .onChange(of: description) { _, text in
+                            if text.count > Self.descriptionLimit {
+                                description = String(text.prefix(Self.descriptionLimit))
+                            }
+                        }
+
+                    Text("\(description.count)/\(Self.descriptionLimit)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(description.count >= Self.descriptionLimit
+                                         ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
 
                 if let error {
@@ -78,10 +123,10 @@ struct NewProjectDialog: View {
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(HoverButtonStyle())
-                Button("Create", action: create)
+                Button(confirmLabel, action: confirm)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(HoverButtonStyle(prominent: true))
-                    .disabled(!canCreate)
+                    .disabled(!canConfirm)
             }
         }
         .padding(20)
@@ -114,12 +159,12 @@ struct NewProjectDialog: View {
             .foregroundStyle(.secondary)
     }
 
-    private func create() {
-        guard canCreate else { return }
+    private func confirm() {
+        guard canConfirm else { return }
         do {
-            try onCreate(title, color, description)
+            try onConfirm(title, color, description)
         } catch {
-            self.error = "Couldn't create project: \(error.localizedDescription)"
+            self.error = "Couldn't \(confirmLabel.lowercased()) project: \(error.localizedDescription)"
         }
     }
 }

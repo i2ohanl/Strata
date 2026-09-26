@@ -143,7 +143,7 @@ nonisolated struct BlockRecord: Codable, Sendable, FetchableRecord, PersistableR
     }
 
     /// §5: metadata timestamps are epoch milliseconds.
-    private static func epochMilliseconds(_ date: Date) -> Int64 {
+    static func epochMilliseconds(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
