@@ -129,6 +129,42 @@ struct UpcomingTests {
         #expect(Upcoming.nowIndex(in: items, at: time("18:00")) == 3)
     }
 
+    /// A span carried over from yesterday comes before today's untimed
+    /// items.
+    @Test func putsCarriedOverSpansBeforeUntimedItems() {
+        let items = Upcoming(blocks: [
+            task("Untimed task", "2026-09-28"),
+            event("Running", "2026-09-27", "20:00", "2026-09-28", "09:00"),
+        ], today: today).todayItems
+
+        #expect(titles(items) == ["Running", "Untimed task"])
+    }
+
+    /// Elapsed runs from 0 at the start to 1 at the end and stays there;
+    /// nothing before the start, nor for a task.
+    @Test func measuresHowMuchOfABlockHasGoneBy() throws {
+        let items = Upcoming(blocks: [
+            event("Meeting", "2026-09-28", "10:00", "2026-09-28", "11:00"),
+            cloud("Cloud", "2026-09-28", "08:00", "12:00"),
+            event("Overnight", "2026-09-27", "22:00", "2026-09-28", "02:00"),
+            task("Task", "2026-09-28", "10:00"),
+        ], today: today).todayItems
+        func elapsed(_ title: String, _ at: String) -> Double? {
+            let item = items[titles(items).firstIndex(of: title)!]
+            return Upcoming.elapsed(of: item, at: time(at), today: today)
+        }
+
+        #expect(elapsed("Meeting", "10:30") == 0.5)
+        #expect(elapsed("Meeting", "10:00") == 0)
+        #expect(elapsed("Meeting", "09:59") == nil)
+        #expect(elapsed("Meeting", "11:00") == 1)
+        #expect(elapsed("Meeting", "18:00") == 1)
+        #expect(elapsed("Cloud", "11:00") == 0.75)
+        // Counted from 22:00 yesterday: three hours into four.
+        #expect(elapsed("Overnight", "01:00") == 0.75)
+        #expect(elapsed("Task", "10:00") == nil)
+    }
+
     /// Length runs start to end across days; an untimed event has its
     /// stored duration; a task has none.
     @Test func measuresEachBlocksLength() throws {

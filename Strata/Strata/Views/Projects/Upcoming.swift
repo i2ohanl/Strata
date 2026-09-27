@@ -31,13 +31,14 @@ nonisolated struct Upcoming: Equatable {
 
         var id: UUID { block.id }
 
-        /// Where it sits among its day's items: untimed events and spans
-        /// carried over from earlier days, then untimed tasks, then the
+        /// Where it sits among its day's items: spans carried over from
+        /// earlier days, then untimed events, then untimed tasks, then the
         /// rest in time order.
         fileprivate var rank: Int {
-            if time != nil { return 2 }
-            if case .task = block.kind { return 1 }
-            return 0
+            if time != nil { return 3 }
+            if isContinuing { return 0 }
+            if case .task = block.kind { return 2 }
+            return 1
         }
 
         /// A span listed on a later day than it began.
@@ -98,6 +99,28 @@ nonisolated struct Upcoming: Equatable {
             guard let time = item.time else { return false }
             return time > now
         } ?? items.count
+    }
+
+    /// How much of an event or cloud has gone by at `now` on `today`: from
+    /// 0 at its start to 1 once it has ended. `nil` before it starts, or
+    /// when it has no clock span (a task, an untimed event). A span carried
+    /// over from an earlier day counts from when it really began.
+    static func elapsed(of item: Item, at now: ClockTime, today: CalendarDate) -> Double? {
+        let start: (CalendarDate, ClockTime), end: (CalendarDate, ClockTime)
+        switch item.block.kind {
+        case let .event(.placed(startDate, startTime, endDate, endTime, _), _):
+            (start, end) = ((startDate, startTime), (endDate, endTime))
+        case let .cloud(time, _):
+            (start, end) = ((time.startDate, time.startTime), (time.endDate, time.endTime))
+        case .event(.unplaced, _), .task, .note, .todo, .text, .header2, .project:
+            return nil
+        }
+        func minutesIntoToday(_ point: (CalendarDate, ClockTime)) -> Int {
+            point.0.days(since: today) * 24 * 60 + point.1.minutesSinceMidnight
+        }
+        let (from, to, at) = (minutesIntoToday(start), minutesIntoToday(end), now.minutesSinceMidnight)
+        guard from <= at else { return nil }
+        return min(Double(at - from) / Double(to - from), 1)
     }
 
     var tomorrow: CalendarDate { today.adding(days: 1) }
