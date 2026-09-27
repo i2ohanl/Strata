@@ -1,0 +1,344 @@
+//
+//  BlockStore.swift
+//  Strata
+//
+
+import Foundation
+import GRDB
+import Observation
+
+/// Reads and writes that work on any block, whatever its type or parent:
+/// listing a parent's children, reordering them, adding and splitting
+/// blocks, changing their words. Everything being a block (§1) means a
+/// project page and a note page share all of this rather than each having
+/// their own.
+///
+/// Holds no state of its own — every read goes to the database, and every
+/// write returns what was stored. A write that rewrites a parent's row is
+/// also announced through `onParentWritten`, so a store holding its own
+/// copy of that parent (the project list does) can keep it current without
+/// this store knowing it exists.
+@Observable
+final class BlockStore {
+    let database: AppDatabase
+
+    /// Called with a parent's row after a write changed it — its `children`
+    /// and `updated_at`.
+    @ObservationIgnored var onParentWritten: ((Block) -> Void)?
+
+    private let ownerID: UUID
+
+    init(database: AppDatabase) throws {
+        self.database = database
+        self.ownerID = try database.ownerID()
+    }
+
+    // MARK: - Reading
+
+    /// The content blocks directly inside `parent` — `header_2`, `text`,
+    /// `note` and `todo` — in its `children` order. Nothing deeper: a
+    /// note's own children belong to the note's page.
+    ///
+    /// Rows come back by `parent_id` and are then laid out by `children`,
+    /// which §5 makes the source of truth for order. An id in `children`
+    /// with no live row behind it is skipped rather than treated as an
+    /// error.
+    ///
+    /// Archived-ness is the child's own flag plus the ancestor walk (§4).
+    /// A parent whose children are being listed is on screen, so it and its
+    /// ancestors aren't archived; `archived_at IS NULL` on the child is the
+    /// rest of the walk.
+    func contentChildren(of parent: Block) throws -> [Block] {
+        let rows = try database.dbQueue.read { db in
+            try BlockRecord
+                .fetchAll(db, sql: """
+                    SELECT * FROM blocks
+                    WHERE parent_id = ? AND deleted_at IS NULL AND archived_at IS NULL
+                    """, arguments: [parent.id.uuidString])
+                .map { try $0.block() }
+        }
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+
+        return parent.children
+            .compactMap { byID[$0] }
+            .filter { $0.type.isContentBlock }
+    }
+
+    // MARK: - Arranging
+
+    /// Moves a block to a new place among its siblings: just before
+    /// `beforeID`, or to the end when that is `nil`. Returns the parent as
+    /// written.
+    ///
+    /// Only the parent's `children` array changes. The block keeps its
+    /// parent, so `parent_id` is already right and invariant 1 has nothing
+    /// else to write. The parent's `updated_at` moves because its row did
+    /// change.
+    ///
+    /// Positions are given as sibling ids, not indexes, because a view shows
+    /// only some of the children — a page hides calendar blocks, deleted
+    /// and archived ones — and an index into what's on screen would land in
+    /// the wrong place in the full array.
+    @discardableResult
+    func moveChild(_ id: UUID, before beforeID: UUID?, inParent parentID: UUID) throws -> Block {
+        let parent = try database.dbQueue.write { db in
+            var parent = try Self.fetchLive(parentID, db)
+            guard let from = parent.children.firstIndex(of: id) else {
+                throw BlockStoreError.notAChild(id, parent: parentID)
+            }
+            if id == beforeID { return parent }
+
+            parent.children.remove(at: from)
+            if let beforeID {
+                guard let to = parent.children.firstIndex(of: beforeID) else {
+                    throw BlockStoreError.notAChild(beforeID, parent: parentID)
+                }
+                parent.children.insert(id, at: to)
+            } else {
+                parent.children.append(id)
+            }
+            parent.updatedAt = .nowForStorage
+
+            try BlockRecord(parent).update(db)
+            return parent
+        }
+
+        onParentWritten?(parent)
+        return parent
+    }
+
+    /// Adds a new block inside `parentID`, just after `afterID`, or at the
+    /// end when that is `nil`. Returns the new block and the parent as
+    /// written.
+    ///
+    /// The row's `parent_id` and the parent's `children` are written in one
+    /// transaction (§5 invariant 1).
+    @discardableResult
+    func insertChild(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?) throws -> (child: Block, parent: Block) {
+        let result = try database.dbQueue.write { db in
+            try insert(kind, inParent: parentID, after: afterID, db)
+        }
+        onParentWritten?(result.parent)
+        return result
+    }
+
+    /// What Return does in the middle of some words: `id` keeps `head`, and
+    /// a new block of the same type, holding `tail`, goes directly after it.
+    /// At the end of a line `tail` is empty, and the new block is too.
+    ///
+    /// A new todo always starts unchecked, whatever the one it came from.
+    /// Both rows and the parent's `children` are written in one transaction.
+    @discardableResult
+    func split(_ id: UUID, head: String, tail: String) throws -> (new: Block, parent: Block) {
+        let result = try database.dbQueue.write { db in
+            let block = try Self.fetchLive(id, db)
+            guard let parentID = block.parentID else {
+                throw BlockStoreError.hasNoParent(id)
+            }
+            try Self.write(block, text: head, db)
+            return try insert(Self.kind(block.type, text: tail), inParent: parentID, after: id, db)
+        }
+        onParentWritten?(result.parent)
+        return (result.child, result.parent)
+    }
+
+    /// What Backspace at the start of a block does: `id`'s words — `text`,
+    /// as typed, which may be newer than what's stored — go onto the end of
+    /// `targetID`, and `id` is deleted. Returns the target and the parent as
+    /// written.
+    ///
+    /// All in one transaction: the target's new words, the soft delete, and
+    /// the parent's `children` losing the id (invariant 1).
+    @discardableResult
+    func merge(_ id: UUID, text: String, into targetID: UUID) throws -> (target: Block, parent: Block) {
+        let result = try database.dbQueue.write { db in
+            let target = try Self.fetchLive(targetID, db)
+            guard let targetText = Self.text(of: target) else {
+                throw BlockStoreError.hasNoText(targetID)
+            }
+            let merged = try Self.write(target, text: targetText + text, db)
+            let parent = try Self.softDelete(id, db)
+            return (merged, parent)
+        }
+        onParentWritten?(result.1)
+        return result
+    }
+
+    /// Soft-deletes a block and everything inside it (§5 invariant 3), and
+    /// takes it out of its parent's `children` in the same transaction.
+    /// Returns the parent as written.
+    @discardableResult
+    func deleteChild(_ id: UUID) throws -> Block {
+        let parent = try database.dbQueue.write { db in
+            try Self.softDelete(id, db)
+        }
+        onParentWritten?(parent)
+        return parent
+    }
+
+    // MARK: - Editing
+
+    /// Checks or unchecks a todo and returns it as written.
+    ///
+    /// Only the todo's own row changes. `updated_at` is per row — it is what
+    /// v2's last-write-wins compares — so the parent above it is left alone
+    /// rather than stamped with a change it didn't have.
+    @discardableResult
+    func setTodoDone(id: UUID, done: Bool) throws -> Block {
+        try database.dbQueue.write { db in
+            var todo = try Self.fetchLive(id, db)
+            guard case var .todo(content) = todo.kind else {
+                throw BlockStoreError.notATodo(id)
+            }
+            content.done = done
+            todo.kind = .todo(content)
+            todo.updatedAt = .nowForStorage
+
+            try BlockRecord(todo).update(db)
+            return todo
+        }
+    }
+
+    /// Rewrites the words of a `text`, `header_2` or `todo` and returns the
+    /// block as written. Everything else in its content — a todo's `done` —
+    /// is kept.
+    ///
+    /// Stored exactly as typed, not trimmed: the text is mid-edit, and a
+    /// trailing space is where the next word goes. An empty string is a
+    /// real, empty block.
+    ///
+    /// As with `setTodoDone`, only this block's row and `updated_at` change.
+    @discardableResult
+    func setText(id: UUID, text: String) throws -> Block {
+        try database.dbQueue.write { db in
+            try Self.write(try Self.fetchLive(id, db), text: text, db)
+        }
+    }
+
+    /// Turns a `text`, `header_2` or `todo` into another of those three,
+    /// keeping its words, id and place. A todo made this way starts
+    /// unchecked. Returns the block as written.
+    @discardableResult
+    func changeType(id: UUID, to type: BlockType) throws -> Block {
+        try database.dbQueue.write { db in
+            var block = try Self.fetchLive(id, db)
+            guard let text = Self.text(of: block) else {
+                throw BlockStoreError.hasNoText(id)
+            }
+            if block.type == type { return block }
+            block.kind = try Self.kind(type, text: text)
+            block.updatedAt = .nowForStorage
+
+            try BlockRecord(block).update(db)
+            return block
+        }
+    }
+
+    // MARK: - Pieces
+
+    private func insert(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?,
+                        _ db: Database) throws -> (child: Block, parent: Block) {
+        var parent = try Self.fetchLive(parentID, db)
+        let child = Block(ownerID: ownerID, parentID: parentID, kind: kind, updatedAt: .nowForStorage)
+
+        if let afterID {
+            guard let index = parent.children.firstIndex(of: afterID) else {
+                throw BlockStoreError.notAChild(afterID, parent: parentID)
+            }
+            parent.children.insert(child.id, at: index + 1)
+        } else {
+            parent.children.append(child.id)
+        }
+        parent.updatedAt = child.updatedAt
+
+        try BlockRecord(child).insert(db)
+        try BlockRecord(parent).update(db)
+        return (child, parent)
+    }
+
+    /// Stamps `deleted_at` on the block and its live descendants — found by
+    /// walking `parent_id` down, as `ProjectStore.deleteProject` does — and
+    /// removes it from its parent's `children`. `updated_at` moves with
+    /// `deleted_at`, because a tombstone is a change v2 sync has to see.
+    private static func softDelete(_ id: UUID, _ db: Database) throws -> Block {
+        let block = try fetchLive(id, db)
+        guard let parentID = block.parentID else {
+            throw BlockStoreError.hasNoParent(id)
+        }
+        var parent = try fetchLive(parentID, db)
+        parent.children.removeAll { $0 == id }
+        parent.updatedAt = .nowForStorage
+
+        let now = BlockRecord.epochMilliseconds(parent.updatedAt)
+        try db.execute(sql: """
+            WITH RECURSIVE subtree(id) AS (
+                SELECT ?
+                UNION ALL
+                SELECT blocks.id FROM blocks JOIN subtree ON blocks.parent_id = subtree.id
+            )
+            UPDATE blocks SET deleted_at = ?, updated_at = ?
+            WHERE id IN (SELECT id FROM subtree) AND deleted_at IS NULL
+            """, arguments: [id.uuidString, now, now])
+        try BlockRecord(parent).update(db)
+        return parent
+    }
+
+    private static func fetchLive(_ id: UUID, _ db: Database) throws -> Block {
+        guard let record = try BlockRecord.fetchOne(db, key: id.uuidString),
+              record.deletedAt == nil else {
+            throw BlockStoreError.notFound(id)
+        }
+        return try record.block()
+    }
+
+    /// The words of a block that has them — `text`, `header_2`, `todo`.
+    private static func text(of block: Block) -> String? {
+        switch block.kind {
+        case let .text(content): content.text
+        case let .header2(content): content.text
+        case let .todo(content): content.text
+        case .event, .task, .cloud, .note, .project: nil
+        }
+    }
+
+    /// A fresh block of one of the three types with words, holding `text`.
+    private static func kind(_ type: BlockType, text: String) throws -> BlockKind {
+        switch type {
+        case .text: .text(TextContent(text: text))
+        case .header2: .header2(Header2Content(text: text))
+        case .todo: .todo(TodoContent(text: text))
+        case .event, .task, .cloud, .note, .project: throw BlockStoreError.typeHasNoText(type)
+        }
+    }
+
+    @discardableResult
+    private static func write(_ block: Block, text: String, _ db: Database) throws -> Block {
+        var block = block
+        switch block.kind {
+        case var .text(content):
+            content.text = text
+            block.kind = .text(content)
+        case var .header2(content):
+            content.text = text
+            block.kind = .header2(content)
+        case var .todo(content):
+            content.text = text
+            block.kind = .todo(content)
+        case .event, .task, .cloud, .note, .project:
+            throw BlockStoreError.hasNoText(block.id)
+        }
+        block.updatedAt = .nowForStorage
+
+        try BlockRecord(block).update(db)
+        return block
+    }
+}
+
+nonisolated enum BlockStoreError: Error, Equatable {
+    case notFound(UUID)
+    case notATodo(UUID)
+    case hasNoText(UUID)
+    case typeHasNoText(BlockType)
+    case hasNoParent(UUID)
+    case notAChild(UUID, parent: UUID)
+}

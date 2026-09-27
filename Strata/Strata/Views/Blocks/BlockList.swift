@@ -14,15 +14,23 @@ import SwiftUI
 /// the drag starts from — here the 14pt handle — and would also let the
 /// block wander out to other apps as text.)
 ///
-/// Releasing hands the move to `onMove` as "put this block before that one"
+/// Releasing hands the move to `actions.move` as "put this block before that one"
 /// (or at the end, for `nil`); the list itself never reorders anything, so
 /// what's on screen only changes once the parent has written it.
+///
+/// It also owns focus as it moves between blocks from the keyboard. Return
+/// splits a block at the caret into two of the same type, so a list of
+/// todos keeps growing as todos; on an empty heading or todo it instead
+/// turns that block into text, which is how a run of them ends. Backspace
+/// at the start of a block joins it onto the one above. The arrow keys
+/// carry the caret from block to block, skipping notes, which have no
+/// words to put it in. Clicking the space below the last block starts
+/// typing at the end.
 ///
 /// Knows nothing about projects, so a note's page can use it too.
 struct BlockList: View {
     let blocks: [Block]
-    var onToggleTodo: (Block) -> Void
-    var onMove: (_ id: UUID, _ before: UUID?) -> Void
+    var actions: BlockEditActions
 
     /// Each row's frame in the list's own space: where the floating copy
     /// starts, and how a pointer position becomes a place in the list.
@@ -31,13 +39,27 @@ struct BlockList: View {
     /// drag ends or is cancelled, so nothing can be left half-dragged.
     @GestureState private var drag: BlockDrag?
 
+    /// The block whose field has the caret.
+    @FocusState private var focusedID: UUID?
+    /// A block the caret should move into, once its field is on screen.
+    @State private var caretRequest: CaretRequest?
+    /// The floating copy's focus, kept apart so the copy of a block never
+    /// competes with the block itself for it.
+    @FocusState private var copyFocusedID: UUID?
+
     private static let space = "BlockList"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
                 BlockRow(handleGesture: dragGesture(for: block)) {
-                    ContentBlockView(block: block, onToggleTodo: { onToggleTodo(block) })
+                    ContentBlockView(
+                        block: block, actions: actions, focus: focus,
+                        onReturn: { pressReturn(in: block, head: $0, tail: $1) },
+                        // From the block with focus, which isn't always this
+                        // one: a held arrow key's repeats all arrive here.
+                        onExit: { moveCaret(from: focusedID ?? block.id, $0) },
+                        onBackspaceAtStart: { pressBackspace(in: focusedID ?? block.id, text: $0) })
                 }
                 .opacity(drag?.id == block.id ? 0.35 : 1)
                 .onGeometryChange(for: CGRect.self) {
@@ -47,12 +69,125 @@ struct BlockList: View {
                 }
                 .padding(.top, index == 0 ? 0 : spacing(above: block, after: blocks[index - 1]))
             }
+
+            tail
         }
         .coordinateSpace(.named(Self.space))
         // The line goes over the copy: the copy sits under the pointer,
         // which is exactly where the line is, and would hide it.
         .overlay(alignment: .topLeading) { floatingCopy }
         .overlay(alignment: .topLeading) { insertionLine }
+    }
+
+    private var focus: BlockFocus {
+        BlockFocus(focused: $focusedID, caret: $caretRequest)
+    }
+
+    // MARK: - Writing
+
+    /// Return with the caret in `block`. An empty heading or todo becomes
+    /// text in place — the end of a run of them. Otherwise the block splits
+    /// at the caret, and the caret moves to the start of the new block.
+    private func pressReturn(in block: Block, head: String, tail: String) {
+        if head.isEmpty, tail.isEmpty, block.type != .text {
+            actions.changeType(block, .text)
+            caretRequest = CaretRequest(id: block.id)
+        } else if let id = actions.split(block, head, tail) {
+            caretRequest = CaretRequest(id: id)
+        }
+    }
+
+    /// Backspace at the start of block `id`, whose words are `text`. With a
+    /// worded block directly above, the two join, the caret at the seam.
+    /// With a note or nothing directly above there's nothing to join onto:
+    /// an empty block is still deleted, and the caret goes to the nearest
+    /// worded block above; a block with words stays as it is.
+    private func pressBackspace(in id: UUID, text: String) -> Bool {
+        guard let index = blocks.firstIndex(where: { $0.id == id }) else { return false }
+        let block = blocks[index]
+        let above = index > 0 ? blocks[index - 1] : nil
+
+        if let above, let aboveText = Self.words(of: above) {
+            guard actions.merge(block, text, above) else { return false }
+            caretRequest = CaretRequest(id: above.id, place: .offset(aboveText.count))
+            return true
+        }
+        guard text.isEmpty, actions.delete(block) else { return false }
+        if let target = worded(before: index) {
+            caretRequest = CaretRequest(id: target.id, place: .end)
+        }
+        return true
+    }
+
+    /// An arrow key leaving block `id`: to the nearest worded block that way,
+    /// if there is one — otherwise the key is the field's to handle.
+    private func moveCaret(from id: UUID, _ exit: CaretExit) -> Bool {
+        guard let index = blocks.firstIndex(where: { $0.id == id }) else { return false }
+        let target: Block?
+        let place: CaretRequest.Place
+        switch exit {
+        case let .up(x):
+            target = worded(before: index)
+            place = .lastLine(x: x)
+        case let .down(x):
+            target = worded(after: index)
+            place = .firstLine(x: x)
+        case .left:
+            target = worded(before: index)
+            place = .end
+        case .right:
+            target = worded(after: index)
+            place = .offset(0)
+        }
+        guard let target else { return false }
+        caretRequest = CaretRequest(id: target.id, place: place)
+        return true
+    }
+
+    private func worded(before index: Int) -> Block? {
+        blocks[..<index].last { Self.words(of: $0) != nil }
+    }
+
+    private func worded(after index: Int) -> Block? {
+        blocks[(index + 1)...].first { Self.words(of: $0) != nil }
+    }
+
+    /// The words of a block with a text field — `text`, `header_2`, `todo`.
+    private static func words(of block: Block) -> String? {
+        switch block.kind {
+        case let .text(content): content.text
+        case let .header2(content): content.text
+        case let .todo(content): content.text
+        case .event, .task, .cloud, .note, .project: nil
+        }
+    }
+
+    /// The space below the last block. A click there puts the caret at the
+    /// end of the page: into the last block if it's empty text already,
+    /// else into a new, empty text block — so clicking twice doesn't leave
+    /// a trail of empty blocks behind.
+    private var tail: some View {
+        Color.clear
+            .frame(maxWidth: .infinity, minHeight: 120)
+            .contentShape(Rectangle())
+            .overlay(alignment: .topLeading) {
+                if blocks.isEmpty {
+                    Text("Click to start writing")
+                        .foregroundStyle(.tertiary)
+                        .padding(.top, 12)
+                        .padding(.leading, BlockGutter.width)
+                        .allowsHitTesting(false)
+                }
+            }
+            .onTapGesture(perform: writeAtEnd)
+    }
+
+    private func writeAtEnd() {
+        if let last = blocks.last, last.kind == .text(TextContent(text: "")) {
+            caretRequest = CaretRequest(id: last.id)
+        } else if let id = actions.append(.text(TextContent(text: ""))) {
+            caretRequest = CaretRequest(id: id)
+        }
     }
 
     /// A run of todos reads as one checklist, so consecutive todos sit
@@ -71,7 +206,7 @@ struct BlockList: View {
             .onEnded { value in
                 guard let index = insertion(for: block.id, at: value.location.y) else { return }
                 let before = index < blocks.count ? blocks[index].id : nil
-                withAnimation(.snappy) { onMove(block.id, before) }
+                withAnimation(.snappy) { actions.move(block.id, before) }
             }
     }
 
@@ -119,7 +254,10 @@ struct BlockList: View {
     private var floatingCopy: some View {
         if let drag, let frame = rowFrames[drag.id],
            let block = blocks.first(where: { $0.id == drag.id }) {
-            ContentBlockView(block: block, onToggleTodo: {})
+            ContentBlockView(block: block, actions: .none,
+                             focus: BlockFocus(focused: $copyFocusedID, caret: .constant(nil)),
+                             onReturn: { _, _ in }, onExit: { _ in false },
+                             onBackspaceAtStart: { _ in false })
                 .padding(.vertical, 4)
                 .padding(.horizontal, 6)
                 .frame(width: frame.width - BlockGutter.width, alignment: .leading)

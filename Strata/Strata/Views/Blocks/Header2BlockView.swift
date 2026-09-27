@@ -5,13 +5,13 @@
 
 import SwiftUI
 
-/// A second-level heading. Read-only for now.
-struct Header2BlockView: View {
-    let content: Header2Content
+/// A second-level heading, edited in place. The field comes from the list,
+/// which wires its saving and focus; this view only sets it as a heading.
+struct Header2BlockView<Field: View>: View {
+    @ViewBuilder var field: Field
 
     var body: some View {
-        Text(content.text)
+        field
             .font(.title2.weight(.semibold))
-            .textSelection(.enabled)
     }
 }

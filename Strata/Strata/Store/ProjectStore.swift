@@ -8,7 +8,9 @@ import GRDB
 import Observation
 
 /// The app's view of projects: the list, in display order, and the writes
-/// the sidebar and project page can make.
+/// the sidebar and project page can make to projects themselves. What's
+/// inside a project — its blocks — is `BlockStore`'s, and works the same
+/// for any parent.
 ///
 /// Sidebar order is insertion order — `ORDER BY rowid`. Projects are
 /// top-level, so no parent's `children` array orders them, and rowid gives
@@ -22,11 +24,23 @@ final class ProjectStore {
     /// Live, unarchived projects in sidebar order.
     private(set) var projects: [Block] = []
 
+    /// The block operations, for whatever is inside a project.
+    let blocks: BlockStore
+
     private let ownerID: UUID
 
     init(database: AppDatabase) throws {
         self.database = database
         self.ownerID = try database.ownerID()
+        self.blocks = try BlockStore(database: database)
+
+        // Adding or moving a project's children rewrites the project's own
+        // row, and `projects` holds a copy of it. Without this, reopening
+        // the project would show its old `children` — the old order.
+        blocks.onParentWritten = { [weak self] parent in
+            guard let self, let index = projects.firstIndex(where: { $0.id == parent.id }) else { return }
+            projects[index] = parent
+        }
     }
 
     /// Reads the list from disk. Cheap enough (§5) to call whenever the
@@ -45,110 +59,6 @@ final class ProjectStore {
                     ORDER BY rowid
                     """, arguments: [BlockType.project.rawValue])
                 .map { try $0.block() }
-        }
-    }
-
-    /// The content blocks directly inside a project — `header_2`, `text`,
-    /// `note` and `todo` — in the project's `children` order. Nothing
-    /// deeper: a note's own children belong to the note's page.
-    ///
-    /// Rows come back by `parent_id` and are then laid out by `children`,
-    /// which §5 makes the source of truth for order. An id in `children`
-    /// with no live row behind it is skipped rather than treated as an
-    /// error.
-    ///
-    /// Archived-ness is the child's own flag plus the ancestor walk (§4).
-    /// The only ancestor is the project, and an archived project never
-    /// reaches the page, so `archived_at IS NULL` on the child is the
-    /// whole walk here.
-    func contentBlocks(of project: Block) throws -> [Block] {
-        let rows = try database.dbQueue.read { db in
-            try BlockRecord
-                .fetchAll(db, sql: """
-                    SELECT * FROM blocks
-                    WHERE parent_id = ? AND deleted_at IS NULL AND archived_at IS NULL
-                    """, arguments: [project.id.uuidString])
-                .map { try $0.block() }
-        }
-        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
-
-        return project.children
-            .compactMap { byID[$0] }
-            .filter { $0.type.isContentBlock }
-    }
-
-    /// Moves a block to a new place among its siblings: just before
-    /// `beforeID`, or to the end when that is `nil`. Returns the parent as
-    /// written.
-    ///
-    /// Only the parent's `children` array changes. The block keeps its
-    /// parent, so `parent_id` is already right and invariant 1 has nothing
-    /// else to write. The parent's `updated_at` moves because its row did
-    /// change.
-    ///
-    /// Positions are given as sibling ids, not indexes, because a view shows
-    /// only some of the children — the page hides calendar blocks, deleted
-    /// and archived ones — and an index into what's on screen would land in
-    /// the wrong place in the full array.
-    ///
-    /// Written against any parent, not only projects, so notes can reuse it.
-    /// If the parent is a listed project, `projects` is updated to match.
-    @discardableResult
-    func moveChild(_ id: UUID, before beforeID: UUID?, inParent parentID: UUID) throws -> Block {
-        let parent = try database.dbQueue.write { db in
-            guard let record = try BlockRecord.fetchOne(db, key: parentID.uuidString),
-                  record.deletedAt == nil else {
-                throw ProjectStoreError.notFound(parentID)
-            }
-            var parent = try record.block()
-            guard let from = parent.children.firstIndex(of: id) else {
-                throw ProjectStoreError.notAChild(id, parent: parentID)
-            }
-            if id == beforeID { return parent }
-
-            parent.children.remove(at: from)
-            if let beforeID {
-                guard let to = parent.children.firstIndex(of: beforeID) else {
-                    throw ProjectStoreError.notAChild(beforeID, parent: parentID)
-                }
-                parent.children.insert(id, at: to)
-            } else {
-                parent.children.append(id)
-            }
-            parent.updatedAt = .nowForStorage
-
-            try BlockRecord(parent).update(db)
-            return parent
-        }
-
-        if let index = projects.firstIndex(where: { $0.id == parentID }) {
-            projects[index] = parent
-        }
-        return parent
-    }
-
-    /// Checks or unchecks a todo and returns it as written.
-    ///
-    /// Only the todo's own row changes. `updated_at` is per row — it is what
-    /// v2's last-write-wins compares — so the project above it is left
-    /// alone rather than stamped with a change it didn't have.
-    @discardableResult
-    func setTodoDone(id: UUID, done: Bool) throws -> Block {
-        try database.dbQueue.write { db in
-            guard let record = try BlockRecord.fetchOne(db, key: id.uuidString),
-                  record.deletedAt == nil else {
-                throw ProjectStoreError.notFound(id)
-            }
-            var todo = try record.block()
-            guard case var .todo(content) = todo.kind else {
-                throw ProjectStoreError.notATodo(id)
-            }
-            content.done = done
-            todo.kind = .todo(content)
-            todo.updatedAt = .nowForStorage
-
-            try BlockRecord(todo).update(db)
-            return todo
         }
     }
 
@@ -235,6 +145,4 @@ final class ProjectStore {
 
 nonisolated enum ProjectStoreError: Error, Equatable {
     case notFound(UUID)
-    case notATodo(UUID)
-    case notAChild(UUID, parent: UUID)
 }

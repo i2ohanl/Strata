@@ -73,5 +73,7 @@ struct ContentView: View {
     try! store.createProject(title: "COSC2673 assignments", color: .coral, description: "")
     try! store.createProject(title: "Gym plan", color: .celery, description: "")
     try! store.createProject(title: "Thesis", color: .peach, description: "")
-    return ContentView().environment(store)
+    return ContentView()
+        .environment(store)
+        .environment(store.blocks)
 }

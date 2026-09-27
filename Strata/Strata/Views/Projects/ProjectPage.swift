@@ -13,7 +13,7 @@ import SwiftUI
 /// There is no "created" date: §5 dropped `created_at`, and nothing else
 /// stored can recover it.
 struct ProjectPage: View {
-    @Environment(ProjectStore.self) private var store
+    @Environment(BlockStore.self) private var blocks
 
     let project: Block
     var onEdit: () -> Void
@@ -123,13 +123,18 @@ struct ProjectPage: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            ProjectContentPane(blocks: contentBlocks, onToggleTodo: toggle, onMove: move)
+            ProjectContentPane(
+                blocks: contentBlocks,
+                actions: BlockEditActions(
+                    toggleTodo: toggle, setText: setText, move: move,
+                    split: split, changeType: changeType, append: append,
+                    merge: merge, delete: deleteBlock))
         }
     }
 
     private func loadContent() {
         do {
-            contentBlocks = try store.contentBlocks(of: project)
+            contentBlocks = try blocks.contentChildren(of: project)
             loadError = nil
         } catch {
             loadError = "Couldn't load this project's page: \(error.localizedDescription)"
@@ -139,12 +144,90 @@ struct ProjectPage: View {
     /// Writes first, then shows what was written — so the box on screen
     /// never claims a state the database doesn't have.
     private func toggle(_ todo: Block) {
-        guard case let .todo(content) = todo.kind,
-              let index = contentBlocks.firstIndex(where: { $0.id == todo.id }) else { return }
+        guard case let .todo(content) = todo.kind else { return }
         do {
-            contentBlocks[index] = try store.setTodoDone(id: todo.id, done: !content.done)
+            show(try blocks.setTodoDone(id: todo.id, done: !content.done))
         } catch {
             editError = error.localizedDescription
+        }
+    }
+
+    /// Saves a block's words and swaps in the row as written. The field
+    /// keeps its own draft while it has focus, so this doesn't disturb the
+    /// caret.
+    ///
+    /// A save can arrive after its block is gone — a field's last words
+    /// flushed as it leaves, when Backspace has just joined it onto the
+    /// block above. Those words are already in that block, so there's
+    /// nothing to report.
+    private func setText(_ block: Block, _ text: String) {
+        do {
+            show(try blocks.setText(id: block.id, text: text))
+        } catch BlockStoreError.notFound(block.id) where !contentBlocks.contains(where: { $0.id == block.id }) {
+            return
+        } catch {
+            editError = error.localizedDescription
+        }
+    }
+
+    private func changeType(_ block: Block, to type: BlockType) {
+        do {
+            show(try blocks.changeType(id: block.id, to: type))
+        } catch {
+            editError = error.localizedDescription
+        }
+    }
+
+    /// Splits, then lays the page out again from the parent as written,
+    /// the same way `move` does. Returns the new block for the caret.
+    private func split(_ block: Block, head: String, tail: String) -> UUID? {
+        do {
+            let (new, parent) = try blocks.split(block.id, head: head, tail: tail)
+            contentBlocks = try blocks.contentChildren(of: parent)
+            return new.id
+        } catch {
+            editError = error.localizedDescription
+            return nil
+        }
+    }
+
+    private func append(_ kind: BlockKind) -> UUID? {
+        do {
+            let (child, parent) = try blocks.insertChild(kind, inParent: project.id, after: nil)
+            contentBlocks = try blocks.contentChildren(of: parent)
+            return child.id
+        } catch {
+            editError = error.localizedDescription
+            return nil
+        }
+    }
+
+    private func merge(_ block: Block, text: String, into target: Block) -> Bool {
+        do {
+            let (_, parent) = try blocks.merge(block.id, text: text, into: target.id)
+            contentBlocks = try blocks.contentChildren(of: parent)
+            return true
+        } catch {
+            editError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func deleteBlock(_ block: Block) -> Bool {
+        do {
+            let parent = try blocks.deleteChild(block.id)
+            contentBlocks = try blocks.contentChildren(of: parent)
+            return true
+        } catch {
+            editError = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Swaps in one block as written, where it already is.
+    private func show(_ block: Block) {
+        if let index = contentBlocks.firstIndex(where: { $0.id == block.id }) {
+            contentBlocks[index] = block
         }
     }
 
@@ -153,8 +236,8 @@ struct ProjectPage: View {
     /// move inside the drop's animation.
     private func move(_ id: UUID, before beforeID: UUID?) {
         do {
-            let updated = try store.moveChild(id, before: beforeID, inParent: project.id)
-            contentBlocks = try store.contentBlocks(of: updated)
+            let updated = try blocks.moveChild(id, before: beforeID, inParent: project.id)
+            contentBlocks = try blocks.contentChildren(of: updated)
         } catch {
             editError = error.localizedDescription
         }
@@ -192,6 +275,6 @@ private struct EditIconButton: View {
 #Preview {
     let store = ProjectStore.previewThesis()
     return ProjectPage(project: store.projects[0], onEdit: {}, onDelete: {})
-        .environment(store)
+        .environment(store.blocks)
         .frame(width: 900, height: 600)
 }

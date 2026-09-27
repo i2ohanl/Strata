@@ -25,6 +25,7 @@ struct StrataApp: App {
         WindowGroup("Calendar") {
             ContentView()
                 .environment(projectStore)
+                .environment(projectStore.blocks)
         }
     }
 }

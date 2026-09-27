@@ -5,12 +5,12 @@
 
 import SwiftUI
 
-/// A checklist line. A done todo is struck through and dimmed. Only the box
-/// toggles — the text stays selectable, and will be where editing the words
-/// happens.
-struct TodoBlockView: View {
+/// A checklist line. A done todo is struck through and dimmed. The box
+/// toggles; the words beside it are a field from the list, edited in place.
+struct TodoBlockView<Field: View>: View {
     let content: TodoContent
     var onToggle: () -> Void
+    @ViewBuilder var field: Field
 
     @State private var isHovered = false
 
@@ -26,11 +26,8 @@ struct TodoBlockView: View {
             .accessibilityLabel(content.text)
             .accessibilityValue(content.done ? "Done" : "Not done")
 
-            Text(content.text)
-                .strikethrough(content.done)
+            field
                 .foregroundStyle(content.done ? .secondary : .primary)
-                .textSelection(.enabled)
-                .accessibilityHidden(true)
         }
     }
 }
