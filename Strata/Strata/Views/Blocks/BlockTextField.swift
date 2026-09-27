@@ -30,6 +30,14 @@ import SwiftUI
 /// from the very end — and Backspace at the very start hands the words to
 /// `onBackspaceAtStart`. Each callback returns whether the list did
 /// anything; if it didn't, the key does what it normally would.
+///
+/// A "/" at the start of a word opens the slash menu under the field. The
+/// words typed after it filter the menu; ↑/↓ move its highlight, Return
+/// chooses, Esc closes it and leaves what was typed. Choosing removes the
+/// "/…" and hands the choice, with the words left, to `onSlashCommand`.
+/// A space that matches nothing, moving the caret off the command, or
+/// leaving the field also closes it. While the field is empty and has the
+/// caret, it shows a hint that the menu is there.
 struct BlockTextField: View {
     let id: UUID
     /// The text as stored.
@@ -41,6 +49,8 @@ struct BlockTextField: View {
     var onExit: (CaretExit) -> Bool
     /// Backspace with the caret at the very start, with the words as typed.
     var onBackspaceAtStart: (_ text: String) -> Bool
+    /// A slash-menu choice, and the block's words with the "/…" removed.
+    var onSlashCommand: (SlashCommand, _ remaining: String) -> Void
 
     @State private var draft: String
     /// What this field last knew to be stored — the stored text, or its own
@@ -48,6 +58,7 @@ struct BlockTextField: View {
     @State private var saved: String
     @State private var selection: TextSelection?
     @State private var pendingSave: Task<Void, Never>?
+    @State private var slash: SlashState?
 
     private static let pause: Duration = .milliseconds(500)
 
@@ -55,7 +66,8 @@ struct BlockTextField: View {
          onSave: @escaping (String) -> Void,
          onReturn: @escaping (_ head: String, _ tail: String) -> Void,
          onExit: @escaping (CaretExit) -> Bool,
-         onBackspaceAtStart: @escaping (_ text: String) -> Bool) {
+         onBackspaceAtStart: @escaping (_ text: String) -> Bool,
+         onSlashCommand: @escaping (SlashCommand, _ remaining: String) -> Void) {
         self.id = id
         self.text = text
         self.isStruckThrough = isStruckThrough
@@ -64,6 +76,7 @@ struct BlockTextField: View {
         self.onReturn = onReturn
         self.onExit = onExit
         self.onBackspaceAtStart = onBackspaceAtStart
+        self.onSlashCommand = onSlashCommand
         _draft = State(initialValue: text)
         _saved = State(initialValue: text)
     }
@@ -84,10 +97,27 @@ struct BlockTextField: View {
                         .foregroundStyle(.clear)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
+                } else if isFocused, draft.isEmpty {
+                    Text("Type '/' for commands")
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
+            // The menu hangs just below the field. The list raises the
+            // focused row above the rows after it, so they don't cover it.
+            // The list draws the menu, over the blocks below this one.
+            .anchorPreference(key: SlashMenuPreference.self, value: .bounds) { bounds in
+                guard let slash, isFocused else { return nil }
+                return SlashMenuRequest(bounds: bounds,
+                                        commands: SlashCommand.matching(slash.query),
+                                        highlighted: slash.highlighted,
+                                        onChoose: choose)
+            }
             .onKeyPress(.return, phases: .down) { press in
-                if press.modifiers == .shift {
+                if let slash {
+                    choose(slash.highlighted)
+                } else if press.modifiers == .shift {
                     insertLineBreak()
                 } else {
                     splitAtCaret()
@@ -101,7 +131,20 @@ struct BlockTextField: View {
                 guard press.modifiers.subtracting([.function, .numericPad, .capsLock]).isEmpty else {
                     return .ignored
                 }
+                if slash != nil, press.key == .upArrow || press.key == .downArrow {
+                    moveHighlight(by: press.key == .upArrow ? -1 : 1)
+                    return .handled
+                }
                 return arrow(press.key)
+            }
+            .onKeyPress(.escape) {
+                guard slash != nil else { return .ignored }
+                slash = nil
+                return .handled
+            }
+            .onKeyPress(characters: CharacterSet(charactersIn: "/"), phases: .down) { _ in
+                openSlashIfWordStart()
+                return .ignored
             }
             // The Backspace key arrives as U+007F — the character SwiftUI
             // names `.deleteForward` — rather than as `.delete` (U+0008).
@@ -115,9 +158,16 @@ struct BlockTextField: View {
             }
             .onAppear(perform: takeCaretIfAsked)
             .onChange(of: focus.caret.wrappedValue) { takeCaretIfAsked() }
-            .onChange(of: draft) { scheduleSave() }
+            .onChange(of: draft) {
+                scheduleSave()
+                updateSlash()
+            }
+            .onChange(of: selection) { updateSlash() }
             .onChange(of: focus.focused.wrappedValue) { old, new in
-                if old == id, new != id { saveNow() }
+                if old == id, new != id {
+                    slash = nil
+                    saveNow()
+                }
             }
             .onChange(of: text) {
                 saved = text
@@ -227,6 +277,84 @@ struct BlockTextField: View {
             saved = draft
         }
         return .handled
+    }
+
+    // MARK: - Slash menu
+
+    /// A "/" command being typed: where the "/" is, as a UTF-16 offset
+    /// into the words, what follows it up to the caret, and the highlighted
+    /// choice.
+    private struct SlashState {
+        var start: Int
+        var query = ""
+        var highlighted = SlashCommand.text
+    }
+
+    /// Called as "/" is typed, before it lands. Opens the menu only at the
+    /// start of a word, so a slash inside one — "and/or", a date — is just
+    /// a slash.
+    private func openSlashIfWordStart() {
+        guard let editor = FieldEditor.current else { return }
+        let start = editor.selectedRange().location
+        let words = editor.string as NSString
+        if start > 0 {
+            let before = words.substring(with: NSRange(location: start - 1, length: 1))
+            guard before.allSatisfy(\.isWhitespace) else { return }
+        }
+        slash = SlashState(start: start)
+    }
+
+    /// Re-reads the command after each change to the words or the caret,
+    /// and closes the menu once there's no command left to read: the "/"
+    /// deleted, the caret moved before it or away, words selected, or a
+    /// query nothing matches.
+    private func updateSlash() {
+        guard var state = slash else { return }
+        guard isFocused, let editor = FieldEditor.current else {
+            slash = nil
+            return
+        }
+        let words = editor.string as NSString
+        let caret = editor.selectedRange()
+        guard caret.length == 0, caret.location > state.start, state.start < words.length,
+              words.character(at: state.start) == UInt16(UnicodeScalar("/").value) else {
+            slash = nil
+            return
+        }
+        state.query = words.substring(with: NSRange(location: state.start + 1,
+                                                    length: caret.location - state.start - 1))
+        let matches = SlashCommand.matching(state.query)
+        guard let first = matches.first else {
+            slash = nil
+            return
+        }
+        if !matches.contains(state.highlighted) { state.highlighted = first }
+        slash = state
+    }
+
+    private func moveHighlight(by step: Int) {
+        guard var state = slash else { return }
+        let matches = SlashCommand.matching(state.query)
+        guard let index = matches.firstIndex(of: state.highlighted) else { return }
+        state.highlighted = matches[(index + step + matches.count) % matches.count]
+        slash = state
+    }
+
+    /// Takes the "/…" out of the words and hands the choice on. As with
+    /// Return, the draft is cut first and counted as saved, since the list
+    /// writes what's left.
+    private func choose(_ command: SlashCommand) {
+        guard let state = slash, let editor = FieldEditor.current else { return }
+        let words = editor.string as NSString
+        let end = min(max(editor.selectedRange().location, state.start), words.length)
+        let remaining = words.replacingCharacters(in: NSRange(location: state.start, length: end - state.start),
+                                                  with: "")
+        slash = nil
+        pendingSave?.cancel()
+        pendingSave = nil
+        draft = remaining
+        saved = remaining
+        onSlashCommand(command, remaining)
     }
 
     // MARK: - Focus

@@ -127,7 +127,7 @@ struct ProjectPage: View {
                 blocks: contentBlocks,
                 actions: BlockEditActions(
                     toggleTodo: toggle, setText: setText, move: move,
-                    split: split, changeType: changeType, append: append,
+                    split: split, changeType: changeType, insert: insert,
                     merge: merge, delete: deleteBlock))
         }
     }
@@ -191,9 +191,9 @@ struct ProjectPage: View {
         }
     }
 
-    private func append(_ kind: BlockKind) -> UUID? {
+    private func insert(_ kind: BlockKind, after afterID: UUID?) -> UUID? {
         do {
-            let (child, parent) = try blocks.insertChild(kind, inParent: project.id, after: nil)
+            let (child, parent) = try blocks.insertChild(kind, inParent: project.id, after: afterID)
             contentBlocks = try blocks.contentChildren(of: parent)
             return child.id
         } catch {

@@ -25,8 +25,8 @@ struct BlockEditActions {
     var split: (_ block: Block, _ head: String, _ tail: String) -> UUID?
     /// Make a worded block another worded type, keeping its words.
     var changeType: (Block, BlockType) -> Void
-    /// Add a block at the end.
-    var append: (BlockKind) -> UUID?
+    /// Add a block just after a sibling, or at the end for `nil`.
+    var insert: (_ kind: BlockKind, _ after: UUID?) -> UUID?
     /// Put `text` — the first block's words, as typed — onto the end of the
     /// second block, and delete the first.
     var merge: (_ block: Block, _ text: String, _ into: Block) -> Bool
@@ -37,6 +37,6 @@ struct BlockEditActions {
     /// is a picture of a block rather than the block.
     static let none = BlockEditActions(
         toggleTodo: { _ in }, setText: { _, _ in }, move: { _, _ in },
-        split: { _, _, _ in nil }, changeType: { _, _ in }, append: { _ in nil },
+        split: { _, _, _ in nil }, changeType: { _, _ in }, insert: { _, _ in nil },
         merge: { _, _, _ in false }, delete: { _ in false })
 }

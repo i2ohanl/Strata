@@ -18,6 +18,8 @@ struct ContentBlockView: View {
     var onExit: (CaretExit) -> Bool
     /// Backspace at the very start of this block's field, with its words.
     var onBackspaceAtStart: (_ text: String) -> Bool
+    /// A slash-menu choice in this block, with its words minus the "/…".
+    var onSlashCommand: (SlashCommand, _ remaining: String) -> Void
 
     var body: some View {
         switch block.kind {
@@ -46,6 +48,7 @@ struct ContentBlockView: View {
             onSave: { actions.setText(block, $0) },
             onReturn: onReturn,
             onExit: onExit,
-            onBackspaceAtStart: onBackspaceAtStart)
+            onBackspaceAtStart: onBackspaceAtStart,
+            onSlashCommand: onSlashCommand)
     }
 }

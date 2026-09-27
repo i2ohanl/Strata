@@ -24,8 +24,9 @@ import SwiftUI
 /// turns that block into text, which is how a run of them ends. Backspace
 /// at the start of a block joins it onto the one above. The arrow keys
 /// carry the caret from block to block, skipping notes, which have no
-/// words to put it in. Clicking the space below the last block starts
-/// typing at the end.
+/// words to put it in. A slash-menu choice turns an empty block into the
+/// chosen type, or adds one below a block with words. Clicking the space
+/// below the last block starts typing at the end.
 ///
 /// Knows nothing about projects, so a note's page can use it too.
 struct BlockList: View {
@@ -59,7 +60,8 @@ struct BlockList: View {
                         // From the block with focus, which isn't always this
                         // one: a held arrow key's repeats all arrive here.
                         onExit: { moveCaret(from: focusedID ?? block.id, $0) },
-                        onBackspaceAtStart: { pressBackspace(in: focusedID ?? block.id, text: $0) })
+                        onBackspaceAtStart: { pressBackspace(in: focusedID ?? block.id, text: $0) },
+                        onSlashCommand: { run($0, in: block, remaining: $1) })
                 }
                 .opacity(drag?.id == block.id ? 0.35 : 1)
                 .onGeometryChange(for: CGRect.self) {
@@ -73,6 +75,7 @@ struct BlockList: View {
             tail
         }
         .coordinateSpace(.named(Self.space))
+        .slashMenuHost()
         // The line goes over the copy: the copy sits under the pointer,
         // which is exactly where the line is, and would hide it.
         .overlay(alignment: .topLeading) { floatingCopy }
@@ -93,6 +96,22 @@ struct BlockList: View {
             actions.changeType(block, .text)
             caretRequest = CaretRequest(id: block.id)
         } else if let id = actions.split(block, head, tail) {
+            caretRequest = CaretRequest(id: id)
+        }
+    }
+
+    /// A slash-menu choice in `block`, whose words without the "/…" are
+    /// `remaining`. With nothing left, the block itself becomes the chosen
+    /// type; with words left, they stay, and a new block of that type goes
+    /// directly below. Either way the caret goes to the chosen block.
+    private func run(_ command: SlashCommand, in block: Block, remaining: String) {
+        actions.setText(block, remaining)
+        if remaining.isEmpty {
+            if block.type != command.emptyKind.type {
+                actions.changeType(block, command.emptyKind.type)
+            }
+            caretRequest = CaretRequest(id: block.id)
+        } else if let id = actions.insert(command.emptyKind, block.id) {
             caretRequest = CaretRequest(id: id)
         }
     }
@@ -185,7 +204,7 @@ struct BlockList: View {
     private func writeAtEnd() {
         if let last = blocks.last, last.kind == .text(TextContent(text: "")) {
             caretRequest = CaretRequest(id: last.id)
-        } else if let id = actions.append(.text(TextContent(text: ""))) {
+        } else if let id = actions.insert(.text(TextContent(text: "")), nil) {
             caretRequest = CaretRequest(id: id)
         }
     }
@@ -257,7 +276,8 @@ struct BlockList: View {
             ContentBlockView(block: block, actions: .none,
                              focus: BlockFocus(focused: $copyFocusedID, caret: .constant(nil)),
                              onReturn: { _, _ in }, onExit: { _ in false },
-                             onBackspaceAtStart: { _ in false })
+                             onBackspaceAtStart: { _ in false },
+                             onSlashCommand: { _, _ in })
                 .padding(.vertical, 4)
                 .padding(.horizontal, 6)
                 .frame(width: frame.width - BlockGutter.width, alignment: .leading)
