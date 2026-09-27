@@ -64,6 +64,25 @@ final class BlockStore {
             .filter { $0.type.isContentBlock }
     }
 
+    /// The events, tasks and clouds directly inside `parent`, live and
+    /// unarchived by the same rule as `contentChildren`. In `children`
+    /// order — though whoever shows them usually sorts by time instead.
+    func calendarChildren(of parent: Block) throws -> [Block] {
+        let rows = try database.dbQueue.read { db in
+            try BlockRecord
+                .fetchAll(db, sql: """
+                    SELECT * FROM blocks
+                    WHERE parent_id = ? AND deleted_at IS NULL AND archived_at IS NULL
+                      AND type IN (?, ?, ?)
+                    """, arguments: [parent.id.uuidString, BlockType.event.rawValue,
+                                     BlockType.task.rawValue, BlockType.cloud.rawValue])
+                .map { try $0.block() }
+        }
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+
+        return parent.children.compactMap { byID[$0] }
+    }
+
     // MARK: - Arranging
 
     /// Moves a block to a new place among its siblings: just before
@@ -178,24 +197,30 @@ final class BlockStore {
 
     // MARK: - Editing
 
-    /// Checks or unchecks a todo and returns it as written.
+    /// Checks or unchecks a todo or a task — the two types with a done
+    /// state — and returns it as written.
     ///
-    /// Only the todo's own row changes. `updated_at` is per row — it is what
-    /// v2's last-write-wins compares — so the parent above it is left alone
-    /// rather than stamped with a change it didn't have.
+    /// Only the block's own row changes. `updated_at` is per row — it is
+    /// what v2's last-write-wins compares — so the parent above it is left
+    /// alone rather than stamped with a change it didn't have.
     @discardableResult
-    func setTodoDone(id: UUID, done: Bool) throws -> Block {
+    func setDone(id: UUID, done: Bool) throws -> Block {
         try database.dbQueue.write { db in
-            var todo = try Self.fetchLive(id, db)
-            guard case var .todo(content) = todo.kind else {
-                throw BlockStoreError.notATodo(id)
+            var block = try Self.fetchLive(id, db)
+            switch block.kind {
+            case var .todo(content):
+                content.done = done
+                block.kind = .todo(content)
+            case .task(let time, var content):
+                content.done = done
+                block.kind = .task(time, content)
+            case .event, .cloud, .note, .text, .header2, .project:
+                throw BlockStoreError.hasNoDoneState(id)
             }
-            content.done = done
-            todo.kind = .todo(content)
-            todo.updatedAt = .nowForStorage
+            block.updatedAt = .nowForStorage
 
-            try BlockRecord(todo).update(db)
-            return todo
+            try BlockRecord(block).update(db)
+            return block
         }
     }
 
@@ -336,7 +361,7 @@ final class BlockStore {
 
 nonisolated enum BlockStoreError: Error, Equatable {
     case notFound(UUID)
-    case notATodo(UUID)
+    case hasNoDoneState(UUID)
     case hasNoText(UUID)
     case typeHasNoText(BlockType)
     case hasNoParent(UUID)

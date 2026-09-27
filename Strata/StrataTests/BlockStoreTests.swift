@@ -54,7 +54,7 @@ struct BlockStoreTests {
 
     /// Toggling writes `done` and a fresh `updated_at` to the todo's row,
     /// and leaves the project's row alone.
-    @Test func setTodoDoneTogglesAndPersists() throws {
+    @Test func setDoneTogglesATodoAndPersists() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
         let ownerID = try database.ownerID()
@@ -69,12 +69,12 @@ struct BlockStoreTests {
             try BlockRecord(project).update(db)
         }
 
-        let checked = try store.blocks.setTodoDone(id: todo.id, done: true)
+        let checked = try store.blocks.setDone(id: todo.id, done: true)
         #expect(checked.kind == .todo(TodoContent(text: "Book library room", done: true)))
         #expect(checked.updatedAt > todo.updatedAt)
         #expect(try store.blocks.contentChildren(of: project) == [checked])
 
-        let unchecked = try store.blocks.setTodoDone(id: todo.id, done: false)
+        let unchecked = try store.blocks.setDone(id: todo.id, done: false)
         #expect(unchecked.kind == .todo(TodoContent(text: "Book library room", done: false)))
         #expect(try store.blocks.contentChildren(of: project) == [unchecked])
 
@@ -84,17 +84,71 @@ struct BlockStoreTests {
         #expect(projectUpdatedAt == project.updatedAt)
     }
 
-    @Test func setTodoDoneRejectsMissingAndNonTodoBlocks() throws {
+    /// A task's box writes `done` the same way, keeping its time.
+    @Test func setDoneTogglesATask() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let ownerID = try database.ownerID()
+        var project = try store.createProject(title: "Thesis", color: .mint, description: "")
+
+        let time = TaskTime.unplaced(date: CalendarDate("2026-10-02")!)
+        let task = Block(ownerID: ownerID, parentID: project.id,
+                         kind: .task(time, TaskContent(title: "Ch. 1 draft")),
+                         updatedAt: Date(timeIntervalSince1970: 1))
+        project.children = [task.id]
+        try database.dbQueue.write { db in
+            try BlockRecord(task).insert(db)
+            try BlockRecord(project).update(db)
+        }
+
+        let checked = try store.blocks.setDone(id: task.id, done: true)
+        #expect(checked.kind == .task(time, TaskContent(title: "Ch. 1 draft", done: true)))
+        #expect(try store.blocks.calendarChildren(of: project) == [checked])
+    }
+
+    /// The rail's read: live, unarchived events, tasks and clouds directly
+    /// inside the parent, in `children` order — no content blocks.
+    @Test func calendarChildrenListOnlyLiveCalendarBlocks() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let ownerID = try database.ownerID()
+        var project = try store.createProject(title: "Thesis", color: .mint, description: "")
+        let zone = TimeZoneID("Australia/Melbourne")!
+        let day = CalendarDate("2026-09-28")!
+
+        func child(_ kind: BlockKind) -> Block {
+            Block(ownerID: ownerID, parentID: project.id, kind: kind, updatedAt: Date())
+        }
+        let task = child(.task(.unplaced(date: day), TaskContent(title: "Task")))
+        let cloud = child(.cloud(
+            CloudTime(startDate: day, startTime: ClockTime("13:00")!,
+                      endDate: day, endTime: ClockTime("17:00")!, timezone: zone),
+            CloudContent(title: "Cloud")))
+        let event = child(.event(.unplaced(startDate: day, durationMinutes: 30), EventContent(title: "Event")))
+        let todo = child(.todo(TodoContent(text: "Todo")))
+        var archived = child(.task(.unplaced(date: day), TaskContent(title: "Archived")))
+        archived.archivedAt = Date()
+
+        project.children = [cloud, todo, event, archived, task].map(\.id)
+        try database.dbQueue.write { db in
+            for block in [task, cloud, event, todo, archived] { try BlockRecord(block).insert(db) }
+            try BlockRecord(project).update(db)
+        }
+
+        #expect(try store.blocks.calendarChildren(of: project).map(\.id) == [cloud, event, task].map(\.id))
+    }
+
+    @Test func setDoneRejectsMissingBlocksAndTypesWithoutDone() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
         let project = try store.createProject(title: "Thesis", color: .mint, description: "")
 
         let missing = UUID()
         #expect(throws: BlockStoreError.notFound(missing)) {
-            try store.blocks.setTodoDone(id: missing, done: true)
+            try store.blocks.setDone(id: missing, done: true)
         }
-        #expect(throws: BlockStoreError.notATodo(project.id)) {
-            try store.blocks.setTodoDone(id: project.id, done: true)
+        #expect(throws: BlockStoreError.hasNoDoneState(project.id)) {
+            try store.blocks.setDone(id: project.id, done: true)
         }
     }
 

@@ -69,6 +69,43 @@ nonisolated struct CalendarDate: Hashable, Comparable, Sendable, Codable, Custom
         try container.encode(description)
     }
 
+    // MARK: - Days on the calendar
+
+    // Arithmetic runs on a Gregorian calendar whatever the device's own is
+    // set to: `year`, `month` and `day` are ISO fields (§5), and a Buddhist
+    // or Hebrew calendar would hand back different numbers for them.
+
+    /// The date `date` falls on in `timeZone` — "what day is it" for this
+    /// device.
+    init(_ date: Date, in timeZone: TimeZone = .current) {
+        let parts = Self.gregorian(timeZone).dateComponents([.year, .month, .day], from: date)
+        self.init(year: parts.year!, month: parts.month!, day: parts.day!)!
+    }
+
+    /// Midnight at the start of this date in `timeZone`. For formatting and
+    /// day arithmetic — never stored.
+    func startOfDay(in timeZone: TimeZone = .current) -> Date {
+        Self.gregorian(timeZone).date(from: DateComponents(year: year, month: month, day: day))!
+    }
+
+    /// The date `days` later (earlier, when negative).
+    func adding(days: Int) -> CalendarDate {
+        let moved = Self.gregorian(.gmt).date(byAdding: .day, value: days, to: startOfDay(in: .gmt))!
+        return CalendarDate(moved, in: .gmt)
+    }
+
+    /// Whole days from `other` to this date: positive when this is later.
+    func days(since other: CalendarDate) -> Int {
+        Self.gregorian(.gmt).dateComponents(
+            [.day], from: other.startOfDay(in: .gmt), to: startOfDay(in: .gmt)).day!
+    }
+
+    private static func gregorian(_ timeZone: TimeZone) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
     private static func isASCIIDigits(_ text: Substring) -> Bool {
         !text.isEmpty && text.allSatisfy { $0.isASCII && $0.isNumber }
     }

@@ -36,6 +36,15 @@ nonisolated struct ClockTime: Hashable, Comparable, Sendable, Codable, CustomStr
         String(format: "%02d:%02d", hour, minute)
     }
 
+    /// The time on the clock at `date` in `timeZone`, to the minute —
+    /// "what time is it" for this device.
+    init(_ date: Date, in timeZone: TimeZone = .current) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        self.init(hour: parts.hour!, minute: parts.minute!)!
+    }
+
     /// Minutes since midnight. The unit unplaced events measure duration in.
     var minutesSinceMidnight: Int {
         hour * 60 + minute

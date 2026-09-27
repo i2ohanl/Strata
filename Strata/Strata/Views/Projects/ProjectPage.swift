@@ -8,7 +8,7 @@ import SwiftUI
 /// A project opened from the sidebar (§4, "Project surface"). The header —
 /// title and description on the left, last-updated and delete on the right —
 /// sits over a split body: the project's content blocks on the left, and on
-/// the right its calendar blocks, which come later and are left empty.
+/// the right its events, tasks and clouds in the upcoming rail.
 ///
 /// There is no "created" date: §5 dropped `created_at`, and nothing else
 /// stored can recover it.
@@ -22,6 +22,7 @@ struct ProjectPage: View {
     @State private var isConfirmingDelete = false
     @State private var deleteError: String?
     @State private var contentBlocks: [Block] = []
+    @State private var calendarBlocks: [Block] = []
     @State private var loadError: String?
     @State private var editError: String?
 
@@ -33,9 +34,8 @@ struct ProjectPage: View {
                 HStack(spacing: 0) {
                     contentSide
                     Divider()
-                    // The calendar blocks — events, tasks, clouds — go here
-                    // next; for now the column only holds its place.
-                    Color.clear
+                    UpcomingRail(blocks: calendarBlocks, projectColor: content.color,
+                                 onToggleTask: toggle)
                         .frame(width: 320)
                 }
             }
@@ -135,18 +135,25 @@ struct ProjectPage: View {
     private func loadContent() {
         do {
             contentBlocks = try blocks.contentChildren(of: project)
+            calendarBlocks = try blocks.calendarChildren(of: project)
             loadError = nil
         } catch {
             loadError = "Couldn't load this project's page: \(error.localizedDescription)"
         }
     }
 
-    /// Writes first, then shows what was written — so the box on screen
-    /// never claims a state the database doesn't have.
-    private func toggle(_ todo: Block) {
-        guard case let .todo(content) = todo.kind else { return }
+    /// Checks or unchecks a todo on the page or a task on the rail. Writes
+    /// first, then shows what was written — so the box on screen never
+    /// claims a state the database doesn't have.
+    private func toggle(_ block: Block) {
+        let done: Bool
+        switch block.kind {
+        case let .todo(content): done = content.done
+        case let .task(_, content): done = content.done
+        case .event, .cloud, .note, .text, .header2, .project: return
+        }
         do {
-            show(try blocks.setTodoDone(id: todo.id, done: !content.done))
+            show(try blocks.setDone(id: block.id, done: !done))
         } catch {
             editError = error.localizedDescription
         }
@@ -241,6 +248,9 @@ struct ProjectPage: View {
     private func show(_ block: Block) {
         if let index = contentBlocks.firstIndex(where: { $0.id == block.id }) {
             contentBlocks[index] = block
+        }
+        if let index = calendarBlocks.firstIndex(where: { $0.id == block.id }) {
+            calendarBlocks[index] = block
         }
     }
 
