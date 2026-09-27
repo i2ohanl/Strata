@@ -202,7 +202,12 @@ struct ProjectPage: View {
         }
     }
 
+    /// A held Backspace's repeats can outrun the list: one can arrive
+    /// carrying the blocks as they were a join or two ago, naming a block
+    /// that's already gone. That press is dropped rather than reported —
+    /// the block it meant has already been joined or deleted.
     private func merge(_ block: Block, text: String, into target: Block) -> Bool {
+        guard isShown(block), isShown(target) else { return false }
         do {
             let (_, parent) = try blocks.merge(block.id, text: text, into: target.id)
             contentBlocks = try blocks.contentChildren(of: parent)
@@ -213,7 +218,9 @@ struct ProjectPage: View {
         }
     }
 
+    /// Dropped for a block that's already gone, as with `merge`.
     private func deleteBlock(_ block: Block) -> Bool {
+        guard isShown(block) else { return false }
         do {
             let parent = try blocks.deleteChild(block.id)
             contentBlocks = try blocks.contentChildren(of: parent)
@@ -222,6 +229,12 @@ struct ProjectPage: View {
             editError = error.localizedDescription
             return false
         }
+    }
+
+    /// Whether a block is still on the page as last loaded. `contentBlocks`
+    /// is state, so this is current even from an action a stale view holds.
+    private func isShown(_ block: Block) -> Bool {
+        contentBlocks.contains { $0.id == block.id }
     }
 
     /// Swaps in one block as written, where it already is.
