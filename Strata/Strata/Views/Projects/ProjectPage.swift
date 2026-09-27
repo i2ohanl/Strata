@@ -26,17 +26,37 @@ struct ProjectPage: View {
     @State private var loadError: String?
     @State private var editError: String?
 
+    /// The rail's width as last dragged, shared by every project's page and
+    /// kept across launches. What's drawn is clamped to the room there is.
+    @AppStorage("upcomingRailWidth") private var railWidth: Double = 320
+
+    private static let railMinWidth: Double = 260
+    private static let contentMinWidth: Double = 360
+
+    /// How wide the rail may be when the body is `total` points across: never
+    /// narrower than its rows can take, and never squeezing the content side
+    /// below its own minimum.
+    private static func railWidths(in total: Double) -> ClosedRange<Double> {
+        railMinWidth...max(railMinWidth, total - contentMinWidth)
+    }
+
     var body: some View {
         if case let .project(content) = project.kind {
             VStack(spacing: 0) {
                 header(content)
                 Divider()
-                HStack(spacing: 0) {
-                    contentSide
-                    Divider()
-                    UpcomingRail(blocks: calendarBlocks, projectColor: content.color,
-                                 onToggleTask: toggle)
-                        .frame(width: 320)
+                GeometryReader { geometry in
+                    let widths = Self.railWidths(in: geometry.size.width)
+                    HStack(spacing: 0) {
+                        contentSide
+                        RailDivider(width: $railWidth, range: widths)
+                            // Above the rail, so the right half of the
+                            // grab area isn't under it.
+                            .zIndex(1)
+                        UpcomingRail(blocks: calendarBlocks, projectColor: content.color,
+                                     onToggleTask: toggle)
+                            .frame(width: min(max(railWidth, widths.lowerBound), widths.upperBound))
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -272,6 +292,36 @@ struct ProjectPage: View {
         } catch {
             deleteError = error.localizedDescription
         }
+    }
+}
+
+/// The line between the content side and the rail, draggable to resize the
+/// rail. The grab area is wider than the line so it's easy to catch.
+private struct RailDivider: View {
+    @Binding var width: Double
+    let range: ClosedRange<Double>
+
+    /// The rail's width when the drag began; the drag's translation is
+    /// measured from there.
+    @State private var startWidth: Double?
+
+    var body: some View {
+        Divider()
+            .overlay {
+                Color.clear
+                    .frame(width: 9)
+                    .contentShape(Rectangle())
+                    .pointerStyle(.columnResize)
+                    .gesture(
+                        DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                            .onChanged { drag in
+                                let start = startWidth ?? min(max(width, range.lowerBound), range.upperBound)
+                                startWidth = start
+                                // The rail is on the right, so dragging left widens it.
+                                width = min(max(start - drag.translation.width, range.lowerBound), range.upperBound)
+                            }
+                            .onEnded { _ in startWidth = nil })
+            }
     }
 }
 
