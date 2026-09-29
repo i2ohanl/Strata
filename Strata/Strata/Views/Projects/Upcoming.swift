@@ -66,6 +66,25 @@ nonisolated struct Upcoming: Equatable {
                 + end.1.minutesSinceMidnight - start.1.minutesSinceMidnight
         }
 
+        /// When it runs on `day`, in minutes from that day's midnight, cut
+        /// to the day. `nil` for a task or an untimed event.
+        func minutes(on day: CalendarDate) -> Range<Int>? {
+            let start: (CalendarDate, ClockTime), end: (CalendarDate, ClockTime)
+            switch block.kind {
+            case let .event(.placed(startDate, startTime, endDate, endTime, _), _):
+                (start, end) = ((startDate, startTime), (endDate, endTime))
+            case let .cloud(time, _):
+                (start, end) = ((time.startDate, time.startTime), (time.endDate, time.endTime))
+            case .event(.unplaced, _), .task, .note, .todo, .text, .header2, .project:
+                return nil
+            }
+            func minutes(_ point: (CalendarDate, ClockTime)) -> Int {
+                point.0.days(since: day) * 24 * 60 + point.1.minutesSinceMidnight
+            }
+            let from = max(minutes(start), 0)
+            return from..<max(from, min(minutes(end), 24 * 60))
+        }
+
         fileprivate static func startDate(of block: Block) -> CalendarDate? {
             switch block.kind {
             case let .event(time, _): time.startDate
@@ -82,45 +101,77 @@ nonisolated struct Upcoming: Equatable {
     private(set) var thisWeekItems: [Item] = []
     private(set) var laterItems: [Item] = []
 
-    /// How many task-rows tall a block of this length is drawn under Today
-    /// and Tomorrow. Half an hour is one — the height of a task, and the
-    /// least anything gets — and it grows with the square root after that,
-    /// so each extra hour adds less than the one before: 2h is 2×, 8h is
-    /// 4×. Growth stops at 12h (≈4.9×).
-    static func heightScale(minutes: Int) -> Double {
-        (Double(min(max(minutes, 30), 12 * 60)) / 30).squareRoot()
+    /// One line of a day's list under Today or Tomorrow: a task or an
+    /// untimed event on its own, or a run of events and clouds.
+    enum Row: Identifiable, Equatable {
+        case single(Item)
+        case run(Run)
+
+        var id: UUID { first.id }
+
+        /// When it starts on its day, as `Item.time` is for one item.
+        var time: ClockTime? { first.time }
+
+        private var first: Item {
+            switch self {
+            case let .single(item): item
+            case let .run(run): run.items[0]
+            }
+        }
     }
 
-    /// Where the "now" line goes among today's items: above the first one
+    /// Events and clouds on one day that overlap — directly, or through
+    /// others in between — drawn side by side on one clock. Most are a
+    /// single block. Ones that only touch, one ending as the next starts,
+    /// are separate runs.
+    struct Run: Equatable {
+        /// In the day's list order.
+        let items: [Item]
+        /// From the first start to the last end, in minutes into the day.
+        let minutes: Range<Int>
+    }
+
+    /// A day's items gathered into rows: each run where its first item
+    /// was, and everything else on its own.
+    static func rows(_ items: [Item], on day: CalendarDate) -> [Row] {
+        // Walk the spans by start; each joins the run before it if it
+        // starts before that run has ended.
+        let spans = items
+            .compactMap { item in item.minutes(on: day).map { (item: item, minutes: $0) } }
+            .sorted { $0.minutes.lowerBound < $1.minutes.lowerBound }
+        var runs: [(items: [Item], minutes: Range<Int>)] = []
+        for span in spans {
+            if let last = runs.last, span.minutes.lowerBound < last.minutes.upperBound {
+                runs[runs.count - 1].items.append(span.item)
+                runs[runs.count - 1].minutes =
+                    last.minutes.lowerBound..<max(last.minutes.upperBound, span.minutes.upperBound)
+            } else {
+                runs.append(([span.item], span.minutes))
+            }
+        }
+
+        var rows: [Row] = []
+        var drawn = Set<Int>()
+        for item in items {
+            guard let index = runs.firstIndex(where: { $0.items.contains(item) }) else {
+                rows.append(.single(item))
+                continue
+            }
+            guard drawn.insert(index).inserted else { continue }
+            rows.append(.run(Run(items: items.filter(runs[index].items.contains),
+                                 minutes: runs[index].minutes)))
+        }
+        return rows
+    }
+
+    /// Where the "now" line goes among today's rows: above the first one
     /// that starts after `now`. Untimed items and spans carried over from
     /// earlier days sit above it, and so does anything already started.
-    static func nowIndex(in items: [Item], at now: ClockTime) -> Int {
-        items.firstIndex { item in
-            guard let time = item.time else { return false }
+    static func nowIndex(in rows: [Row], at now: ClockTime) -> Int {
+        rows.firstIndex { row in
+            guard let time = row.time else { return false }
             return time > now
-        } ?? items.count
-    }
-
-    /// How much of an event or cloud has gone by at `now` on `today`: from
-    /// 0 at its start to 1 once it has ended. `nil` before it starts, or
-    /// when it has no clock span (a task, an untimed event). A span carried
-    /// over from an earlier day counts from when it really began.
-    static func elapsed(of item: Item, at now: ClockTime, today: CalendarDate) -> Double? {
-        let start: (CalendarDate, ClockTime), end: (CalendarDate, ClockTime)
-        switch item.block.kind {
-        case let .event(.placed(startDate, startTime, endDate, endTime, _), _):
-            (start, end) = ((startDate, startTime), (endDate, endTime))
-        case let .cloud(time, _):
-            (start, end) = ((time.startDate, time.startTime), (time.endDate, time.endTime))
-        case .event(.unplaced, _), .task, .note, .todo, .text, .header2, .project:
-            return nil
-        }
-        func minutesIntoToday(_ point: (CalendarDate, ClockTime)) -> Int {
-            point.0.days(since: today) * 24 * 60 + point.1.minutesSinceMidnight
-        }
-        let (from, to, at) = (minutesIntoToday(start), minutesIntoToday(end), now.minutesSinceMidnight)
-        guard from <= at else { return nil }
-        return min(Double(at - from) / Double(to - from), 1)
+        } ?? rows.count
     }
 
     var tomorrow: CalendarDate { today.adding(days: 1) }

@@ -36,13 +36,14 @@ struct UpcomingRail: View {
                     // Redrawn each minute so the "now" line keeps moving.
                     TimelineView(.everyMinute) { context in
                         group("TODAY", detail: Self.format(today, "EEEd"),
-                              items: upcoming.todayItems, dayStyle: .none, layout: .scaled,
+                              items: upcoming.todayItems, dayStyle: .none, clockDay: today,
                               now: ClockTime(context.date))
                     }
                     group("TOMORROW", detail: Self.format(upcoming.tomorrow, "EEEd"),
-                          items: upcoming.tomorrowItems, dayStyle: .none, layout: .scaled)
+                          items: upcoming.tomorrowItems, dayStyle: .none,
+                          clockDay: upcoming.tomorrow)
                     group("THIS WEEK", detail: "to \(Self.format(upcoming.weekEnd, "EEEd"))",
-                          items: upcoming.thisWeekItems, dayStyle: .weekday, layout: .fixed)
+                          items: upcoming.thisWeekItems, dayStyle: .weekday)
 
                     if isShowingLater {
                         later(upcoming.laterItems)
@@ -73,8 +74,11 @@ struct UpcomingRail: View {
 
     private static let laterID = "later"
 
+    /// A group of rows. With a `clockDay`, its events and clouds are as
+    /// tall as they are long, laid on that day's clock; without one each
+    /// is two lines.
     private func group(_ title: String, detail: String, items: [Upcoming.Item],
-                       dayStyle: UpcomingRow.DayStyle, layout: UpcomingRow.Layout,
+                       dayStyle: UpcomingRow.DayStyle, clockDay: CalendarDate? = nil,
                        now: ClockTime? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             GroupHeader(title: title, detail: detail)
@@ -84,12 +88,17 @@ struct UpcomingRail: View {
                     .foregroundStyle(.tertiary)
                     .padding(.vertical, 4)
             } else {
-                ForEach(entries(items, now: now)) { entry in
+                ForEach(entries(items, clockDay: clockDay, now: now)) { entry in
                     switch entry {
                     case let .now(time):
                         NowLine(time: time, color: .project(stored: projectColor))
-                    case let .item(item, elapsed):
-                        row(item, dayStyle: dayStyle, layout: layout, elapsed: elapsed)
+                    case let .row(.single(item)):
+                        row(item, dayStyle: dayStyle, height: clockDay.map { _ in
+                            UpcomingRow.height(minutes: item.durationMinutes ?? 30)
+                        })
+                    case let .row(.run(run)):
+                        RunRow(run: run, now: now, lineColor: .project(stored: projectColor),
+                               color: color(of:))
                     }
                 }
             }
@@ -98,30 +107,26 @@ struct UpcomingRail: View {
 
     private enum Entry: Identifiable {
         case now(ClockTime)
-        case item(Upcoming.Item, elapsed: Double?)
+        case row(Upcoming.Row)
 
         var id: String {
             switch self {
             case .now: "now"
-            case let .item(item, _): item.id.uuidString
+            case let .row(row): row.id.uuidString
             }
         }
     }
 
-    /// A group's items and where "now" is among them.
-    ///
-    /// Each event or cloud carries how much of it has gone by, which its
-    /// row hatches in: part of a running one — halfway through a meeting
-    /// is halfway down its block — and all of one that's over. A running
-    /// block already shows where you are, so the "now" line between rows
-    /// is only drawn when nothing is running.
-    private func entries(_ items: [Upcoming.Item], now: ClockTime?) -> [Entry] {
-        guard let now else { return items.map { .item($0, elapsed: nil) } }
-
-        let elapsed = items.map { Upcoming.elapsed(of: $0, at: now, today: today) }
-        var entries: [Entry] = items.indices.map { .item(items[$0], elapsed: elapsed[$0]) }
-        if !elapsed.contains(where: { $0.map { $0 < 1 } ?? false }) {
-            entries.insert(.now(now), at: Upcoming.nowIndex(in: items, at: now))
+    /// A group's rows, and the "now" line among them — unless a run is
+    /// under way, which marks "now" itself.
+    private func entries(_ items: [Upcoming.Item], clockDay: CalendarDate?, now: ClockTime?) -> [Entry] {
+        let rows = clockDay.map { Upcoming.rows(items, on: $0) } ?? items.map { .single($0) }
+        var entries = rows.map(Entry.row)
+        if let now, !rows.contains(where: { row in
+            guard case let .run(run) = row else { return false }
+            return run.minutes.contains(now.minutesSinceMidnight)
+        }) {
+            entries.insert(.now(now), at: Upcoming.nowIndex(in: rows, at: now))
         }
         return entries
     }
@@ -136,22 +141,21 @@ struct UpcomingRail: View {
 
             ForEach(months, id: \.key) { entry in
                 SubLabel(text: monthLabel(entry.key))
-                rows(entry.value, dayStyle: .weekdayAndDate, layout: .fixed)
+                rows(entry.value, dayStyle: .weekdayAndDate)
             }
         }
     }
 
-    private func rows(_ items: [Upcoming.Item], dayStyle: UpcomingRow.DayStyle,
-                      layout: UpcomingRow.Layout) -> some View {
+    private func rows(_ items: [Upcoming.Item], dayStyle: UpcomingRow.DayStyle) -> some View {
         ForEach(items) { item in
-            row(item, dayStyle: dayStyle, layout: layout)
+            row(item, dayStyle: dayStyle)
         }
     }
 
     private func row(_ item: Upcoming.Item, dayStyle: UpcomingRow.DayStyle,
-                     layout: UpcomingRow.Layout, elapsed: Double? = nil) -> some View {
+                     height: CGFloat? = nil) -> some View {
         UpcomingRow(item: item, color: color(of: item.block), dayStyle: dayStyle,
-                    layout: layout, elapsed: elapsed, onToggle: { onToggleTask(item.block) })
+                    scaledHeight: height, onToggle: { onToggleTask(item.block) })
     }
 
     /// §4: the block's own colour if set, else the project's, else neutral.
@@ -227,9 +231,9 @@ private struct GroupHeader: View {
 /// with a box, the way a todo is.
 ///
 /// Events and clouds carry their length under the title. Under Today and
-/// Tomorrow they're as tall as `Upcoming.heightScale` says, and the room
-/// that makes holds the length, then the location, then the description,
-/// for as many lines as fit — the rest is left off. Further out every one
+/// Tomorrow they're as tall as they are long, and the room that makes
+/// holds the length, then the location, then the description, for as many
+/// lines as fit — the rest is left off. Further out every one
 /// is two lines: title, then length. The column on the right is only ever
 /// a day or a time.
 private struct UpcomingRow: View {
@@ -241,18 +245,14 @@ private struct UpcomingRow: View {
         case weekdayAndDate
     }
 
-    /// Whether an event or cloud's height follows its length.
-    enum Layout {
-        case scaled
-        case fixed
-    }
-
     let item: Upcoming.Item
     let color: Color
     let dayStyle: DayStyle
-    let layout: Layout
-    /// How much of it has gone by, 0 to 1, hatched in from the top.
-    var elapsed: Double?
+    /// Its height under Today and Tomorrow; `nil` further out, where it's
+    /// two lines.
+    var scaledHeight: CGFloat?
+    /// How far down it's hatched as gone by.
+    var hatchHeight: CGFloat?
     var onToggle: () -> Void
 
     @State private var isBoxHovered = false
@@ -288,7 +288,6 @@ private struct UpcomingRow: View {
                 .overlay(alignment: .leading) {
                     Rectangle().fill(color).frame(width: 3)
                 }
-                .overlay(alignment: .top) { nowStubs }
 
         case let .cloud(time, content):
             block(title: content.title, weight: .regular, time: cloudTime(time),
@@ -299,7 +298,6 @@ private struct UpcomingRow: View {
                 .background(alignment: .top) { hatch }
                 .background(color.opacity(0.2))
                 .clipShape(RoundedRectangle(cornerRadius: Self.baseHeight / 2))
-                .overlay(alignment: .top) { nowStubs }
 
         case let .task(_, content):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -366,17 +364,16 @@ private struct UpcomingRow: View {
     /// Duration, location, description, in that order, cut to the lines
     /// the row has room for. The description gets every line left over.
     private func detailLines(duration: String?, location: String?, description: String?) -> [DetailLine] {
-        var room = switch layout {
-        case .fixed: 1
-        case .scaled: Int(((height - Self.topPadding - Self.titleLine - Self.bottomPadding)
-                           / Self.detailLine).rounded(.down))
-        }
+        var room = scaledHeight.map { height in
+            Int(((height - Self.topPadding - Self.titleLine - Self.bottomPadding)
+                 / Self.detailLine).rounded(.down))
+        } ?? 1
         var lines: [DetailLine] = []
         if let duration, room > 0 {
             lines.append(DetailLine(text: duration))
             room -= 1
         }
-        guard layout == .scaled else { return lines }
+        guard scaledHeight != nil else { return lines }
         if let location, !location.isEmpty, room > 0 {
             lines.append(DetailLine(text: location))
             room -= 1
@@ -388,41 +385,21 @@ private struct UpcomingRow: View {
     }
 
     private var height: CGFloat {
-        switch layout {
-        case .fixed:
-            (Self.topPadding + Self.titleLine + Self.detailLine + Self.bottomPadding).rounded(.up)
-        case .scaled:
-            (Self.baseHeight * Upcoming.heightScale(minutes: item.durationMinutes ?? 30)).rounded()
-        }
+        scaledHeight ?? (Self.topPadding + Self.titleLine + Self.detailLine + Self.bottomPadding).rounded(.up)
     }
 
-    /// While it's running, the "now" line carries on either side of it —
-    /// ──|block|── — level with where the hatching stops, out in the
-    /// rail's margins so it never crosses the block.
-    @ViewBuilder
-    private var nowStubs: some View {
-        if let elapsed, elapsed < 1 {
-            HStack(spacing: 0) {
-                Rectangle().fill(color).frame(width: Self.stubLength, height: 1.5)
-                Spacer()
-                Rectangle().fill(color).frame(width: Self.stubLength, height: 1.5)
-            }
-            .padding(.horizontal, -Self.stubLength)
-            .offset(y: height * elapsed - 0.75)
-            .accessibilityHidden(true)
-        }
+    /// Half an hour to a task row — the least anything gets.
+    static func height(minutes: Int) -> CGFloat {
+        (baseHeight * Double(max(minutes, 30)) / 30).rounded()
     }
-
-    /// Fits inside the rail's 16pt side margins.
-    private static let stubLength: CGFloat = 12
 
     /// The part that has gone by, hatched over the tint and under the
     /// words.
     @ViewBuilder
     private var hatch: some View {
-        if let elapsed, elapsed > 0 {
+        if let hatchHeight, hatchHeight > 0 {
             Hatching(color: color.opacity(0.5))
-                .frame(height: height * elapsed)
+                .frame(height: hatchHeight)
         }
     }
 
@@ -480,6 +457,107 @@ private struct UpcomingRow: View {
         case (_, 0): return "\(hours)h"
         default: return "\(hours)h \(rest)m"
         }
+    }
+}
+
+/// A run of events and clouds, side by side on one clock that runs down
+/// the row at a task row per half hour: each block starts at the height
+/// of its start time, so "now" is one height across all of them. Blocks
+/// are hatched down to it — all of one that's over — and while the run is
+/// under way, the "now" line carries on either side of it — ──|run|── —
+/// out in the rail's margins so it never crosses a block.
+///
+/// Each block takes the first column it fits in below what's already
+/// there — so one that has ended sits above one still to come — and the
+/// columns share the width evenly. None is shorter than a task row, even
+/// if that runs it past its end.
+private struct RunRow: View {
+    let run: Upcoming.Run
+    /// Only under Today.
+    let now: ClockTime?
+    let lineColor: Color
+    let color: (Block) -> Color
+
+    private struct Placed: Identifiable {
+        let item: Upcoming.Item
+        let minutes: Range<Int>
+        let y: CGFloat
+        let height: CGFloat
+
+        var id: UUID { item.id }
+    }
+
+    /// The gap between blocks stacked in one column, as between rows.
+    private static let gap: CGFloat = 4
+    /// Fits inside the rail's 16pt side margins.
+    private static let stubLength: CGFloat = 12
+
+    var body: some View {
+        let columns = columns()
+        let height = columns.joined().map { $0.y + $0.height }.max() ?? 0
+        let nowMinute = now?.minutesSinceMidnight
+
+        HStack(alignment: .top, spacing: Self.gap) {
+            ForEach(columns.indices, id: \.self) { column in
+                ZStack(alignment: .topLeading) {
+                    ForEach(columns[column]) { placed in
+                        UpcomingRow(item: placed.item, color: color(placed.item.block), dayStyle: .none,
+                                    scaledHeight: placed.height,
+                                    hatchHeight: nowMinute.flatMap { hatchHeight(placed, now: $0) },
+                                    onToggle: {})
+                            .padding(.top, placed.y)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+        .frame(height: height, alignment: .top)
+        .overlay(alignment: .top) {
+            if let nowMinute, run.minutes.contains(nowMinute) {
+                HStack(spacing: 0) {
+                    Rectangle().fill(lineColor).frame(width: Self.stubLength, height: 1.5)
+                    Spacer()
+                    Rectangle().fill(lineColor).frame(width: Self.stubLength, height: 1.5)
+                }
+                .padding(.horizontal, -Self.stubLength)
+                .offset(y: y(minute: nowMinute) - 0.75)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// How far down the row `minute` of the day is.
+    private func y(minute: Int) -> CGFloat {
+        UpcomingRow.baseHeight * Double(minute - run.minutes.lowerBound) / 30
+    }
+
+    /// Down to "now" while it's running, all of it once it's over.
+    private func hatchHeight(_ placed: Placed, now: Int) -> CGFloat? {
+        if now < placed.minutes.lowerBound { return nil }
+        if now >= placed.minutes.upperBound { return placed.height }
+        return y(minute: now) - placed.y
+    }
+
+    private func columns() -> [[Placed]] {
+        let day = run.items[0].day
+        // Every item in a run has a span on its day.
+        let placed = run.items
+            .map { item in
+                let minutes = item.minutes(on: day)!
+                return Placed(item: item, minutes: minutes, y: y(minute: minutes.lowerBound).rounded(),
+                              height: UpcomingRow.height(minutes: minutes.count))
+            }
+            .sorted { $0.y < $1.y }
+
+        var columns: [[Placed]] = []
+        for block in placed {
+            if let index = columns.firstIndex(where: { $0.last!.y + $0.last!.height + Self.gap <= block.y }) {
+                columns[index].append(block)
+            } else {
+                columns.append([block])
+            }
+        }
+        return columns
     }
 }
 

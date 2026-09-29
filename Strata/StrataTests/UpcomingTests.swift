@@ -122,11 +122,60 @@ struct UpcomingTests {
             event("Ten", "2026-09-28", "10:00", "2026-09-28", "11:00"),
             task("Five", "2026-09-28", "17:00"),
         ], today: today).todayItems
+        let rows = Upcoming.rows(items, on: today)
 
-        #expect(Upcoming.nowIndex(in: items, at: time("08:00")) == 1)
-        #expect(Upcoming.nowIndex(in: items, at: time("10:00")) == 2)
-        #expect(Upcoming.nowIndex(in: items, at: time("10:30")) == 2)
-        #expect(Upcoming.nowIndex(in: items, at: time("18:00")) == 3)
+        #expect(Upcoming.nowIndex(in: rows, at: time("08:00")) == 1)
+        #expect(Upcoming.nowIndex(in: rows, at: time("10:00")) == 2)
+        #expect(Upcoming.nowIndex(in: rows, at: time("10:30")) == 2)
+        #expect(Upcoming.nowIndex(in: rows, at: time("18:00")) == 3)
+    }
+
+    private func titles(_ rows: [Upcoming.Row]) -> [[String]] {
+        rows.map { row in
+            switch row {
+            case let .single(item): titles([item])
+            case let .run(run): titles(run.items)
+            }
+        }
+    }
+
+    /// Overlapping events and clouds share a run, chained through ones in
+    /// between, where the first of them was. Touching isn't overlapping,
+    /// and tasks stay on their own.
+    @Test func gathersOverlappingSpansIntoOneRun() {
+        let items = Upcoming(blocks: [
+            cloud("Cloud", "2026-09-28", "01:00", "05:00"),
+            event("Ended", "2026-09-28", "01:00", "2026-09-28", "02:00"),
+            event("Running", "2026-09-28", "02:40", "2026-09-28", "03:40"),
+            task("Task", "2026-09-28", "03:00"),
+            event("Chained", "2026-09-28", "04:30", "2026-09-28", "06:00"),
+            event("Touching", "2026-09-28", "06:00", "2026-09-28", "07:00"),
+        ], today: today).todayItems
+        let rows = Upcoming.rows(items, on: today)
+
+        #expect(titles(rows) == [["Cloud", "Ended", "Running", "Chained"], ["Task"], ["Touching"]])
+        #expect(rows.map(\.isRun) == [true, false, true])
+        if case let .run(run) = rows[0] {
+            #expect(run.minutes == 60..<360)
+        } else {
+            Issue.record("expected a run")
+        }
+        // Anything started sits above the line, the run included.
+        #expect(Upcoming.nowIndex(in: rows, at: time("02:55")) == 1)
+    }
+
+    /// A span carried over from yesterday is cut to today, and gathers
+    /// with what it overlaps there.
+    @Test func cutsCarriedOverSpansToTheDay() {
+        let items = Upcoming(blocks: [
+            event("Overnight", "2026-09-27", "22:00", "2026-09-28", "02:00"),
+            event("Early", "2026-09-28", "01:00", "2026-09-28", "01:30"),
+        ], today: today).todayItems
+        let rows = Upcoming.rows(items, on: today)
+
+        #expect(titles(rows) == [["Overnight", "Early"]])
+        #expect(items[0].minutes(on: today) == 0..<120)
+        #expect(rows[0].time == nil)
     }
 
     /// A span carried over from yesterday comes before today's untimed
@@ -138,31 +187,6 @@ struct UpcomingTests {
         ], today: today).todayItems
 
         #expect(titles(items) == ["Running", "Untimed task"])
-    }
-
-    /// Elapsed runs from 0 at the start to 1 at the end and stays there;
-    /// nothing before the start, nor for a task.
-    @Test func measuresHowMuchOfABlockHasGoneBy() throws {
-        let items = Upcoming(blocks: [
-            event("Meeting", "2026-09-28", "10:00", "2026-09-28", "11:00"),
-            cloud("Cloud", "2026-09-28", "08:00", "12:00"),
-            event("Overnight", "2026-09-27", "22:00", "2026-09-28", "02:00"),
-            task("Task", "2026-09-28", "10:00"),
-        ], today: today).todayItems
-        func elapsed(_ title: String, _ at: String) -> Double? {
-            let item = items[titles(items).firstIndex(of: title)!]
-            return Upcoming.elapsed(of: item, at: time(at), today: today)
-        }
-
-        #expect(elapsed("Meeting", "10:30") == 0.5)
-        #expect(elapsed("Meeting", "10:00") == 0)
-        #expect(elapsed("Meeting", "09:59") == nil)
-        #expect(elapsed("Meeting", "11:00") == 1)
-        #expect(elapsed("Meeting", "18:00") == 1)
-        #expect(elapsed("Cloud", "11:00") == 0.75)
-        // Counted from 22:00 yesterday: three hours into four.
-        #expect(elapsed("Overnight", "01:00") == 0.75)
-        #expect(elapsed("Task", "10:00") == nil)
     }
 
     /// Length runs start to end across days; an untimed event has its
@@ -187,15 +211,10 @@ struct UpcomingTests {
         #expect(lengths["Cloud"] == 240)
         #expect(lengths["Task"] == .some(nil))
     }
+}
 
-    /// Half an hour is one task-row and the floor; square root above; flat
-    /// past twelve hours.
-    @Test func scalesHeightBySquareRootBetweenHalfAnHourAndTwelveHours() {
-        #expect(Upcoming.heightScale(minutes: 15) == 1)
-        #expect(Upcoming.heightScale(minutes: 30) == 1)
-        #expect(Upcoming.heightScale(minutes: 120) == 2)
-        #expect(Upcoming.heightScale(minutes: 480) == 4)
-        #expect(Upcoming.heightScale(minutes: 720) == Double(24).squareRoot())
-        #expect(Upcoming.heightScale(minutes: 1440) == Double(24).squareRoot())
+private extension Upcoming.Row {
+    var isRun: Bool {
+        if case .run = self { true } else { false }
     }
 }
