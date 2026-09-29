@@ -4,7 +4,6 @@
 //
 
 import AppKit
-import Combine
 import SwiftUI
 
 /// The right half of a project page: its events, tasks and clouds in three
@@ -19,13 +18,21 @@ struct UpcomingRail: View {
     let projectColor: String?
     var onToggleTask: (Block) -> Void
 
-    @State private var today = CalendarDate(Date())
     @State private var isShowingLater = false
 
+    // Redrawn each minute, and "today" and "now" both read from that one
+    // tick, so the "now" line keeps moving and "today" moves at midnight
+    // with it — the two can't disagree.
     var body: some View {
+        TimelineView(.everyMinute) { context in
+            rail(today: CalendarDate(context.date), now: ClockTime(context.date))
+        }
+    }
+
+    private func rail(today: CalendarDate, now: ClockTime) -> some View {
         let upcoming = Upcoming(blocks: blocks, today: today)
 
-        ScrollViewReader { proxy in
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text("UPCOMING")
@@ -33,12 +40,9 @@ struct UpcomingRail: View {
                         .tracking(1)
                         .foregroundStyle(.secondary)
 
-                    // Redrawn each minute so the "now" line keeps moving.
-                    TimelineView(.everyMinute) { context in
-                        group("TODAY", detail: Self.format(today, "EEEd"),
-                              items: upcoming.todayItems, dayStyle: .none, clockDay: today,
-                              now: ClockTime(context.date))
-                    }
+                    group("TODAY", detail: Self.format(today, "EEEd"),
+                          items: upcoming.todayItems, dayStyle: .none, clockDay: today,
+                          now: now)
                     group("TOMORROW", detail: Self.format(upcoming.tomorrow, "EEEd"),
                           items: upcoming.tomorrowItems, dayStyle: .none,
                           clockDay: upcoming.tomorrow)
@@ -46,7 +50,7 @@ struct UpcomingRail: View {
                           items: upcoming.thisWeekItems, dayStyle: .weekday)
 
                     if isShowingLater {
-                        later(upcoming.laterItems)
+                        later(upcoming.laterItems, today: today)
                             .id(Self.laterID)
                     }
 
@@ -64,11 +68,6 @@ struct UpcomingRail: View {
                 guard isShowing else { return }
                 withAnimation { proxy.scrollTo(Self.laterID, anchor: .top) }
             }
-        }
-        // "Today" moves at midnight even if nothing else on the page does.
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
-            .receive(on: RunLoop.main)) { _ in
-            today = CalendarDate(Date())
         }
     }
 
@@ -132,7 +131,7 @@ struct UpcomingRail: View {
     }
 
     /// Everything after this week, split by month.
-    private func later(_ items: [Upcoming.Item]) -> some View {
+    private func later(_ items: [Upcoming.Item], today: CalendarDate) -> some View {
         let months = Dictionary(grouping: items) { MonthKey(year: $0.day.year, month: $0.day.month) }
             .sorted { $0.key < $1.key }
 
@@ -140,7 +139,7 @@ struct UpcomingRail: View {
             GroupHeader(title: "LATER", detail: "")
 
             ForEach(months, id: \.key) { entry in
-                SubLabel(text: monthLabel(entry.key))
+                SubLabel(text: monthLabel(entry.key, today: today))
                 rows(entry.value, dayStyle: .weekdayAndDate)
             }
         }
@@ -170,7 +169,7 @@ struct UpcomingRail: View {
     }
 
     /// "OCT", with the year added when it isn't this one.
-    private func monthLabel(_ month: MonthKey) -> String {
+    private func monthLabel(_ month: MonthKey, today: CalendarDate) -> String {
         let first = CalendarDate(year: month.year, month: month.month, day: 1)!
         let template = month.year == today.year ? "MMM" : "MMMyyyy"
         return Self.format(first, template).uppercased()
@@ -514,16 +513,42 @@ private struct RunRow: View {
         .frame(height: height, alignment: .top)
         .overlay(alignment: .top) {
             if let nowMinute, run.minutes.contains(nowMinute) {
-                HStack(spacing: 0) {
-                    Rectangle().fill(lineColor).frame(width: Self.stubLength, height: 1.5)
-                    Spacer()
-                    Rectangle().fill(lineColor).frame(width: Self.stubLength, height: 1.5)
+                let nowY = y(minute: nowMinute)
+                let covered = columns.map { column in
+                    column.contains { $0.y <= nowY && nowY < $0.y + $0.height }
                 }
+                Canvas { context, size in
+                    for segment in Self.lineSegments(covered: covered, width: size.width) {
+                        context.fill(Path(CGRect(x: segment.lowerBound, y: 0,
+                                                 width: segment.upperBound - segment.lowerBound,
+                                                 height: 1.5)),
+                                     with: .color(lineColor))
+                    }
+                }
+                .frame(height: 1.5)
                 .padding(.horizontal, -Self.stubLength)
-                .offset(y: y(minute: nowMinute) - 0.75)
+                .offset(y: nowY - 0.75)
                 .accessibilityHidden(true)
             }
         }
+    }
+
+    /// The stretches of the "now" line, in x from the left end of the
+    /// canvas — a stub's length wider than the row on each side: the whole
+    /// width, less each column with a block across "now". Where every
+    /// column has one, that's just the two stubs.
+    private static func lineSegments(covered: [Bool], width: CGFloat) -> [Range<CGFloat>] {
+        let columnWidth = (width - 2 * stubLength - gap * CGFloat(covered.count - 1)) / CGFloat(covered.count)
+        var segments: [Range<CGFloat>] = []
+        var start: CGFloat = 0
+        for (column, isCovered) in covered.enumerated() where isCovered {
+            let left = stubLength + CGFloat(column) * (columnWidth + gap)
+            // The gap between two covered columns isn't a stretch of line.
+            if left > start, !(column > 0 && covered[column - 1]) { segments.append(start..<left) }
+            start = left + columnWidth
+        }
+        if width > start { segments.append(start..<width) }
+        return segments
     }
 
     /// How far down the row `minute` of the day is.

@@ -13,3 +13,6 @@ xcuserdata/
 # Swift Package Manager
 .swiftpm/
 .build/
+
+# Claude Code worktrees (isolated checkouts, not project files)
+.claude/worktrees/
