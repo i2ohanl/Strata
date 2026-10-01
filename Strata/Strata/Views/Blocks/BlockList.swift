@@ -32,6 +32,14 @@ import SwiftUI
 struct BlockList: View {
     let blocks: [Block]
     var actions: BlockEditActions
+    /// A block the caret should move into, once its field is on screen. The
+    /// list asks for it itself as the keyboard moves between blocks; the
+    /// owner can too, for a change it made — an undo putting a block back.
+    @Binding var caretRequest: CaretRequest?
+    /// Changing this takes focus off whichever block has it, so its field
+    /// follows what's stored again — for when the blocks are about to be
+    /// changed behind the fields' backs, as an undo does.
+    var releaseFocusToken = 0
 
     /// Each row's frame in the list's own space: where the floating copy
     /// starts, and how a pointer position becomes a place in the list.
@@ -42,8 +50,6 @@ struct BlockList: View {
 
     /// The block whose field has the caret.
     @FocusState private var focusedID: UUID?
-    /// A block the caret should move into, once its field is on screen.
-    @State private var caretRequest: CaretRequest?
     /// The floating copy's focus, kept apart so the copy of a block never
     /// competes with the block itself for it.
     @FocusState private var copyFocusedID: UUID?
@@ -75,6 +81,7 @@ struct BlockList: View {
             tail
         }
         .coordinateSpace(.named(Self.space))
+        .onChange(of: releaseFocusToken) { focusedID = nil }
         .slashMenuHost()
         // The line goes over the copy: the copy sits under the pointer,
         // which is exactly where the line is, and would hide it.
@@ -126,7 +133,7 @@ struct BlockList: View {
         let block = blocks[index]
         let above = index > 0 ? blocks[index - 1] : nil
 
-        if let above, let aboveText = Self.words(of: above) {
+        if let above, let aboveText = above.words {
             guard actions.merge(block, text, above) else { return false }
             caretRequest = CaretRequest(id: above.id, place: .offset(aboveText.count))
             return true
@@ -164,21 +171,11 @@ struct BlockList: View {
     }
 
     private func worded(before index: Int) -> Block? {
-        blocks[..<index].last { Self.words(of: $0) != nil }
+        blocks[..<index].last { $0.words != nil }
     }
 
     private func worded(after index: Int) -> Block? {
-        blocks[(index + 1)...].first { Self.words(of: $0) != nil }
-    }
-
-    /// The words of a block with a text field — `text`, `header_2`, `todo`.
-    private static func words(of block: Block) -> String? {
-        switch block.kind {
-        case let .text(content): content.text
-        case let .header2(content): content.text
-        case let .todo(content): content.text
-        case .event, .task, .cloud, .note, .project: nil
-        }
+        blocks[(index + 1)...].first { $0.words != nil }
     }
 
     /// The space below the last block. A click there puts the caret at the

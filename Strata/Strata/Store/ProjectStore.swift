@@ -55,7 +55,7 @@ final class ProjectStore {
                 .fetchAll(db, sql: """
                     SELECT * FROM blocks
                     WHERE type = ? AND parent_id IS NULL
-                      AND deleted_at IS NULL AND archived_at IS NULL
+                      AND archived_at IS NULL
                     ORDER BY rowid
                     """, arguments: [BlockType.project.rawValue])
                 .map { try $0.block() }
@@ -113,32 +113,20 @@ final class ProjectStore {
         return project
     }
 
-    /// Soft-deletes a project and its whole subtree (§5 invariant 3), then
-    /// drops it from `projects`.
-    ///
-    /// The subtree is found by walking `parent_id` down from the project, so
-    /// it reaches everything contained at any depth. Only live rows are
-    /// stamped: a descendant already tombstoned keeps its original time.
-    /// `updated_at` moves with `deleted_at`, because a tombstone is a change
-    /// v2 sync has to see.
+    /// Hard-deletes a project and its whole subtree, at any depth, then drops
+    /// it from `projects`. The rows are gone, not tombstoned: v1 has nothing
+    /// to sync a tombstone to.
     ///
     /// A project is top-level, so there is no parent `children` array to
-    /// remove it from (invariant 1 has nothing to do here), and the rows
-    /// inside the subtree keep their own `children` and `parent_id` intact.
+    /// remove it from (invariant 1 has nothing to do here).
     func deleteProject(id: UUID) throws {
-        let now = BlockRecord.epochMilliseconds(.nowForStorage)
         try database.dbQueue.write { db in
-            try db.execute(sql: """
-                WITH RECURSIVE subtree(id) AS (
-                    SELECT ?
-                    UNION ALL
-                    SELECT blocks.id FROM blocks JOIN subtree ON blocks.parent_id = subtree.id
-                )
-                UPDATE blocks SET deleted_at = ?, updated_at = ?
-                WHERE id IN (SELECT id FROM subtree) AND deleted_at IS NULL
-                """, arguments: [id.uuidString, now, now])
+            try db.deleteSubtree(rootedAt: id)
         }
 
+        // Project-level changes can't be undone, and entries for blocks in
+        // this project would have nowhere to go back to.
+        blocks.journal.clear()
         projects.removeAll { $0.id == id }
     }
 }

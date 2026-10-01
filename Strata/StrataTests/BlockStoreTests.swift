@@ -33,17 +33,15 @@ struct BlockStoreTests {
         let event = child(.event(
             .unplaced(startDate: CalendarDate(year: 2026, month: 9, day: 26)!, durationMinutes: 30),
             EventContent(title: "Event")))
-        var deleted = child(.text(TextContent(text: "Deleted")))
-        deleted.deletedAt = Date()
         var archived = child(.text(TextContent(text: "Archived")))
         archived.archivedAt = Date()
         let nested = Block(ownerID: ownerID, parentID: note.id,
                            kind: .text(TextContent(text: "Inside the note")), updatedAt: Date())
 
         // Inserted in one order, listed in another.
-        project.children = [todo, deleted, heading, event, archived, note, text].map(\.id)
+        project.children = [todo, heading, event, archived, note, text].map(\.id)
         try database.dbQueue.write { db in
-            for block in [heading, text, note, todo, event, deleted, archived, nested] {
+            for block in [heading, text, note, todo, event, archived, nested] {
                 try BlockRecord(block).insert(db)
             }
             try BlockRecord(project).update(db)
@@ -363,9 +361,9 @@ struct BlockStoreTests {
     }
 
     /// Backspace at the start: the words as typed go onto the target, the
-    /// block is tombstoned with a fresh `updated_at`, and it leaves the
-    /// parent's `children` — all visible in one read.
-    @Test func mergeJoinsWordsAndSoftDeletes() throws {
+    /// block's row is deleted, and it leaves the parent's `children` — all
+    /// visible in one read.
+    @Test func mergeJoinsWordsAndDeletes() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
         let project = try store.createProject(title: "Thesis", color: .mint, description: "")
@@ -382,35 +380,63 @@ struct BlockStoreTests {
         #expect(store.projects == [parent])
         #expect(try store.blocks.contentChildren(of: parent) == [target])
 
-        let tombstone = try database.dbQueue.read { db in
-            try BlockRecord.fetchOne(db, key: todo.id.uuidString)?.block()
+        let row = try database.dbQueue.read { db in
+            try BlockRecord.fetchOne(db, key: todo.id.uuidString)
         }
-        #expect(tombstone?.deletedAt != nil)
-        #expect(tombstone?.parentID == project.id)
+        #expect(row == nil)
 
         #expect(throws: BlockStoreError.notFound(todo.id)) {
             try store.blocks.merge(todo.id, text: "", into: heading.id)
         }
     }
 
-    /// Deleting takes the block out of `children` and tombstones it along
-    /// with anything inside it.
-    @Test func deleteChildSoftDeletesTheSubtree() throws {
+    /// Deleting takes the block out of `children` and removes its row along
+    /// with everything inside it, at any depth — and nothing else.
+    @Test func deleteChildRemovesTheSubtree() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
         let project = try store.createProject(title: "Thesis", color: .mint, description: "")
 
         let (note, _) = try store.blocks.insertChild(.note(NoteContent(title: "Note")), inParent: project.id, after: nil)
         let (inside, _) = try store.blocks.insertChild(.text(TextContent(text: "Inside")), inParent: note.id, after: nil)
+        let (deeper, _) = try store.blocks.insertChild(.note(NoteContent(title: "Deeper")), inParent: note.id, after: inside.id)
+        let (deepest, _) = try store.blocks.insertChild(.text(TextContent(text: "Deepest")), inParent: deeper.id, after: nil)
         let (kept, _) = try store.blocks.insertChild(.text(TextContent(text: "Kept")), inParent: project.id, after: nil)
 
         let parent = try store.blocks.deleteChild(note.id)
 
         #expect(parent.children == [kept.id])
         #expect(store.projects == [parent])
-        let deleted = try database.dbQueue.read { db in
-            try String.fetchAll(db, sql: "SELECT id FROM blocks WHERE deleted_at IS NOT NULL ORDER BY id")
+        let remaining = try database.dbQueue.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM blocks")
         }
-        #expect(Set(deleted) == [note.id.uuidString, inside.id.uuidString])
+        #expect(Set(remaining) == [project.id.uuidString, kept.id.uuidString])
+        for gone in [note, inside, deeper, deepest] {
+            #expect(throws: BlockStoreError.notFound(gone.id)) {
+                try store.blocks.deleteChild(gone.id)
+            }
+        }
+    }
+
+    /// A row tombstoned back when deletes were soft would otherwise block
+    /// its parent's removal through the foreign key; it goes with the rest.
+    @Test func deleteChildAlsoRemovesOldTombstonesInside() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let ownerID = try database.ownerID()
+        let project = try store.createProject(title: "Thesis", color: .mint, description: "")
+
+        let (note, _) = try store.blocks.insertChild(.note(NoteContent(title: "Note")), inParent: project.id, after: nil)
+        var old = Block(ownerID: ownerID, parentID: note.id,
+                        kind: .text(TextContent(text: "Old")), updatedAt: Date())
+        old.deletedAt = Date()
+        try database.dbQueue.write { db in try BlockRecord(old).insert(db) }
+
+        try store.blocks.deleteChild(note.id)
+
+        let remaining = try database.dbQueue.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM blocks")
+        }
+        #expect(remaining == [project.id.uuidString])
     }
 }

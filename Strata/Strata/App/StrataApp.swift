@@ -27,5 +27,6 @@ struct StrataApp: App {
                 .environment(projectStore)
                 .environment(projectStore.blocks)
         }
+        .commands { UndoCommands() }
     }
 }

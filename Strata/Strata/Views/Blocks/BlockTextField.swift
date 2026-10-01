@@ -17,6 +17,11 @@ import SwiftUI
 /// not pushed back into it; that would jump the caret mid-sentence.
 /// Unfocused, the field follows whatever is stored.
 ///
+/// A page can make every field save at once (`TextSaveFlusher`), so that
+/// words still waiting on the pause are stored before an undo. An undo also
+/// takes focus off first, so the field is one that follows what is stored
+/// rather than one being rewritten under the caret.
+///
 /// A text field won't draw a strikethrough, so `isStruckThrough` lays the
 /// same words over it as clear `Text` whose only visible ink is the line.
 ///
@@ -59,6 +64,7 @@ struct BlockTextField: View {
     @State private var selection: TextSelection?
     @State private var pendingSave: Task<Void, Never>?
     @State private var slash: SlashState?
+    @Environment(\.textSaveFlusher) private var flusher
 
     private static let pause: Duration = .milliseconds(500)
 
@@ -156,7 +162,10 @@ struct BlockTextField: View {
                       FocusedFieldCaret.isCaretAtStart(of: editor) else { return .ignored }
                 return backspaceAtStart(text: editor.string)
             }
-            .onAppear(perform: takeCaretIfAsked)
+            .onAppear {
+                flusher?.register(id, save: saveNow)
+                takeCaretIfAsked()
+            }
             .onChange(of: focus.caret.wrappedValue) { takeCaretIfAsked() }
             .onChange(of: draft) {
                 scheduleSave()
@@ -173,7 +182,10 @@ struct BlockTextField: View {
                 saved = text
                 if !isFocused { draft = text }
             }
-            .onDisappear { saveNow() }
+            .onDisappear {
+                saveNow()
+                flusher?.unregister(id)
+            }
     }
 
     // MARK: - Saving

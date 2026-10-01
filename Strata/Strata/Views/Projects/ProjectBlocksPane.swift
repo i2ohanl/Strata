@@ -16,6 +16,9 @@ import SwiftUI
 struct ProjectBlocksPane: View {
     let blocks: [Block]
     var actions: BlockEditActions
+    @Binding var caretRequest: CaretRequest?
+    /// Changing this takes focus off the block that has it; see `BlockList`.
+    var releaseFocusToken = 0
 
     var body: some View {
         ScrollView {
@@ -27,7 +30,8 @@ struct ProjectBlocksPane: View {
                     .padding(.bottom, 12)
                     .padding(.leading, BlockGutter.width)
 
-                BlockList(blocks: blocks, actions: actions)
+                BlockList(blocks: blocks, actions: actions, caretRequest: $caretRequest,
+                          releaseFocusToken: releaseFocusToken)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // The handle gutter hangs into the leading padding, so text

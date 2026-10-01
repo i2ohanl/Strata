@@ -12,7 +12,7 @@ import GRDB
 ///
 /// Nothing in this file decides *which* rows to read or write — that is the
 /// store's job. This type only knows how a row and a `Block` correspond.
-nonisolated struct BlockRecord: Codable, Sendable, FetchableRecord, PersistableRecord {
+nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "blocks"
 
     var id: String

@@ -28,6 +28,7 @@ struct RootView: View {
             if let project = selectedProject {
                 ProjectPage(
                     project: project,
+                    allowsUndo: !isCreatingProject && editingProject == nil,
                     onEdit: { editingProject = project },
                     onDelete: { try deleteProject(project.id) })
                 // A fresh page per project, so alert state never leaks

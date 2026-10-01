@@ -16,6 +16,9 @@ struct ProjectPage: View {
     @Environment(BlockStore.self) private var blocks
 
     let project: Block
+    /// Whether Edit ▸ Undo and Redo belong to this page. Off while a dialog
+    /// is over it, so they reach the dialog's own fields instead.
+    var allowsUndo = true
     var onEdit: () -> Void
     var onDelete: () throws -> Void
 
@@ -25,6 +28,11 @@ struct ProjectPage: View {
     @State private var calendarBlocks: [Block] = []
     @State private var loadError: String?
     @State private var editError: String?
+    /// A block for the caret to move into, set by the page after an undo.
+    @State private var caretRequest: CaretRequest?
+    @State private var saveFlusher = TextSaveFlusher()
+    /// Bumped by each undo or redo, to take focus off the block fields first.
+    @State private var releaseFocusToken = 0
 
     /// The rail's width as last dragged, shared by every project's page and
     /// kept across launches. What's drawn is clamped to the room there is.
@@ -61,6 +69,15 @@ struct ProjectPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task(id: project.children) { loadContent() }
+            .environment(\.textSaveFlusher, saveFlusher)
+            .focusedSceneValue(\.pageUndo, allowsUndo ? pageUndo : nil)
+            // The history is of this page's edits, and a page is only ever
+            // undone from itself. Typing still waiting to be saved is
+            // stored first, so it doesn't land in the next page's history.
+            .onDisappear {
+                saveFlusher.flush()
+                blocks.journal.clear()
+            }
             .alert("Delete “\(content.title)”?", isPresented: $isConfirmingDelete) {
                 Button("Delete Project", role: .destructive, action: delete)
                 Button("Cancel", role: .cancel) {}
@@ -148,7 +165,45 @@ struct ProjectPage: View {
                 actions: BlockEditActions(
                     toggleTodo: toggle, setText: setText, move: move,
                     split: split, changeType: changeType, insert: insert,
-                    merge: merge, delete: deleteBlock))
+                    merge: merge, delete: deleteBlock),
+                caretRequest: $caretRequest, releaseFocusToken: releaseFocusToken)
+        }
+    }
+
+    // MARK: - Undo
+
+    private var pageUndo: PageUndo {
+        PageUndo(canUndo: blocks.journal.canUndo, canRedo: blocks.journal.canRedo,
+                 undo: { reverse { try blocks.undo() } },
+                 redo: { reverse { try blocks.redo() } })
+    }
+
+    /// Undoes or redoes one edit and shows the result.
+    ///
+    /// Words still waiting on a pause are stored first, so they are the edit
+    /// that gets undone, not lost under it. Focus is taken off the blocks, so
+    /// their fields follow what's stored — a field with the caret doesn't —
+    /// and on the next turn the undo is made, the page is laid out again
+    /// from the parent as the undo wrote it, and the caret goes where the
+    /// edit was.
+    private func reverse(_ step: @escaping () throws -> UndoOutcome?) {
+        saveFlusher.flush()
+        releaseFocusToken += 1
+        DispatchQueue.main.async { apply(step) }
+    }
+
+    private func apply(_ step: () throws -> UndoOutcome?) {
+        let shown = contentBlocks
+        do {
+            guard let outcome = try step() else { return }
+            let current = outcome.parents.first { $0.id == project.id } ?? project
+            contentBlocks = try blocks.contentChildren(of: current)
+            calendarBlocks = try blocks.calendarChildren(of: current)
+            if let id = UndoCaretTarget.choose(restored: outcome.restored, before: shown, after: contentBlocks) {
+                caretRequest = CaretRequest(id: id, place: .end)
+            }
+        } catch {
+            editError = error.localizedDescription
         }
     }
 

@@ -13,14 +13,21 @@ import Observation
 /// project page and a note page share all of this rather than each having
 /// their own.
 ///
-/// Holds no state of its own — every read goes to the database, and every
-/// write returns what was stored. A write that rewrites a parent's row is
-/// also announced through `onParentWritten`, so a store holding its own
-/// copy of that parent (the project list does) can keep it current without
-/// this store knowing it exists.
+/// Apart from the undo journal it holds no state of its own — every read
+/// goes to the database, and every write returns what was stored. A write
+/// that rewrites a parent's row is also announced through `onParentWritten`,
+/// so a store holding its own copy of that parent (the project list does)
+/// can keep it current without this store knowing it exists.
+///
+/// Every write that changes blocks is also noted in `journal`, inside the
+/// same transaction's view of the rows, so `undo()` can put them back (see
+/// `BlockStore+Undo.swift`).
 @Observable
 final class BlockStore {
     let database: AppDatabase
+
+    /// The edits made through this store that can be undone and redone.
+    let journal = UndoJournal()
 
     /// Called with a parent's row after a write changed it — its `children`
     /// and `updated_at`.
@@ -53,7 +60,7 @@ final class BlockStore {
             try BlockRecord
                 .fetchAll(db, sql: """
                     SELECT * FROM blocks
-                    WHERE parent_id = ? AND deleted_at IS NULL AND archived_at IS NULL
+                    WHERE parent_id = ? AND archived_at IS NULL
                     """, arguments: [parent.id.uuidString])
                 .map { try $0.block() }
         }
@@ -72,7 +79,7 @@ final class BlockStore {
             try BlockRecord
                 .fetchAll(db, sql: """
                     SELECT * FROM blocks
-                    WHERE parent_id = ? AND deleted_at IS NULL AND archived_at IS NULL
+                    WHERE parent_id = ? AND archived_at IS NULL
                       AND type IN (?, ?, ?)
                     """, arguments: [parent.id.uuidString, BlockType.event.rawValue,
                                      BlockType.task.rawValue, BlockType.cloud.rawValue])
@@ -100,12 +107,15 @@ final class BlockStore {
     /// the wrong place in the full array.
     @discardableResult
     func moveChild(_ id: UUID, before beforeID: UUID?, inParent parentID: UUID) throws -> Block {
-        let parent = try database.dbQueue.write { db in
+        let (parent, entry) = try database.dbQueue.write { db -> (Block, UndoEntry?) in
+            var capture = UndoCapture()
+            try capture.watchParent(parentID, db)
+
             var parent = try Self.fetchLive(parentID, db)
             guard let from = parent.children.firstIndex(of: id) else {
                 throw BlockStoreError.notAChild(id, parent: parentID)
             }
-            if id == beforeID { return parent }
+            if id == beforeID { return (parent, nil) }
 
             parent.children.remove(at: from)
             if let beforeID {
@@ -119,9 +129,10 @@ final class BlockStore {
             parent.updatedAt = .nowForStorage
 
             try BlockRecord(parent).update(db)
-            return parent
+            return (parent, try capture.finish(db))
         }
 
+        record(entry)
         onParentWritten?(parent)
         return parent
     }
@@ -134,9 +145,14 @@ final class BlockStore {
     /// transaction (§5 invariant 1).
     @discardableResult
     func insertChild(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?) throws -> (child: Block, parent: Block) {
-        let result = try database.dbQueue.write { db in
-            try insert(kind, inParent: parentID, after: afterID, db)
+        let (result, entry) = try database.dbQueue.write { db in
+            var capture = UndoCapture()
+            try capture.watchParent(parentID, db)
+            let result = try insert(kind, inParent: parentID, after: afterID, db)
+            capture.created(result.child.id)
+            return (result, try capture.finish(db))
         }
+        record(entry)
         onParentWritten?(result.parent)
         return result
     }
@@ -149,14 +165,21 @@ final class BlockStore {
     /// Both rows and the parent's `children` are written in one transaction.
     @discardableResult
     func split(_ id: UUID, head: String, tail: String) throws -> (new: Block, parent: Block) {
-        let result = try database.dbQueue.write { db in
+        let (result, entry) = try database.dbQueue.write { db in
             let block = try Self.fetchLive(id, db)
             guard let parentID = block.parentID else {
                 throw BlockStoreError.hasNoParent(id)
             }
+            var capture = UndoCapture()
+            try capture.watch(id, db)
+            try capture.watchParent(parentID, db)
+
             try Self.write(block, text: head, db)
-            return try insert(Self.kind(block.type, text: tail), inParent: parentID, after: id, db)
+            let result = try insert(Self.kind(block.type, text: tail), inParent: parentID, after: id, db)
+            capture.created(result.child.id)
+            return (result, try capture.finish(db))
         }
+        record(entry)
         onParentWritten?(result.parent)
         return (result.child, result.parent)
     }
@@ -166,31 +189,38 @@ final class BlockStore {
     /// `targetID`, and `id` is deleted. Returns the target and the parent as
     /// written.
     ///
-    /// All in one transaction: the target's new words, the soft delete, and
+    /// All in one transaction: the target's new words, the delete, and
     /// the parent's `children` losing the id (invariant 1).
     @discardableResult
     func merge(_ id: UUID, text: String, into targetID: UUID) throws -> (target: Block, parent: Block) {
-        let result = try database.dbQueue.write { db in
+        let (result, entry) = try database.dbQueue.write { db in
             let target = try Self.fetchLive(targetID, db)
             guard let targetText = Self.text(of: target) else {
                 throw BlockStoreError.hasNoText(targetID)
             }
+            var capture = UndoCapture()
+            try capture.watch(targetID, db)
+
             let merged = try Self.write(target, text: targetText + text, db)
-            let parent = try Self.softDelete(id, db)
-            return (merged, parent)
+            let parent = try Self.hardDelete(id, db, &capture)
+            return ((merged, parent), try capture.finish(db))
         }
+        record(entry)
         onParentWritten?(result.1)
         return result
     }
 
-    /// Soft-deletes a block and everything inside it (§5 invariant 3), and
-    /// takes it out of its parent's `children` in the same transaction.
+    /// Deletes a block and everything inside it for good, and takes it out of
+    /// its parent's `children` in the same transaction (§5 invariant 1).
     /// Returns the parent as written.
     @discardableResult
     func deleteChild(_ id: UUID) throws -> Block {
-        let parent = try database.dbQueue.write { db in
-            try Self.softDelete(id, db)
+        let (parent, entry) = try database.dbQueue.write { db in
+            var capture = UndoCapture()
+            let parent = try Self.hardDelete(id, db, &capture)
+            return (parent, try capture.finish(db))
         }
+        record(entry)
         onParentWritten?(parent)
         return parent
     }
@@ -205,8 +235,10 @@ final class BlockStore {
     /// alone rather than stamped with a change it didn't have.
     @discardableResult
     func setDone(id: UUID, done: Bool) throws -> Block {
-        try database.dbQueue.write { db in
+        let (block, entry) = try database.dbQueue.write { db in
             var block = try Self.fetchLive(id, db)
+            var capture = UndoCapture()
+            try capture.watch(id, db)
             switch block.kind {
             case var .todo(content):
                 content.done = done
@@ -220,8 +252,10 @@ final class BlockStore {
             block.updatedAt = .nowForStorage
 
             try BlockRecord(block).update(db)
-            return block
+            return (block, try capture.finish(db))
         }
+        record(entry)
+        return block
     }
 
     /// Rewrites the words of a `text`, `header_2` or `todo` and returns the
@@ -235,9 +269,14 @@ final class BlockStore {
     /// As with `setTodoDone`, only this block's row and `updated_at` change.
     @discardableResult
     func setText(id: UUID, text: String) throws -> Block {
-        try database.dbQueue.write { db in
-            try Self.write(try Self.fetchLive(id, db), text: text, db)
+        let (block, entry) = try database.dbQueue.write { db in
+            var capture = UndoCapture()
+            try capture.watch(id, db)
+            let block = try Self.write(try Self.fetchLive(id, db), text: text, db)
+            return (block, try capture.finish(db))
         }
+        record(entry)
+        return block
     }
 
     /// Turns a `text`, `header_2` or `todo` into another of those three,
@@ -245,18 +284,22 @@ final class BlockStore {
     /// unchecked. Returns the block as written.
     @discardableResult
     func changeType(id: UUID, to type: BlockType) throws -> Block {
-        try database.dbQueue.write { db in
+        let (block, entry) = try database.dbQueue.write { db -> (Block, UndoEntry?) in
             var block = try Self.fetchLive(id, db)
             guard let text = Self.text(of: block) else {
                 throw BlockStoreError.hasNoText(id)
             }
-            if block.type == type { return block }
+            if block.type == type { return (block, nil) }
+            var capture = UndoCapture()
+            try capture.watch(id, db)
             block.kind = try Self.kind(type, text: text)
             block.updatedAt = .nowForStorage
 
             try BlockRecord(block).update(db)
-            return block
+            return (block, try capture.finish(db))
         }
+        record(entry)
+        return block
     }
 
     // MARK: - Pieces
@@ -281,11 +324,10 @@ final class BlockStore {
         return (child, parent)
     }
 
-    /// Stamps `deleted_at` on the block and its live descendants — found by
-    /// walking `parent_id` down, as `ProjectStore.deleteProject` does — and
-    /// removes it from its parent's `children`. `updated_at` moves with
-    /// `deleted_at`, because a tombstone is a change v2 sync has to see.
-    private static func softDelete(_ id: UUID, _ db: Database) throws -> Block {
+    /// Deletes the block and everything inside it, and removes it from its
+    /// parent's `children`, which is rewritten with a fresh `updated_at`.
+    /// Returns the parent as written.
+    private static func hardDelete(_ id: UUID, _ db: Database, _ capture: inout UndoCapture) throws -> Block {
         let block = try fetchLive(id, db)
         guard let parentID = block.parentID else {
             throw BlockStoreError.hasNoParent(id)
@@ -294,23 +336,21 @@ final class BlockStore {
         parent.children.removeAll { $0 == id }
         parent.updatedAt = .nowForStorage
 
-        let now = BlockRecord.epochMilliseconds(parent.updatedAt)
-        try db.execute(sql: """
-            WITH RECURSIVE subtree(id) AS (
-                SELECT ?
-                UNION ALL
-                SELECT blocks.id FROM blocks JOIN subtree ON blocks.parent_id = subtree.id
-            )
-            UPDATE blocks SET deleted_at = ?, updated_at = ?
-            WHERE id IN (SELECT id FROM subtree) AND deleted_at IS NULL
-            """, arguments: [id.uuidString, now, now])
+        try capture.watchParent(parentID, db)
+        try capture.watchSubtree(rootedAt: id, db)
+        try db.deleteSubtree(rootedAt: id)
         try BlockRecord(parent).update(db)
         return parent
     }
 
+    /// Notes a finished write in the journal — once its transaction has
+    /// committed. `nil` is an edit that changed nothing.
+    private func record(_ entry: UndoEntry?) {
+        if let entry { journal.record(entry) }
+    }
+
     private static func fetchLive(_ id: UUID, _ db: Database) throws -> Block {
-        guard let record = try BlockRecord.fetchOne(db, key: id.uuidString),
-              record.deletedAt == nil else {
+        guard let record = try BlockRecord.fetchOne(db, key: id.uuidString) else {
             throw BlockStoreError.notFound(id)
         }
         return try record.block()

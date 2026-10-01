@@ -54,8 +54,8 @@ struct ProjectStoreTests {
         #expect(titles(store) == ["Zebra", "Apple", "Mango"])
     }
 
-    /// Only live, unarchived, top-level projects belong in the sidebar.
-    @Test func hidesDeletedArchivedAndNonProjectRows() throws {
+    /// Only unarchived, top-level projects belong in the sidebar.
+    @Test func hidesArchivedAndNonProjectRows() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
         let ownerID = try database.ownerID()
@@ -63,12 +63,6 @@ struct ProjectStoreTests {
         try store.createProject(title: "Visible", color: .mint, description: "")
 
         try database.dbQueue.write { db in
-            var deleted = Block(ownerID: ownerID,
-                                kind: .project(ProjectContent(title: "Deleted")),
-                                updatedAt: Date())
-            deleted.deletedAt = Date()
-            try BlockRecord(deleted).insert(db)
-
             var archived = Block(ownerID: ownerID,
                                  kind: .project(ProjectContent(title: "Archived")),
                                  updatedAt: Date())
@@ -109,9 +103,9 @@ struct ProjectStoreTests {
         }
     }
 
-    /// §5 invariant 3: the whole subtree is tombstoned, at every depth, and
-    /// nothing outside it is touched.
-    @Test func deleteSoftDeletesTheWholeSubtree() throws {
+    /// The whole subtree is deleted, at every depth, and nothing outside it
+    /// is touched.
+    @Test func deleteRemovesTheWholeSubtree() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
         let ownerID = try database.ownerID()
@@ -133,16 +127,10 @@ struct ProjectStoreTests {
 
         #expect(store.projects == [kept])
 
-        let deletedIDs = try database.dbQueue.read { db in
-            try String.fetchAll(db, sql: "SELECT id FROM blocks WHERE deleted_at IS NOT NULL")
+        let remainingIDs = try database.dbQueue.read { db in
+            try String.fetchAll(db, sql: "SELECT id FROM blocks")
         }
-        #expect(Set(deletedIDs) == Set([doomed.id, note.id, text.id].map(\.uuidString)))
-
-        // Soft, not hard: every row is still there.
-        let rowCount = try database.dbQueue.read { db in
-            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM blocks")
-        }
-        #expect(rowCount == 5)
+        #expect(Set(remainingIDs) == Set([kept.id, keptNote.id].map(\.uuidString)))
 
         let reloaded = try ProjectStore(database: database)
         try reloaded.load()
