@@ -143,7 +143,7 @@ struct ProjectPage: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            ProjectContentPane(
+            ProjectBlocksPane(
                 blocks: contentBlocks,
                 actions: BlockEditActions(
                     toggleTodo: toggle, setText: setText, move: move,

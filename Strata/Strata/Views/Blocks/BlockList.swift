@@ -54,7 +54,7 @@ struct BlockList: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
                 BlockRow(handleGesture: dragGesture(for: block)) {
-                    ContentBlockView(
+                    BlockContentView(
                         block: block, actions: actions, focus: focus,
                         onReturn: { pressReturn(in: block, head: $0, tail: $1) },
                         // From the block with focus, which isn't always this
@@ -273,7 +273,7 @@ struct BlockList: View {
     private var floatingCopy: some View {
         if let drag, let frame = rowFrames[drag.id],
            let block = blocks.first(where: { $0.id == drag.id }) {
-            ContentBlockView(block: block, actions: .none,
+            BlockContentView(block: block, actions: .none,
                              focus: BlockFocus(focused: $copyFocusedID, caret: .constant(nil)),
                              onReturn: { _, _ in }, onExit: { _ in false },
                              onBackspaceAtStart: { _ in false },

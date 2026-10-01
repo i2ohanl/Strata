@@ -1,5 +1,5 @@
 //
-//  ProjectContentPane.swift
+//  ProjectBlocksPane.swift
 //  Strata
 //
 
@@ -13,7 +13,7 @@ import SwiftUI
 /// headings and todos can be edited in place, Return makes new blocks, a
 /// todo's box can be checked, and blocks can be dragged into a new order.
 /// A note's tap has nowhere to go until the note page exists.
-struct ProjectContentPane: View {
+struct ProjectBlocksPane: View {
     let blocks: [Block]
     var actions: BlockEditActions
 

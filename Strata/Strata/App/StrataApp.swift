@@ -23,7 +23,7 @@ struct StrataApp: App {
 
     var body: some Scene {
         WindowGroup("Calendar") {
-            ContentView()
+            RootView()
                 .environment(projectStore)
                 .environment(projectStore.blocks)
         }

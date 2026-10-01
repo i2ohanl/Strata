@@ -230,6 +230,7 @@ Schema tested against SQLite 3.45.1.
 These are working preferences, and they matter as much as the technical content above.
 
 - **One step at a time.** Do not jump ahead to solutions. Do not produce multi-section proposals, data models, or schemas unless explicitly asked for them. Ask questions and stay on the current step.
+- **Announce each step before and after.** When work has been split into steps, the author won't remember the breakdown by the time a later step comes round. Before implementing a step, say which step it is — its number, what it covers, and why. After finishing it, say what the step was and what was actually done (including anything deviating from the plan or left out), then say what the next step is. Restate the step in full each time; never refer to it only by number.
 - **Features are defined before data models are designed.** This is a lesson from an actual misstep earlier in the project — a data model was designed before the features it had to serve were settled, and it had to be redone.
 - **Decisions are made deliberately, with stated rationale, before implementation begins.** If a decision hasn't been made yet, say so and ask; don't pick one silently and build on it.
 - **Deferred means deferred.** If something is on the deferred list, don't design for it, don't leave hooks for it, and don't argue for pulling it forward unless there's a concrete reason the current step is blocked without it.

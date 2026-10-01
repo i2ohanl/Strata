@@ -1,5 +1,5 @@
 //
-//  ContentView.swift
+//  RootView.swift
 //  Strata
 //
 //  Created by Rohan Lingeri on 07/09/26.
@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-struct ContentView: View {
+struct RootView: View {
     @Environment(ProjectStore.self) private var store
 
     @State private var selectedProjectID: UUID?
@@ -73,7 +73,7 @@ struct ContentView: View {
     try! store.createProject(title: "COSC2673 assignments", color: .coral, description: "")
     try! store.createProject(title: "Gym plan", color: .celery, description: "")
     try! store.createProject(title: "Thesis", color: .peach, description: "")
-    return ContentView()
+    return RootView()
         .environment(store)
         .environment(store.blocks)
 }

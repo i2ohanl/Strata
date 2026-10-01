@@ -1,5 +1,5 @@
 //
-//  ContentBlockView.swift
+//  BlockContentView.swift
 //  Strata
 //
 
@@ -8,7 +8,7 @@ import SwiftUI
 /// One content block, drawn by type. This view picks which one, and builds
 /// the editable field the three worded types share — each type's own view
 /// only styles it and adds what's particular to it, like a todo's box.
-struct ContentBlockView: View {
+struct BlockContentView: View {
     let block: Block
     var actions: BlockEditActions
     var focus: BlockFocus

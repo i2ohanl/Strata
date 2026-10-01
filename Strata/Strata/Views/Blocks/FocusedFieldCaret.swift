@@ -1,5 +1,5 @@
 //
-//  FieldEditor.swift
+//  FocusedFieldCaret.swift
 //  Strata
 //
 
@@ -13,7 +13,7 @@ import AppKit
 /// Positions are screen x, so a caret can leave one block's field and land
 /// at the same horizontal place in another's.
 @MainActor
-enum FieldEditor {
+enum FocusedFieldCaret {
     static var current: NSTextView? {
         NSApp.keyWindow?.firstResponder as? NSTextView
     }

@@ -1,5 +1,5 @@
 //
-//  Upcoming.swift
+//  UpcomingSchedule.swift
 //  Strata
 //
 
@@ -19,7 +19,7 @@ import Foundation
 ///
 /// Unplaced events and tasks — dated, but with no time — go at the top of
 /// their day: events first, then tasks, then everything with a time.
-nonisolated struct Upcoming: Equatable {
+nonisolated struct UpcomingSchedule: Equatable {
     struct Item: Identifiable, Equatable {
         let block: Block
         /// The day it's listed under: the day it starts, or today for a

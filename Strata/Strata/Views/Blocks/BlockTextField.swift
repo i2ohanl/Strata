@@ -152,8 +152,8 @@ struct BlockTextField: View {
             // isn't caught here.
             .onKeyPress(keys: [.delete, KeyEquivalent("\u{7F}")], phases: [.down, .repeat]) { press in
                 guard press.modifiers.subtracting([.function, .capsLock]).isEmpty,
-                      let editor = FieldEditor.current,
-                      FieldEditor.isCaretAtStart(of: editor) else { return .ignored }
+                      let editor = FocusedFieldCaret.current,
+                      FocusedFieldCaret.isCaretAtStart(of: editor) else { return .ignored }
                 return backspaceAtStart(text: editor.string)
             }
             .onAppear(perform: takeCaretIfAsked)
@@ -240,20 +240,20 @@ struct BlockTextField: View {
     /// on to other blocks, so this field may not be the one with the caret.
     /// The list likewise moves on from whichever block has focus.
     private func arrow(_ key: KeyEquivalent) -> KeyPress.Result {
-        guard let editor = FieldEditor.current else { return .ignored }
+        guard let editor = FocusedFieldCaret.current else { return .ignored }
         let exit: CaretExit
         switch key {
         case .upArrow, .downArrow:
             let isUp = key == .upArrow
-            guard isUp ? FieldEditor.isCaretOnFirstLine(of: editor)
-                       : FieldEditor.isCaretOnLastLine(of: editor) else { return .ignored }
-            let x = FieldEditor.caretRect(in: editor).minX
+            guard isUp ? FocusedFieldCaret.isCaretOnFirstLine(of: editor)
+                       : FocusedFieldCaret.isCaretOnLastLine(of: editor) else { return .ignored }
+            let x = FocusedFieldCaret.caretRect(in: editor).minX
             exit = isUp ? .up(x: x) : .down(x: x)
         case .leftArrow:
-            guard FieldEditor.isCaretAtStart(of: editor) else { return .ignored }
+            guard FocusedFieldCaret.isCaretAtStart(of: editor) else { return .ignored }
             exit = .left
         case .rightArrow:
-            guard FieldEditor.isCaretAtEnd(of: editor) else { return .ignored }
+            guard FocusedFieldCaret.isCaretAtEnd(of: editor) else { return .ignored }
             exit = .right
         default:
             return .ignored
@@ -294,7 +294,7 @@ struct BlockTextField: View {
     /// start of a word, so a slash inside one — "and/or", a date — is just
     /// a slash.
     private func openSlashIfWordStart() {
-        guard let editor = FieldEditor.current else { return }
+        guard let editor = FocusedFieldCaret.current else { return }
         let start = editor.selectedRange().location
         let words = editor.string as NSString
         if start > 0 {
@@ -310,7 +310,7 @@ struct BlockTextField: View {
     /// query nothing matches.
     private func updateSlash() {
         guard var state = slash else { return }
-        guard isFocused, let editor = FieldEditor.current else {
+        guard isFocused, let editor = FocusedFieldCaret.current else {
             slash = nil
             return
         }
@@ -344,7 +344,7 @@ struct BlockTextField: View {
     /// Return, the draft is cut first and counted as saved, since the list
     /// writes what's left.
     private func choose(_ command: SlashCommand) {
-        guard let state = slash, let editor = FieldEditor.current else { return }
+        guard let state = slash, let editor = FocusedFieldCaret.current else { return }
         let words = editor.string as NSString
         let end = min(max(editor.selectedRange().location, state.start), words.length)
         let remaining = words.replacingCharacters(in: NSRange(location: state.start, length: end - state.start),
@@ -369,16 +369,16 @@ struct BlockTextField: View {
     /// field clears focus as it leaves — after this one has appeared — so
     /// taking it at once would be undone straight away.
     ///
-    /// The caret is handed to `FieldEditor` rather than set here. A macOS
+    /// The caret is handed to `FocusedFieldCaret` rather than set here. A macOS
     /// text field selects all its words as it takes focus; set afterwards,
     /// the caret would come a frame late, with the whole block flashing
-    /// selected in between. `FieldEditor` moves it in the same instant the
+    /// selected in between. `FocusedFieldCaret` moves it in the same instant the
     /// select-all happens, before anything is drawn.
     private func takeCaretIfAsked() {
         guard let request = focus.caret.wrappedValue, request.id == id else { return }
         focus.caret.wrappedValue = nil
         let text = draft
-        FieldEditor.placeCaretOnFocus(in: text) { editor in
+        FocusedFieldCaret.placeCaretOnFocus(in: text) { editor in
             switch request.place {
             case let .offset(offset):
                 let index = text.index(text.startIndex, offsetBy: min(max(offset, 0), text.count))
@@ -386,16 +386,16 @@ struct BlockTextField: View {
             case .end:
                 return text.utf16.count
             case let .firstLine(x):
-                return FieldEditor.offset(nearX: x, onFirstLine: true, of: editor) ?? 0
+                return FocusedFieldCaret.offset(nearX: x, onFirstLine: true, of: editor) ?? 0
             case let .lastLine(x):
-                return FieldEditor.offset(nearX: x, onFirstLine: false, of: editor) ?? text.utf16.count
+                return FocusedFieldCaret.offset(nearX: x, onFirstLine: false, of: editor) ?? text.utf16.count
             }
         }
         DispatchQueue.main.async {
             focus.focused.wrappedValue = id
             // Focus that didn't change hands — the field already had it —
             // brings no select-all to hook, so the caret is placed here.
-            DispatchQueue.main.async { FieldEditor.placePendingCaret() }
+            DispatchQueue.main.async { FocusedFieldCaret.placePendingCaret() }
         }
     }
 }
