@@ -199,8 +199,8 @@ struct ProjectPage: View {
             let current = outcome.parents.first { $0.id == project.id } ?? project
             contentBlocks = try blocks.contentChildren(of: current)
             calendarBlocks = try blocks.calendarChildren(of: current)
-            if let id = UndoCaretTarget.choose(restored: outcome.restored, before: shown, after: contentBlocks) {
-                caretRequest = CaretRequest(id: id, place: .end)
+            if let target = UndoCaretTarget.choose(restored: outcome.restored, before: shown, after: contentBlocks) {
+                caretRequest = CaretRequest(id: target.id, place: target.offset.map { .offset($0) } ?? .end)
             }
         } catch {
             editError = error.localizedDescription
