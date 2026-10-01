@@ -49,7 +49,7 @@ There is a secondary goal: the project is a learning vehicle toward AI engineeri
 
 **v1 — local only.** SQLite on disk, all operations standalone. No users, no auth, no network. A single constant `owner_id` is generated once and stored in settings, so it becomes the real first user when sync arrives.
 
-**v2 — cloud sync + cross-device.** This is why `updated_at`, `deleted_at`, and a per-block IANA timezone name are stored from day one even though nothing reads them in v1. They are load-bearing for sync and cannot be reconstructed retroactively.
+**v2 — cloud sync + cross-device.** This is why `updated_at` and a per-block IANA timezone name are stored from day one even though nothing reads them in v1. They are load-bearing for sync and cannot be reconstructed retroactively. The `deleted_at` column is kept in the schema too, but **v1 never writes it**: deletes are hard (§5 invariant 3), because with no other device there is nothing to tell about a deletion. v2 sync will bring tombstones back, with a reaper, when a deletion has to reach another device.
 
 **v3 — AI features**, via the sidecar.
 
@@ -60,18 +60,16 @@ The v1 spec and schema are locked and the app is partly built. Work is going in 
 **Built and working on `main`**
 - Skeleton, GRDB, the v1 migration (`blocks` and `settings`), and the stores (`BlockStore` for operations every block shares, `ProjectStore` for projects).
 - **Projects:** sidebar list, New Project / Edit dialog (name, description, colour from a fixed palette), project page with a header (title, description, "Updated" date, delete behind a confirmation).
-- **Content blocks on the project page:** `text`, `header_2`, `todo` and `note` rows; edit in place (saved on a typing pause and when focus leaves), Return splits or continues, Backspace at the start merges, arrow keys cross blocks, drag to reorder, and a `/` menu for `text`, `header_2` and `todo`. Deletes are currently **soft**.
+- **Content blocks on the project page:** `text`, `header_2`, `todo` and `note` rows; edit in place (saved on a typing pause and when focus leaves), Return splits or continues, Backspace at the start merges, arrow keys cross blocks, drag to reorder, and a `/` menu for `text`, `header_2` and `todo`. Deletes are **hard**: the block and everything inside it are removed for good.
+- **Undo / redo** (Edit ▸ Undo and Redo, Cmd-Z and Shift-Cmd-Z) for every edit to blocks on the project page, typing included. One global stack, in memory only, 100 entries at most, cleared when the app quits, when the project page is left, and when a project is deleted. A burst of typing — saved on the typing pause — is one undo step. Project-level changes (rename, recolour, delete) are not undoable. The mechanism is in §5, "Undo".
 - **Upcoming rail** (right side of the project page): the project's events, tasks and clouds grouped as Today, Tomorrow, This week and an expandable Later. Today and Tomorrow lay events and clouds on a shared linear clock (30 min = one task row), side by side when they overlap, with a "now" line and hatching over elapsed time. Tasks can be ticked off. Read-only otherwise.
-- Unit tests for models, stores, slash commands and the upcoming grouping.
+- Unit tests for models, stores, the undo journal, slash commands and the upcoming grouping.
 
 **Not built yet**
 - Creating, editing or deleting events, tasks and clouds from the UI (the sample ones in Claude Playground are written by script).
 - The calendar views (Month / Week / Day, Fill / List), the untimed strip, sketch mode, project visibility filtering, and the "No project" row.
 - Opening a `note` as its own page, so `/note` is not offered yet; nested children are not rendered, so blocks can't move between parents.
 - Archive UI, cloud overlap checking, and everything under "Deferred".
-
-**Decided but not on `main`**
-- **Hard delete + global undo (decided 2026-10-02).** v1 will hard-delete subtrees instead of leaving `deleted_at` tombstones, with an in-memory undo stack of row snapshots (max 100 entries, cleared on quit and when the project page changes; project rename, recolour and delete are not undoable). Step 1, the hard delete itself, exists uncommitted in the `hard-delete` worktree; the rest (purging old tombstones, the undo journal, Cmd-Z wiring, typing undo) is not started. Until it merges, §5 invariant 3 (soft delete) still describes what `main` does, and `deleted_at` stays in the schema, unused, for v2.
 
 **Open questions, not yet ruled on**
 - The rail hides overdue unticked tasks.
@@ -189,7 +187,7 @@ Two JSON `TEXT` blobs per row, both validated by `json_valid`:
 
 `children` is an **ordered JSON array of child UUIDs and is the source of truth for display order.** `parent_id` mirrors membership. The two are kept in sync **in app code, inside the same transaction** — there is no DB enforcement of the pair. Any write that updates one must update the other.
 
-Metadata timestamps (`updated_at`, `deleted_at`, `archived_at`) are epoch-millisecond `INTEGER`s. Calendar dates and times are zero-padded ISO strings inside the `time` blob, alongside a per-block IANA `timezone` name — stored in v1, used in v2.
+Metadata timestamps (`updated_at`, `deleted_at`, `archived_at`) are epoch-millisecond `INTEGER`s. `deleted_at` is unused in v1 — see invariant 3. Calendar dates and times are zero-padded ISO strings inside the `time` blob, alongside a per-block IANA `timezone` name — stored in v1, used in v2.
 
 `created_at` was deliberately dropped. It is not load-bearing.
 
@@ -205,10 +203,22 @@ Deliberately omitted:
 
 1. **`children` and `parent_id` are updated together, in one transaction.** `children` wins on ordering.
 2. **Archive is never written down the tree.** Set the flag on the archived block only; resolve archived-ness by ancestor walk at read time.
-3. **Soft-delete cascades the full subtree in code.** Hard deletes during tombstone reaping must run **depth-first**, or the foreign key will block you.
+3. **Delete is hard, and removes the full subtree.** `Database.deleteSubtree(rootedAt:)` finds the block and everything under it by walking `parent_id`, and removes them in one `DELETE` statement — the foreign key is checked when the statement ends, so no depth-first ordering is needed. Removing the id from the parent's `children` is the caller's, in the same transaction (invariant 1). Nothing is tombstoned in v1, and nothing reads `deleted_at`; v2 sync is where tombstones and a reaper come back.
 4. **Day and week fetches are overlap queries on both bounds** — `start < range_end AND end > range_start`. Never start-date equality; that silently drops multi-day spans.
 5. **`PRAGMA foreign_keys = ON` on every connection.** SQLite defaults it off per-connection.
 6. **Never persist a sketch.**
+7. **Every write that changes blocks goes through `BlockStore`'s undo capture.** A new kind of edit must record what it changes (`UndoCapture`), or it can't be undone and the history after it is no longer trustworthy. Undo restores rows exactly as stored, and a parent's `children` (and `updated_at`) only — never the rest of the parent's row — so it can't revert a project rename.
+
+### Undo
+
+An in-memory stack of edits (`UndoJournal`: undo side and redo side, capped at 100, oldest dropped first), owned by `BlockStore`. Never persisted — there is no history table.
+
+- **An entry is a set of rows, not a kind of edit.** Each entry holds the rows an edit changed, as stored before and after (a created block has no "before", a deleted one no "after"), plus, for each parent whose `children` changed, that column before and after. The journal never looks at a block's type or content, so every type — and any added later — is undone the same way.
+- **Captured inside the edit's transaction** (`UndoCapture`: watch the rows before writing, read them again after), and recorded once the transaction commits. An edit that changed nothing records nothing.
+- **Applied in one transaction** (`BlockStore.undo()` / `redo()`), with foreign keys deferred to commit so rows can go back in any order. Restored rows and parents get `updated_at` = now, not the old value: an undo is a new change, and v2's last-write-wins would otherwise rank it older than the edit it reverses. If a parent is missing, nothing is written and the entry stays.
+- **A new edit ends the redo side.** Clearing happens in the UI, when the page is left, not in the journal.
+
+The project page drives it (`ProjectPage`): it makes every field save pending words first (`TextSaveFlusher`), takes focus off the fields so they follow what is stored, then on the next turn applies the undo, reloads the page from the parent as written, and puts the caret in the block that changed (`UndoCaretTarget`). Edit ▸ Undo/Redo are replaced (`UndoCommands`) because the system's would undo one field's typing alone; with a dialog open they fall back to the system's.
 
 ### Schema
 
@@ -235,7 +245,7 @@ CREATE TABLE blocks (
                                               -- per-type fields
 
     updated_at  INTEGER NOT NULL,             -- epoch ms; last-write-wins for v2 sync
-    deleted_at  INTEGER,                      -- epoch ms; NULL = live (soft-delete tombstone)
+    deleted_at  INTEGER,                      -- epoch ms; unused in v1 (deletes are hard); reserved for v2 sync tombstones
     archived_at INTEGER                       -- epoch ms; set only on the block you archive
 );
 
@@ -306,4 +316,4 @@ The real on-disk database holds a project named **Claude Playground**. It exists
 - **Back up the database before writing** (`sqlite3 <db> ".backup <path>"`), into scratch space rather than the repo.
 - **Leave test data in place.** Sample blocks added to Claude Playground to check the agent's work stay there as they are — don't delete them or revert the database afterwards. The author uses them to verify the agent's verification by eye. (The backup above is still taken before writing.)
 - **Relaunch the app afterwards.** The sidebar reads projects once, when it appears, so it won't see rows written from outside while it's running.
-- **Current contents:** the project-page wireframe's content blocks, in order: `header_2` "Research question", `text`, `note` "Sample size questions", three `todo`s (the first done), `header_2` "Method", `text`. Then the upcoming rail's calendar blocks, seeded for 2026-09-28 as "today": `event` "Supervisor meeting" (28 Sep 10:00–11:00), `task` "Email ethics office" (28 Sep 17:00), `cloud` "Writing time" (29 Sep 13:00–17:00), `event` "Lab seminar" (6 Oct 15:00–16:00), unplaced `task` "Ch. 1 draft" (2 Oct), `event` "Ethics review panel" (13 Oct 11:00–12:00), unplaced `task` "Full draft to supervisor" (23 Oct), `cloud` "Revision block" (11 Nov 08:00–18:00), then two untimed `event`s: "Read methods chapter" (28 Sep, 90 min) and "Draft figures" (1 Oct, 120 min). Details for the rail's scaled rows: Supervisor meeting has a `location`; Writing time has a `location` and `description`; Read methods chapter has a `description`. Three temporary blocks for checking the elapsed-time hatching, all on 28 Sep: `event` "Temp ended event" (01:00–02:00), `cloud` "Temp running cloud" (01:00–05:00), `event` "Temp running event" (02:40–03:40) — remove them once hatching is signed off. Two blocks left from checking the rail's "now" line across stacked blocks, both on 29 Sep: `event` "Temp 4h event" (17:00–21:00) and `event` "Temp 1h event" (17:30–18:30) side by side, so the line has to run across the 1h block's empty column while the 4h one is under way — that only shows while the clock is between 18:30 and 21:00 on 29 Sep. None have their own colour, and no task is done. Extend it as later steps need, and keep this list current.
+- **Current contents:** the project-page wireframe's content blocks, in order: `header_2` "Research question", `text`, `note` "Sample size questions", three `todo`s (the first done), `header_2` "Method", `text`. Then the upcoming rail's calendar blocks, seeded for 2026-09-28 as "today": `event` "Supervisor meeting" (28 Sep 10:00–11:00), `task` "Email ethics office" (28 Sep 17:00), `cloud` "Writing time" (29 Sep 13:00–17:00), `event` "Lab seminar" (6 Oct 15:00–16:00), unplaced `task` "Ch. 1 draft" (2 Oct), `event` "Ethics review panel" (13 Oct 11:00–12:00), unplaced `task` "Full draft to supervisor" (23 Oct), `cloud` "Revision block" (11 Nov 08:00–18:00), then two untimed `event`s: "Read methods chapter" (28 Sep, 90 min) and "Draft figures" (1 Oct, 120 min). Details for the rail's scaled rows: Supervisor meeting has a `location`; Writing time has a `location` and `description`; Read methods chapter has a `description`. Three temporary blocks for checking the elapsed-time hatching, all on 28 Sep: `event` "Temp ended event" (01:00–02:00), `cloud` "Temp running cloud" (01:00–05:00), `event` "Temp running event" (02:40–03:40) — remove them once hatching is signed off. Two blocks left from checking the rail's "now" line across stacked blocks, both on 29 Sep: `event` "Temp 4h event" (17:00–21:00) and `event` "Temp 1h event" (17:30–18:30) side by side, so the line has to run across the 1h block's empty column while the 4h one is under way — that only shows while the clock is between 18:30 and 21:00 on 29 Sep. One `text` block at the end of the page, left from checking undo, whose words are junk — safe to delete. None have their own colour, and no task is done. Extend it as later steps need, and keep this list current.
