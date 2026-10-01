@@ -53,7 +53,37 @@ There is a secondary goal: the project is a learning vehicle toward AI engineeri
 
 **v3 — AI features**, via the sidecar.
 
-**Current position:** the v1 spec and schema are locked. The next step is project skeleton setup in Swift. Nothing beyond that has been designed.
+### Current position (v1, in progress)
+
+The v1 spec and schema are locked and the app is partly built. Work is going in one feature at a time (§6). Status as of 2026-10-02:
+
+**Built and working on `main`**
+- Skeleton, GRDB, the v1 migration (`blocks` and `settings`), and the stores (`BlockStore` for operations every block shares, `ProjectStore` for projects).
+- **Projects:** sidebar list, New Project / Edit dialog (name, description, colour from a fixed palette), project page with a header (title, description, "Updated" date, delete behind a confirmation).
+- **Content blocks on the project page:** `text`, `header_2`, `todo` and `note` rows; edit in place (saved on a typing pause and when focus leaves), Return splits or continues, Backspace at the start merges, arrow keys cross blocks, drag to reorder, and a `/` menu for `text`, `header_2` and `todo`. Deletes are currently **soft**.
+- **Upcoming rail** (right side of the project page): the project's events, tasks and clouds grouped as Today, Tomorrow, This week and an expandable Later. Today and Tomorrow lay events and clouds on a shared linear clock (30 min = one task row), side by side when they overlap, with a "now" line and hatching over elapsed time. Tasks can be ticked off. Read-only otherwise.
+- Unit tests for models, stores, slash commands and the upcoming grouping.
+
+**Not built yet**
+- Creating, editing or deleting events, tasks and clouds from the UI (the sample ones in Claude Playground are written by script).
+- The calendar views (Month / Week / Day, Fill / List), the untimed strip, sketch mode, project visibility filtering, and the "No project" row.
+- Opening a `note` as its own page, so `/note` is not offered yet; nested children are not rendered, so blocks can't move between parents.
+- Archive UI, cloud overlap checking, and everything under "Deferred".
+
+**Decided but not on `main`**
+- **Hard delete + global undo (decided 2026-10-02).** v1 will hard-delete subtrees instead of leaving `deleted_at` tombstones, with an in-memory undo stack of row snapshots (max 100 entries, cleared on quit and when the project page changes; project rename, recolour and delete are not undoable). Step 1, the hard delete itself, exists uncommitted in the `hard-delete` worktree; the rest (purging old tombstones, the undo journal, Cmd-Z wiring, typing undo) is not started. Until it merges, §5 invariant 3 (soft delete) still describes what `main` does, and `deleted_at` stays in the schema, unused, for v2.
+
+**Open questions, not yet ruled on**
+- The rail hides overdue unticked tasks.
+- "This week" runs from the day after tomorrow to a week after tomorrow.
+- Light mode has not been checked.
+
+**Smaller decisions already made**
+- Projects are listed in insertion order (`ORDER BY rowid`).
+- A project's colour is stored as a lowercase hex string (`"#84e3c8"`), never as an asset name.
+- The project page shows only an "Updated" date; `created_at` stays dropped.
+- No markdown shortcuts in text blocks.
+- New content block types get the default 12 pt row spacing; consecutive `todo`s sit 4 pt apart.
 
 ---
 
@@ -235,6 +265,36 @@ These are working preferences, and they matter as much as the technical content 
 - **Decisions are made deliberately, with stated rationale, before implementation begins.** If a decision hasn't been made yet, say so and ask; don't pick one silently and build on it.
 - **Deferred means deferred.** If something is on the deferred list, don't design for it, don't leave hooks for it, and don't argue for pulling it forward unless there's a concrete reason the current step is blocked without it.
 - **Commits are made by the author, never by the agent.** Do not run `git commit`, `git add`, `git push`, or `git commit --amend`. Leave finished work in the working tree and describe what changed; staging, the commit, and its message are done by hand. Approval to *do* a step is not approval to commit it — this holds even when the work is finished and verified.
+
+### Code layout and naming conventions
+
+Settled in the readability pass (2026-10). Follow them when adding or changing code, and don't let files drift back.
+
+**Folders** (under `Strata/Strata/`; the Xcode target uses synchronized folders, so a file placed in a folder is in the target — no project edits):
+- `App/` — entry point and root view (`StrataApp`, `RootView`).
+- `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, and `UpcomingSchedule`. If a type has no UI in it, it lives here, not in `Views/`.
+- `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.
+- `Views/Blocks/`, `Views/Projects/` — feature views. `Views/Shared/` — views, styles and extensions used across features.
+- A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
+
+**One primary type per file.** The file is named after the type (`BlockGutter.swift` holds `BlockGutter`). An extension is named `Type+Purpose.swift` (`View+SlashMenuHost.swift`).
+- A type nested inside another stays with it (`UpcomingSchedule.Item`, `UpcomingSchedule.Run`, `RunRow.Placed`).
+- A tiny `private` helper used by exactly one other type may share that type's file (`MonthKey` in `UpcomingRail.swift`). The moment a second file needs it, give it its own file and drop `private`.
+- A closely related family of plain value types may share a file only when they're meaningless apart (`BlockContent.swift`, `BlockTime.swift`). Anything with its own behaviour or reuse gets its own file.
+- Don't add an unrelated type to an existing file because it's convenient.
+
+**Size.** Treat roughly 300 lines as the signal to look for a split — extract subviews or helpers rather than letting a file grow. Long existing files (`BlockTextField`, `BlockStore`, `ProjectPage`) are accepted as they are; don't churn them without a reason.
+
+**Names say what a thing is, not just where it sits.**
+- Avoid vague defaults (`ContentView`, `Utils`, `Helpers`, `Manager`) and don't overload "Content": `BlockContent` is a block's `content` blob, `BlockContentView` draws a block, `ProjectBlocksPane` is a project's block list.
+- Keep data and UI distinct in the name: `UpcomingSchedule` is the data, `UpcomingRail` the view.
+- Name a type for everything it does (`FocusedFieldCaret` both reads and places the caret), not a half of it.
+
+**Tests** mirror source: one suite per file, the file named after the type under test (`ClockTimeTests.swift`). Helpers shared between suites go in `StrataTests/Support/` as internal functions, not `private` in one suite's file. Don't leave Xcode template files behind.
+
+**Access levels.** Default to `private`; widen to internal only when another file needs it. A type split out of a file loses `private` by necessity — keep its own helpers private.
+
+**Moving and renaming files.** Use plain `mv`, never `git mv` (it stages — see the commits rule above). Update every reference, including comments and file header comments, then build and run the tests; a layout change must not change behaviour. If a rename is a naming choice and not obvious, ask first.
 
 ### The "Claude Playground" project — the agent's sample data
 
