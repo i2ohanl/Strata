@@ -286,6 +286,8 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 - `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.
 - `Views/Blocks/`, `Views/Projects/` — feature views. `Views/Shared/` — views, styles and extensions used across features.
 - A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
+- **Folders are split again by how the files are used**, so no folder holds more than about ten files. `Models/` → `Blocks/`, `Time/`, `Projects/`, `Schedule/`, `Undo/`. `Store/` → `Database/` (connection, record, subtree delete), `Stores/` (`BlockStore`, `ProjectStore`), `Undo/` (journal and capture). `Views/Blocks/` → `Rows/` (one view per block type, plus the row and gutter), `Editing/` (text field, caret, focus, save flushing), `SlashMenu/`; `BlockList` sits at the top. `Views/Projects/` → `Page/`, `Sidebar/`, `Dialog/`, `UpcomingRail/`. Put a new file in the folder whose purpose it serves; add a folder only when a group has no home.
+- **Tests** mirror the same sub-folders (`StrataTests/Store/Stores/BlockStoreTests.swift`); `Support/` stays flat.
 
 **One primary type per file.** The file is named after the type (`BlockGutter.swift` holds `BlockGutter`). An extension is named `Type+Purpose.swift` (`View+SlashMenuHost.swift`).
 - A type nested inside another stays with it (`UpcomingSchedule.Item`, `UpcomingSchedule.Run`, `RunRow.Placed`).
