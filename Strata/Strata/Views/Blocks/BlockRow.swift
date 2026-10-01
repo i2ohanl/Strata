@@ -30,17 +30,6 @@ struct BlockRow<Content: View, HandleGesture: Gesture>: View {
     }
 }
 
-/// The strip left of every block that holds its handle.
-enum BlockGutter {
-    static let handleWidth: CGFloat = 14
-    static let spacing: CGFloat = 4
-
-    /// How far the gutter pushes content right. A list pulls its leading
-    /// padding in by this much, so block text lines up with everything else
-    /// on the page and the handle hangs in the margin.
-    static var width: CGFloat { handleWidth + spacing }
-}
-
 /// Six dots (⋮⋮), drawn rather than taken from SF Symbols so there's no
 /// symbol name to get wrong — a missing one fails only at runtime. Always
 /// laid out, so the row doesn't shift when it appears — only hidden.

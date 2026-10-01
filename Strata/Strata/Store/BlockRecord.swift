@@ -166,9 +166,3 @@ extension Date {
         Date(timeIntervalSince1970: (Date().timeIntervalSince1970 * 1000).rounded() / 1000)
     }
 }
-
-nonisolated enum BlockRecordError: Error, Equatable {
-    case unknownType(String)
-    case malformedUUID(String)
-    case missingBlob(String, type: BlockType)
-}

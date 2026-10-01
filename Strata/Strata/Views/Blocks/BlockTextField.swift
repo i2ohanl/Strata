@@ -399,38 +399,3 @@ struct BlockTextField: View {
         }
     }
 }
-
-/// The list's way of moving focus between blocks: which field has it, and a
-/// pending request for a field to take it with the caret at a given place.
-/// A click places the caret itself; this is for focus moved by the keyboard
-/// or by the list, where nothing else would.
-struct BlockFocus {
-    var focused: FocusState<UUID?>.Binding
-    var caret: Binding<CaretRequest?>
-}
-
-/// "Block `id`: take focus, with the caret at `place`."
-struct CaretRequest: Equatable {
-    enum Place: Equatable {
-        /// This many characters in.
-        case offset(Int)
-        case end
-        /// On the first or last line, nearest screen x `x` — where an arrow
-        /// key from the block below or above lands.
-        case firstLine(x: CGFloat)
-        case lastLine(x: CGFloat)
-    }
-
-    let id: UUID
-    var place = Place.offset(0)
-}
-
-/// The caret leaving a field by an arrow key: by line, carrying its screen
-/// x so it can land at the same place in the next block; or by character.
-enum CaretExit {
-    case up(x: CGFloat)
-    case down(x: CGFloat)
-    case left
-    case right
-}
-
