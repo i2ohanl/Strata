@@ -270,6 +270,10 @@ struct CalendarItemDialog: View {
         guard let kind = draft.kind(projectColor: projectColor) else { return }
         do {
             try onCreate(kind, draft.projectID)
+        } catch let error as BlockStoreError {
+            // A refusal reads as a plain statement, not a failure.
+            self.error = error.errorDescription
+                ?? "Couldn't create \(draft.type.label.lowercased()): \(error.localizedDescription)"
         } catch {
             self.error = "Couldn't create \(draft.type.label.lowercased()): \(error.localizedDescription)"
         }

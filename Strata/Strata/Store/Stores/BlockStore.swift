@@ -143,9 +143,15 @@ final class BlockStore {
     ///
     /// The row's `parent_id` and the parent's `children` are written in one
     /// transaction (§5 invariant 1).
+    ///
+    /// A cloud that overlaps another cloud, in any project, is refused with
+    /// `cloudOverlaps` and nothing is written (§4).
     @discardableResult
     func insertChild(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?) throws -> (child: Block, parent: Block) {
         let (result, entry) = try database.dbQueue.write { db in
+            if case let .cloud(time, _) = kind {
+                try Self.checkNoCloudOverlap(time, db)
+            }
             var capture = UndoCapture()
             try capture.watchParent(parentID, db)
             let result = try insert(kind, inParent: parentID, after: afterID, db)
@@ -304,6 +310,21 @@ final class BlockStore {
 
     // MARK: - Pieces
 
+    /// Loads every unarchived cloud and compares in code — at this scale no
+    /// index is needed (§4).
+    private static func checkNoCloudOverlap(_ time: CloudTime, _ db: Database) throws {
+        let clouds = try BlockRecord
+            .fetchAll(db, sql: "SELECT * FROM blocks WHERE type = ? AND archived_at IS NULL",
+                      arguments: [BlockType.cloud.rawValue])
+            .map { try $0.block() }
+
+        for cloud in clouds {
+            if case let .cloud(other, content) = cloud.kind, time.overlaps(other) {
+                throw BlockStoreError.cloudOverlaps(title: content.title)
+            }
+        }
+    }
+
     private func insert(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?,
                         _ db: Database) throws -> (child: Block, parent: Block) {
         var parent = try Self.fetchLive(parentID, db)
@@ -399,11 +420,19 @@ final class BlockStore {
     }
 }
 
-nonisolated enum BlockStoreError: Error, Equatable {
+nonisolated enum BlockStoreError: Error, Equatable, LocalizedError {
     case notFound(UUID)
     case hasNoDoneState(UUID)
     case hasNoText(UUID)
     case typeHasNoText(BlockType)
     case hasNoParent(UUID)
     case notAChild(UUID, parent: UUID)
+    case cloudOverlaps(title: String)
+
+    var errorDescription: String? {
+        switch self {
+        case let .cloudOverlaps(title): "Overlaps the cloud \"\(title)\"."
+        default: nil
+        }
+    }
 }

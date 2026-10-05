@@ -461,4 +461,29 @@ struct BlockStoreTests {
         #expect(reverted.children.isEmpty)
         #expect(try store.blocks.calendarChildren(of: reverted).isEmpty)
     }
+
+    private func cloud(_ title: String, _ day: Int, _ start: Int, _ end: Int) -> BlockKind {
+        let date = CalendarDate(year: 2026, month: 10, day: day)!
+        let time = CloudTime(startDate: date, startTime: ClockTime(hour: start, minute: 0)!,
+                             endDate: date, endTime: ClockTime(hour: end, minute: 0)!,
+                             timezone: .current)
+        return .cloud(time, CloudContent(title: title))
+    }
+
+    /// §4: no two clouds may overlap — even across projects — but touching
+    /// bands and other days are fine, and a refused cloud writes nothing.
+    @Test func aCloudOverlappingAnotherCloudIsRefused() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let one = try store.createProject(title: "One", color: .mint, description: "")
+        let two = try store.createProject(title: "Two", color: .peach, description: "")
+        try store.blocks.insertChild(cloud("Study", 6, 9, 12), inParent: one.id, after: nil)
+
+        #expect(throws: BlockStoreError.cloudOverlaps(title: "Study")) {
+            try store.blocks.insertChild(cloud("Cooking", 6, 11, 13), inParent: two.id, after: nil)
+        }
+        #expect(try store.blocks.calendarChildren(of: store.projects.first { $0.id == two.id }!).isEmpty)
+
+        try store.blocks.insertChild(cloud("Next", 6, 12, 14), inParent: two.id, after: nil)
+        try store.blocks.insertChild(cloud("Other day", 7, 9, 12), inParent: two.id, after: nil)
+    }
 }

@@ -153,4 +153,21 @@ nonisolated struct CloudTime: Hashable, Sendable, Codable {
         case endTime = "end_time"
         case timezone
     }
+
+    /// Whether the two bands share any time. Bands that merely touch — one
+    /// ending at the minute the next begins — don't overlap. Instants are
+    /// compared as written, which is right while every block is authored in
+    /// the one home zone (v1).
+    func overlaps(_ other: CloudTime) -> Bool {
+        start < other.end && end > other.start
+    }
+
+    private static let epoch = CalendarDate(year: 2000, month: 1, day: 1)!
+
+    private var start: Int { Self.instant(startDate, startTime) }
+    private var end: Int { Self.instant(endDate, endTime) }
+
+    private static func instant(_ date: CalendarDate, _ time: ClockTime) -> Int {
+        date.days(since: epoch) * 1440 + time.minutesSinceMidnight
+    }
 }
