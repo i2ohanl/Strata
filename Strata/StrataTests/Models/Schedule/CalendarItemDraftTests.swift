@@ -206,4 +206,46 @@ struct CalendarItemDraftTests {
         #expect(draft.color == .salmon)
         #expect(draft.location == "Library")
     }
+
+    // MARK: - Calendar preview
+
+    @Test func previewShowsEveryDayASpanTouches() {
+        var draft = draft(.event)
+        draft.endDate = date("2026-09-30")
+        #expect(draft.previewDays == [date("2026-09-28"), date("2026-09-29"), date("2026-09-30")])
+
+        // Ending at midnight sharp doesn't touch the last day.
+        draft.endTime = time("00:00")
+        #expect(draft.previewDays == [date("2026-09-28"), date("2026-09-29")])
+    }
+
+    @Test func previewShowsJustTheStartDayOtherwise() {
+        var task = draft(.task)
+        task.startDate = date("2026-10-01")
+        task.endDate = date("2026-10-05")
+        #expect(task.previewDays == [date("2026-10-01")])
+
+        var untimed = draft(.event)
+        untimed.isTimed = false
+        untimed.endDate = date("2026-10-05")
+        #expect(untimed.previewDays == [untimed.startDate])
+
+        var backwards = draft(.cloud)
+        backwards.endDate = date("2026-09-01")
+        #expect(backwards.previewDays == [backwards.startDate])
+    }
+
+    @Test func previewNamesAnUntitledDraftAndSkipsABrokenOne() {
+        var draft = draft(.event)
+        guard case let .event(_, content)? = draft.previewKind(projectColor: nil) else {
+            Issue.record("expected an event preview")
+            return
+        }
+        #expect(content.title == "New event")
+        #expect(draft.kind(projectColor: nil) == nil)
+
+        draft.endTime = draft.startTime
+        draft.endDate = draft.startDate
+        #expect(draft.previewKind(projectColor: nil) == nil)
+    }
 }

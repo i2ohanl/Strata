@@ -165,6 +165,32 @@ nonisolated struct CalendarItemDraft: Equatable {
         }
     }
 
+    // MARK: - The calendar preview
+
+    /// The most days the popup's calendar preview will draw for one span.
+    static let maxCalendarPreviewDays = 31
+
+    /// The days the popup's calendar preview shows: the one a task or untimed event
+    /// is on, or every day a placed span touches — just the start day while
+    /// the end isn't after the start.
+    var previewDays: [CalendarDate] {
+        guard isPlacedSpan, spanMinutes > 0 else { return [startDate] }
+        let days = CalendarPreviewLayout.days(from: startDate, to: endDate)
+        // A span ending at midnight sharp doesn't touch its last day.
+        let touched = endTime.minutesSinceMidnight == 0 ? Array(days.dropLast()) : days
+        return Array(touched.prefix(Self.maxCalendarPreviewDays))
+    }
+
+    /// The draft as a block to draw on the calendar preview, before it can be
+    /// created: a blank title reads as "New event" and the like. `nil`
+    /// while the times or duration don't make sense.
+    func previewKind(projectColor: String?, timeZone: TimeZoneID = .current) -> BlockKind? {
+        guard endError == nil, durationError == nil else { return nil }
+        var preview = self
+        if Self.nonBlank(title) == nil { preview.title = "New \(type.label.lowercased())" }
+        return preview.kind(projectColor: projectColor, timeZone: timeZone)
+    }
+
     private static func nonBlank(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed

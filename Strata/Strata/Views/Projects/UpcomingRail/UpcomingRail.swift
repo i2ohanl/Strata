@@ -170,13 +170,7 @@ struct UpcomingRail: View {
 
     /// §4: the block's own colour if set, else the project's, else neutral.
     private func color(of block: Block) -> Color {
-        let own: String? = switch block.kind {
-        case let .event(_, content): content.color
-        case let .task(_, content): content.color
-        case let .cloud(_, content): content.color
-        case .note, .todo, .text, .header2, .project: nil
-        }
-        return .project(stored: own ?? projectColor)
+        .project(stored: block.ownColor ?? projectColor)
     }
 
     /// "OCT", with the year added when it isn't this one.

@@ -49,6 +49,10 @@ struct RootView: View {
             } else if isCreatingItem, let project = selectedProject {
                 CalendarItemDialog(
                     projects: store.projects, initialProjectID: project.id,
+                    calendarBlocks: { projectID in
+                        guard let project = store.projects.first(where: { $0.id == projectID }) else { return [] }
+                        return (try? store.blocks.calendarChildren(of: project)) ?? []
+                    },
                     onCancel: { isCreatingItem = false },
                     onCreate: { kind, projectID in
                         try store.blocks.insertChild(kind, inParent: projectID, after: nil)

@@ -10,16 +10,23 @@ import SwiftUI
 /// on a rounded material card — with the wireframe's layout: a tab per type,
 /// a title and colour, then labelled rows that change with the type.
 ///
+/// A calendar preview down the right shows the chosen project's things on a real
+/// clock, with the new item among them.
+///
 /// It knows nothing of the page it was opened from: it is given the
-/// projects to choose between and the one to start on, and hands back the
-/// block to create and the project to put it in. The project page's "+" and
+/// projects to choose between and the one to start on, a way to read a
+/// project's events, tasks and clouds, and hands back the block to create
+/// and the project to put it in. The project page's "+" and
 /// the calendar page both open it the same way.
 struct CalendarItemDialog: View {
     let projects: [Block]
+    /// The events, tasks and clouds in a project, for the calendar preview.
+    let calendarBlocks: (_ projectID: UUID) -> [Block]
     var onCancel: () -> Void
     var onCreate: (_ kind: BlockKind, _ projectID: UUID) throws -> Void
 
     @State private var draft: CalendarItemDraft
+    @State private var projectBlocks: [Block] = []
     @State private var error: String?
     @FocusState private var isTitleFocused: Bool
     @FocusState private var isNotesFocused: Bool
@@ -29,11 +36,15 @@ struct CalendarItemDialog: View {
     /// Every type has the same height — the tallest one's — so switching
     /// tabs never moves the tab bar or the buttons.
     private static let fieldsHeight: CGFloat = 300
+    private static let formWidth: CGFloat = 520
+    private static let previewWidth: CGFloat = 260
 
     init(projects: [Block], initialProjectID: UUID, type: CalendarItemDraft.ItemType = .task,
+         calendarBlocks: @escaping (_ projectID: UUID) -> [Block],
          onCancel: @escaping () -> Void,
          onCreate: @escaping (_ kind: BlockKind, _ projectID: UUID) throws -> Void) {
         self.projects = projects
+        self.calendarBlocks = calendarBlocks
         self.onCancel = onCancel
         self.onCreate = onCreate
         _draft = State(initialValue: CalendarItemDraft(type: type, projectID: initialProjectID))
@@ -47,10 +58,35 @@ struct CalendarItemDialog: View {
 
             dialog
         }
-        .onAppear { isTitleFocused = true }
+        .onAppear {
+            isTitleFocused = true
+            projectBlocks = calendarBlocks(draft.projectID)
+        }
+        .onChange(of: draft.projectID) { _, projectID in
+            projectBlocks = calendarBlocks(projectID)
+        }
     }
 
+    /// The form, with the calendar preview laid over a strip kept free beside it —
+    /// so the preview is as tall as the form without being able to make
+    /// it taller.
     private var dialog: some View {
+        form
+            .padding(.trailing, Self.previewWidth)
+            .overlay(alignment: .trailing) {
+                HStack(spacing: 0) {
+                    Divider()
+                    CalendarPreview(blocks: projectBlocks, projectColor: projectColor, draft: draft)
+                        .frame(width: Self.previewWidth - 1)
+                        .background(.black.opacity(0.08))
+                }
+            }
+            .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 18) {
             ItemTypeBar(selection: $draft.type, accent: accent)
 
@@ -63,9 +99,7 @@ struct CalendarItemDialog: View {
             footer
         }
         .padding(20)
-        .frame(width: 520)
-        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+        .frame(width: Self.formWidth)
     }
 
     // MARK: - Title and colour
@@ -285,6 +319,6 @@ struct CalendarItemDialog: View {
     try! store.createProject(title: "Thesis", color: .peach, description: "")
     try! store.createProject(title: "Gym plan", color: .celery, description: "")
     return CalendarItemDialog(projects: store.projects, initialProjectID: store.projects[0].id,
-                              onCancel: {}, onCreate: { _, _ in })
+                              calendarBlocks: { _ in [] }, onCancel: {}, onCreate: { _, _ in })
         .frame(width: 800, height: 600)
 }

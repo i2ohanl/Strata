@@ -55,7 +55,7 @@ There is a secondary goal: the project is a learning vehicle toward AI engineeri
 
 ### Current position (v1, in progress)
 
-The v1 spec and schema are locked and the app is partly built. Work is going in one feature at a time (§6). Status as of 2026-10-02:
+The v1 spec and schema are locked and the app is partly built. Work is going in one feature at a time (§6). Status as of 2026-10-06:
 
 **Built and working on `main`**
 - Skeleton, GRDB, the v1 migration (`blocks` and `settings`), and the stores (`BlockStore` for operations every block shares, `ProjectStore` for projects).
@@ -63,18 +63,21 @@ The v1 spec and schema are locked and the app is partly built. Work is going in 
 - **Content blocks on the project page:** `text`, `header_2`, `todo` and `note` rows; edit in place (saved on a typing pause and when focus leaves), Return splits or continues, Backspace at the start merges, arrow keys cross blocks, drag to reorder, and a `/` menu for `text`, `header_2` and `todo`. Deletes are **hard**: the block and everything inside it are removed for good.
 - **Undo / redo** (Edit ▸ Undo and Redo, Cmd-Z and Shift-Cmd-Z) for every edit to blocks on the project page, typing included. One global stack, in memory only, 100 entries at most, cleared when the app quits, when the project page is left, and when a project is deleted. A burst of typing — saved on the typing pause — is one undo step. Project-level changes (rename, recolour, delete) are not undoable. The mechanism is in §5, "Undo".
 - **Upcoming rail** (right side of the project page): the project's events, tasks and clouds grouped as Today, Tomorrow, This week and an expandable Later. Today and Tomorrow lay events and clouds on a shared linear clock (30 min = one task row), side by side when they overlap, with a "now" line and hatching over elapsed time. Tasks can be ticked off. Read-only otherwise.
-- Unit tests for models, stores, the undo journal, slash commands and the upcoming grouping.
+- **Create-item popup** (`CalendarItemDialog`, opened from the rail's "+"): a tab each for task, event and cloud; title; colour (the project's until one is picked); the type's own rows — a task's due date and optional time, an event's Timed switch with start and end or, untimed, a date and a duration (30 min when left blank), a cloud's start and end — plus location, a Project menu and notes. It is styled like `ProjectDialog`. Creation goes through `BlockStore.insertChild`; a cloud that overlaps any other cloud, in any project, is refused with the name of the one it hits (§4).
+- **Calendar preview** (the strip down the right of the create-item popup; `Views/Calendar/ItemDialog/CalendarPreview/`): a scrolling view of the days the new item covers — its own day for a task or untimed event, every day from start to end for a timed event or cloud, at most 31 — showing the **chosen project's** events, tasks and clouds on a real clock. It is the rail's rows at the rail's scale (30 min = one task row), but each placed block sits at its own minute, so a 2pm end and a 4pm start leave two hours of space. Overlapping blocks go side by side in columns; untimed events and tasks sit in a strip at the top of their day. The item being created is drawn among them with a white border, and re-draws as its fields change; a blank title reads "New event" and the like, and nothing is drawn while the end isn't after the start. Today has a "now" line in the project's colour. Hovering a block opens a small popover above it with its whole name and its times. On opening, and whenever the start moves, it scrolls to an hour above the start; with no time it goes to the very top, where the untimed strip is. Read-only. The layout (`CalendarPreviewLayout`) is pure logic in `Models/Schedule/`; changing the Project menu reloads the blocks.
+- Unit tests for models, stores, the undo journal, slash commands, the upcoming grouping, the create-item draft and the calendar preview's layout.
 
 **Not built yet**
-- Creating, editing or deleting events, tasks and clouds from the UI (the sample ones in Claude Playground are written by script).
+- Editing and deleting events, tasks and clouds from the UI. Creating them is built (see the popup above); the first samples in Claude Playground were written by script.
 - The calendar views (Month / Week / Day, Fill / List), the untimed strip, sketch mode, project visibility filtering, and the "No project" row.
 - Opening a `note` as its own page, so `/note` is not offered yet; nested children are not rendered, so blocks can't move between parents.
-- Archive UI, cloud overlap checking, and everything under "Deferred".
+- Archive UI, the cloud overlap check when a cloud is *moved* (creating one is checked), and everything under "Deferred".
 
 **Open questions, not yet ruled on**
 - The rail hides overdue unticked tasks.
 - "This week" runs from the day after tomorrow to a week after tomorrow.
-- Light mode has not been checked.
+- Light mode has not been checked. The calendar preview's new-item border is plain white, so it may not show on a light background.
+- The calendar preview shows only the chosen project's items, but the cloud overlap check looks at every project's clouds — so a cloud can be refused for overlapping one the preview doesn't show.
 
 **Smaller decisions already made**
 - Projects are listed in insertion order (`ORDER BY rowid`).
@@ -82,6 +85,14 @@ The v1 spec and schema are locked and the app is partly built. Work is going in 
 - The project page shows only an "Updated" date; `created_at` stays dropped.
 - No markdown shortcuts in text blocks.
 - New content block types get the default 12 pt row spacing; consecutive `todo`s sit 4 pt apart.
+- Calendar preview: a task, or an event shorter than 30 min, is drawn 30 min tall; the new item has a solid white 2 pt border (rounded ends for a cloud); the "now" line has no time label; a block's colour is its own, else the project's (`Block.ownColor`, shared with the rail).
+
+### To do and to discuss
+
+Nothing here is decided or designed yet.
+
+- **Crowded calendar preview.** With three or more blocks side by side the columns get too narrow, and titles and times collapse into "…" so nothing can be read. Find a workaround, and experiment with the size of the create-item popup (today the form is 520 pt wide and the preview 260 pt). The hover card is only a partial answer, since it needs a hover per block.
+- **A new kind of calendar block.** Something like an event, but where an event is meant for meetings and seminars, this is for things like hackathons: it spans several days without really occupying a whole block of the calendar, so it would be drawn as a line of colour alongside the length of the calendar rather than as a block. Discuss how to accommodate it — including whether it is a new block type, which would be a ninth (§4 lists eight), or something else — and what to call it; it has no name yet. Per §6, define the feature before designing any data model.
 
 ---
 
@@ -284,7 +295,7 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 - `App/` — entry point and root view (`StrataApp`, `RootView`).
 - `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, and `UpcomingSchedule`. If a type has no UI in it, it lives here, not in `Views/`.
 - `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.
-- `Views/Blocks/`, `Views/Projects/` — feature views. `Views/Shared/` — views, styles and extensions used across features.
+- `Views/Blocks/`, `Views/Calendar/`, `Views/Projects/` — feature views. `Views/Calendar/ItemDialog/` is the create-item popup, with the calendar preview in its `CalendarPreview/` folder. `Views/Shared/` — views, styles and extensions used across features.
 - A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
 - **Folders are split again by how the files are used**, so no folder holds more than about ten files. `Models/` → `Blocks/`, `Time/`, `Projects/`, `Schedule/`, `Undo/`. `Store/` → `Database/` (connection, record, subtree delete), `Stores/` (`BlockStore`, `ProjectStore`), `Undo/` (journal and capture). `Views/Blocks/` → `Rows/` (one view per block type, plus the row and gutter), `Editing/` (text field, caret, focus, save flushing), `SlashMenu/`; `BlockList` sits at the top. `Views/Projects/` → `Page/`, `Sidebar/`, `Dialog/`, `UpcomingRail/`. Put a new file in the folder whose purpose it serves; add a folder only when a group has no home.
 - **Tests** mirror the same sub-folders (`StrataTests/Store/Stores/BlockStoreTests.swift`); `Support/` stays flat.
