@@ -308,6 +308,14 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 
 **Moving and renaming files.** Use plain `mv`, never `git mv` (it stages — see the commits rule above). Update every reference, including comments and file header comments, then build and run the tests; a layout change must not change behaviour. If a rename is a naming choice and not obvious, ask first.
 
+### Planned refactor: shared page model (do this when the `note` page is built)
+
+`ProjectPage` currently owns the block-editing actions (`setText`, `toggle`, `changeType`, `split`, `insert`, `merge`, `deleteBlock`, `move`), the state behind them (`contentBlocks`, `editError`, `caretRequest`, `saveFlusher`, `releaseFocusToken`), and the undo flow (`pageUndo`, `reverse`, `apply`). Only `insert` and `move` (which name `project.id`) and the `calendarBlocks` reload in `apply` are project-specific. A `note` opens as its own page (§4) and needs all the rest, so **the step that builds the note page starts by extracting these into one model shared by `ProjectPage` and `NotePage`** — built around a parent block, so every edit still goes through `BlockStore`'s undo capture (§5 invariant 7). Don't copy the actions into `NotePage`.
+
+Settle first, with the author: whether opening a note from a project counts as leaving the page for undo (today the history is cleared when the project page is left), and whether undo may cross between the two pages.
+
+There is a `TODO` at `contentSide` in `ProjectPage.swift`; remove it when this is done. Not before — it is not a reason to churn `ProjectPage` now.
+
 ### The "Claude Playground" project — the agent's sample data
 
 The real on-disk database holds a project named **Claude Playground**. It exists so the agent has somewhere to put sample blocks for checking its own work in the running app. Every other project is the author's real data.

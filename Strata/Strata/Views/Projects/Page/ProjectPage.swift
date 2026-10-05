@@ -9,9 +9,6 @@ import SwiftUI
 /// title and description on the left, last-updated and delete on the right —
 /// sits over a split body: the project's content blocks on the left, and on
 /// the right its events, tasks and clouds in the upcoming rail.
-///
-/// There is no "created" date: §5 dropped `created_at`, and nothing else
-/// stored can recover it.
 struct ProjectPage: View {
     @Environment(BlockStore.self) private var blocks
 
@@ -51,7 +48,8 @@ struct ProjectPage: View {
     var body: some View {
         if case let .project(content) = project.kind {
             VStack(spacing: 0) {
-                header(content)
+                ProjectHeader(content: content, updatedAt: project.updatedAt,
+                              onEdit: onEdit, onDelete: { isConfirmingDelete = true })
                 Divider()
                 GeometryReader { geometry in
                     let widths = Self.railWidths(in: geometry.size.width)
@@ -99,58 +97,12 @@ struct ProjectPage: View {
         }
     }
 
-    private func header(_ content: ProjectContent) -> some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(content.title)
-                    .font(.largeTitle.weight(.semibold))
-                    .textSelection(.enabled)
-
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    description(content)
-                    EditIconButton(action: onEdit)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(alignment: .trailing, spacing: 12) {
-                Text("Updated \(project.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-
-                Button {
-                    isConfirmingDelete = true
-                } label: {
-                    Label("Delete Project", systemImage: "trash")
-                        .foregroundStyle(.red)
-                }
-                .buttonStyle(HoverButtonStyle())
-            }
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 20)
-        .padding(.bottom, 16)
-    }
-
-    /// The description, or a quiet prompt when there is none. The prompt is
-    /// itself a way into the edit dialog.
-    @ViewBuilder
-    private func description(_ content: ProjectContent) -> some View {
-        if let text = content.description {
-            Text(text)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-        } else {
-            Button(action: onEdit) {
-                Text("Add project description")
-                    .font(.title3)
-                    .foregroundStyle(.tertiary)
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
+    // TODO: When the `note` page is built, move the block-editing actions
+    // (`toggle` … `deleteBlock`, `move`, `insert`), their state
+    // (`contentBlocks`, `editError`, `caretRequest`, `saveFlusher`,
+    // `releaseFocusToken`) and the undo flow (`pageUndo`, `reverse`,
+    // `apply`) out of this view into a model shared with `NotePage`. See
+    // CLAUDE.md §6, "Planned refactor: shared page model".
     @ViewBuilder
     private var contentSide: some View {
         if let loadError {
@@ -377,26 +329,6 @@ private struct RailDivider: View {
                             }
                             .onEnded { _ in startWidth = nil })
             }
-    }
-}
-
-/// A borderless pencil that darkens under the pointer.
-private struct EditIconButton: View {
-    var action: () -> Void
-
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "pencil")
-                .foregroundStyle(isHovered ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                .padding(4)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .help("Edit project")
-        .accessibilityLabel("Edit project")
     }
 }
 
