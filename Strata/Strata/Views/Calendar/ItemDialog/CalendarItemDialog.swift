@@ -1,0 +1,286 @@
+//
+//  CalendarItemDialog.swift
+//  Strata
+//
+
+import SwiftUI
+
+/// The centred popup for creating a task, event or cloud (§4). Drawn the way
+/// `ProjectDialog` is — over the whole window with a dimming layer beneath,
+/// on a rounded material card — with the wireframe's layout: a tab per type,
+/// a title and colour, then labelled rows that change with the type.
+///
+/// It knows nothing of the page it was opened from: it is given the
+/// projects to choose between and the one to start on, and hands back the
+/// block to create and the project to put it in. The project page's "+" and
+/// the calendar page both open it the same way.
+struct CalendarItemDialog: View {
+    let projects: [Block]
+    var onCancel: () -> Void
+    var onCreate: (_ kind: BlockKind, _ projectID: UUID) throws -> Void
+
+    @State private var draft: CalendarItemDraft
+    @State private var error: String?
+    @FocusState private var isTitleFocused: Bool
+    @FocusState private var isNotesFocused: Bool
+    @FocusState private var isLocationFocused: Bool
+    @FocusState private var isDurationFocused: Bool
+
+    /// Every type has the same height — the tallest one's — so switching
+    /// tabs never moves the tab bar or the buttons.
+    private static let fieldsHeight: CGFloat = 300
+
+    init(projects: [Block], initialProjectID: UUID, type: CalendarItemDraft.ItemType = .task,
+         onCancel: @escaping () -> Void,
+         onCreate: @escaping (_ kind: BlockKind, _ projectID: UUID) throws -> Void) {
+        self.projects = projects
+        self.onCancel = onCancel
+        self.onCreate = onCreate
+        _draft = State(initialValue: CalendarItemDraft(type: type, projectID: initialProjectID))
+    }
+
+    var body: some View {
+        ZStack {
+            // Swallows clicks as well as dimming — nothing beneath is reachable.
+            Color.black.opacity(0.5)
+                .ignoresSafeArea()
+
+            dialog
+        }
+        .onAppear { isTitleFocused = true }
+    }
+
+    private var dialog: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ItemTypeBar(selection: $draft.type, accent: accent)
+
+            VStack(alignment: .leading, spacing: 14) {
+                titleRow
+                fields
+                    .frame(height: Self.fieldsHeight, alignment: .top)
+            }
+
+            footer
+        }
+        .padding(20)
+        .frame(width: 520)
+        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+    }
+
+    // MARK: - Title and colour
+
+    private var titleRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Title")
+                .font(.caption.weight(.semibold))
+                .textCase(.uppercase)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                TextField("", text: $draft.title)
+                    .font(.title3.weight(.semibold))
+                    .focused($isTitleFocused)
+                    .dialogField(focused: isTitleFocused)
+
+                ColorCircleButton(shown: .project(stored: draft.color?.hex ?? projectColor),
+                                  selection: colorSelection)
+            }
+        }
+    }
+
+    /// What the selected tab, the Timed switch and the Create button are
+    /// filled with: the chosen project's colour, so they change with the
+    /// Project menu.
+    private var accent: Color {
+        .project(stored: projectColor)
+    }
+
+    private var chosenProject: Block? {
+        projects.first { $0.id == draft.projectID }
+    }
+
+    /// The chosen project's stored colour — what the circle shows until a
+    /// colour is picked for this item.
+    private var projectColor: String? {
+        guard case let .project(content)? = chosenProject?.kind else { return nil }
+        return content.color
+    }
+
+    /// The circle's swatch. Picking the project's own colour clears the
+    /// override, so the item keeps following the project (§4).
+    private var colorSelection: Binding<ProjectPalette> {
+        let inherited = projectColor.flatMap(ProjectPalette.init(hex:)) ?? .defaultProject
+        return Binding(
+            get: { draft.color ?? inherited },
+            set: { draft.color = $0 == inherited ? nil : $0 })
+    }
+
+    // MARK: - Fields
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            switch draft.type {
+            case .task: taskRows
+            case .event: eventRows
+            case .cloud: spanRows
+            }
+
+            Divider()
+
+            row("Project") {
+                ProjectMenuField(projects: projects, selection: $draft.projectID)
+            }
+            row("Notes") {
+                TextField("Add notes…", text: $draft.notes, axis: .vertical)
+                    .lineLimit(3...3)
+                    .focused($isNotesFocused)
+                    .dialogField(focused: isNotesFocused)
+            }
+        }
+    }
+
+    /// A label at the left and its controls beside it.
+    private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            ItemFieldLabel(label)
+            // Fills the rest of the row, so a wide field (notes, location)
+            // ends at the same right edge as the tabs and the title row
+            // above it, rather than a spacer's gap short of it.
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var taskRows: some View {
+        row("Due") {
+            HStack(spacing: 8) {
+                CalendarDateField(date: $draft.startDate)
+                ClockTimeField(time: $draft.dueTime, placeholder: "Time", isOptional: true)
+                Text("optional")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var eventRows: some View {
+        row("Timed") {
+            Toggle("Timed", isOn: $draft.isTimed)
+                .toggleStyle(.switch)
+                .tint(accent)
+                .labelsHidden()
+                .frame(height: 31)
+        }
+
+        if draft.isTimed {
+            spanRows
+        } else {
+            row("Date") {
+                CalendarDateField(date: $draft.startDate)
+            }
+            row("Duration") {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        TextField("\(CalendarItemDraft.defaultUntimedMinutes)", text: $draft.durationText)
+                            .focused($isDurationFocused)
+                            .dialogField(focused: isDurationFocused)
+                            .frame(width: 72)
+                        Text("min")
+                            .foregroundStyle(.secondary)
+                        Text("optional")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    problem(draft.durationError)
+                }
+            }
+            row("Location") { locationField }
+        }
+    }
+
+    /// Starts, ends and location: an event's rows when timed, and all of a
+    /// cloud's.
+    @ViewBuilder
+    private var spanRows: some View {
+        row("Starts") {
+            HStack(spacing: 8) {
+                CalendarDateField(date: Binding(get: { draft.startDate },
+                                                set: { draft.moveStart(date: $0) }))
+                ClockTimeField(time: Binding(get: { draft.startTime },
+                                             set: { if let new = $0 { draft.moveStart(time: new) } }))
+            }
+        }
+        row("Ends") {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    CalendarDateField(date: $draft.endDate)
+                    ClockTimeField(time: Binding(get: { draft.endTime },
+                                                 set: { if let new = $0 { draft.endTime = new } }))
+                    if let span = draft.spanLabel {
+                        Text(span)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                problem(draft.endError)
+            }
+        }
+        row("Location") { locationField }
+    }
+
+    private var locationField: some View {
+        TextField("Add location or call link", text: $draft.location)
+            .focused($isLocationFocused)
+            .dialogField(focused: isLocationFocused)
+    }
+
+    @ViewBuilder
+    private func problem(_ message: String?) -> some View {
+        if let message {
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.red)
+        }
+    }
+
+    // MARK: - Footer
+
+    private var footer: some View {
+        HStack {
+            if let error {
+                Text(error)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+            }
+            Spacer()
+            Button("Cancel", action: onCancel)
+                .keyboardShortcut(.cancelAction)
+                .buttonStyle(HoverButtonStyle())
+            Button("Create \(draft.type.label.lowercased())", action: create)
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(HoverButtonStyle(prominent: true, fill: accent))
+                .disabled(!draft.isValid)
+        }
+    }
+
+    private func create() {
+        guard let kind = draft.kind(projectColor: projectColor) else { return }
+        do {
+            try onCreate(kind, draft.projectID)
+        } catch {
+            self.error = "Couldn't create \(draft.type.label.lowercased()): \(error.localizedDescription)"
+        }
+    }
+}
+
+#Preview {
+    let store = try! ProjectStore(database: try! AppDatabase.inMemory())
+    try! store.createProject(title: "Thesis", color: .peach, description: "")
+    try! store.createProject(title: "Gym plan", color: .celery, description: "")
+    return CalendarItemDialog(projects: store.projects, initialProjectID: store.projects[0].id,
+                              onCancel: {}, onCreate: { _, _ in })
+        .frame(width: 800, height: 600)
+}

@@ -439,4 +439,26 @@ struct BlockStoreTests {
         }
         #expect(remaining == [project.id.uuidString])
     }
+
+    /// A calendar block made from the create-item popup is a child like any
+    /// other: appended to the project's `children`, found by the rail's
+    /// query, and taken back out by undo.
+    @Test func aCreatedCalendarBlockIsAChildAndUndoRemovesIt() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let project = try store.createProject(title: "Thesis", color: .mint, description: "")
+        let task = BlockKind.task(.unplaced(date: CalendarDate(year: 2026, month: 10, day: 6)!),
+                                  TaskContent(title: "Email ethics office"))
+
+        let (created, parent) = try store.blocks.insertChild(task, inParent: project.id, after: nil)
+
+        #expect(created.parentID == project.id)
+        #expect(parent.children == [created.id])
+        #expect(try store.blocks.calendarChildren(of: parent).map(\.id) == [created.id])
+        #expect(try store.blocks.contentChildren(of: parent).isEmpty)
+
+        let outcome = try store.blocks.undo()
+        let reverted = try #require(outcome?.parents.first)
+        #expect(reverted.children.isEmpty)
+        #expect(try store.blocks.calendarChildren(of: reverted).isEmpty)
+    }
 }

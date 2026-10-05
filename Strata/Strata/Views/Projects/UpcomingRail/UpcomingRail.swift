@@ -10,12 +10,14 @@ import SwiftUI
 /// behind a button at the end. The rail scrolls on its own; the page beside
 /// it stays put.
 ///
-/// Read-only apart from a task's box. Creating and deleting come later.
+/// Read-only apart from a task's box and the "+" that asks for a new item
+/// to be created. Editing and deleting come later.
 struct UpcomingRail: View {
     let blocks: [Block]
     /// The project's stored colour, for anything without its own (§4).
     let projectColor: String?
     var onToggleTask: (Block) -> Void
+    var onAdd: () -> Void
 
     @State private var isShowingLater = false
 
@@ -34,10 +36,20 @@ struct UpcomingRail: View {
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("UPCOMING")
-                        .font(.caption.weight(.bold))
-                        .tracking(1)
-                        .foregroundStyle(.secondary)
+                    HStack {
+                        Text("UPCOMING")
+                            .font(.caption.weight(.bold))
+                            .tracking(1)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(action: onAdd) {
+                            Image(systemName: "plus")
+                                .font(.body.weight(.semibold))
+                        }
+                        .buttonStyle(.borderless)
+                        .help("New event, task or cloud")
+                        .accessibilityLabel("New calendar item")
+                    }
 
                     group("TODAY", detail: Self.format(today, "EEEd"),
                           items: upcoming.todayItems, dayStyle: .none, clockDay: today,

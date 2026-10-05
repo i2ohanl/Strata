@@ -10,16 +10,20 @@ import SwiftUI
 /// no hover feedback at all.
 ///
 /// `prominent` draws the accent-filled variant used for the default action.
+/// `fill` swaps the accent for another colour, with text that stays legible
+/// on it.
 struct HoverButtonStyle: ButtonStyle {
     var prominent = false
+    var fill: Color?
 
     func makeBody(configuration: Configuration) -> some View {
-        HoverButton(configuration: configuration, prominent: prominent)
+        HoverButton(configuration: configuration, prominent: prominent, fill: fill)
     }
 
     private struct HoverButton: View {
         let configuration: Configuration
         let prominent: Bool
+        let fill: Color?
 
         @Environment(\.isEnabled) private var isEnabled
         @State private var isHovered = false
@@ -29,7 +33,7 @@ struct HoverButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.body.weight(prominent ? .medium : .regular))
-                .foregroundStyle(prominent ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .foregroundStyle(prominent ? AnyShapeStyle(fill?.onFill ?? .white) : AnyShapeStyle(.primary))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .frame(minWidth: 60)
@@ -44,7 +48,8 @@ struct HoverButtonStyle: ButtonStyle {
         }
 
         private var base: AnyShapeStyle {
-            prominent ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary.opacity(0.5))
+            if prominent { return fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint) }
+            return AnyShapeStyle(.quaternary.opacity(0.5))
         }
     }
 }

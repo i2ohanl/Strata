@@ -1,0 +1,209 @@
+//
+//  CalendarItemDraftTests.swift
+//  StrataTests
+//
+
+import Foundation
+import Testing
+@testable import Strata
+
+struct CalendarItemDraftTests {
+    private let project = UUID()
+    private let zone = TimeZoneID("Australia/Melbourne")!
+    private let melbourne = TimeZone(identifier: "Australia/Melbourne")!
+
+    private func date(_ string: String) -> CalendarDate { CalendarDate(string)! }
+    private func time(_ string: String) -> ClockTime { ClockTime(string)! }
+
+    /// 28 Sep 2026, `clock` in Melbourne.
+    private func draft(_ type: CalendarItemDraft.ItemType = .event, at clock: String = "10:12") -> CalendarItemDraft {
+        let parts = clock.split(separator: ":").map { Int($0)! }
+        let now = Calendar(identifier: .gregorian).date(
+            from: DateComponents(timeZone: melbourne, year: 2026, month: 9, day: 28,
+                                 hour: parts[0], minute: parts[1]))!
+        return CalendarItemDraft(type: type, projectID: project, now: now, in: melbourne)
+    }
+
+    // MARK: - Defaults
+
+    @Test func startsAtTheNextHalfHourAndLastsAnHour() {
+        let draft = draft(at: "10:12")
+        #expect(draft.startDate == date("2026-09-28"))
+        #expect(draft.startTime == time("10:30"))
+        #expect(draft.endDate == date("2026-09-28"))
+        #expect(draft.endTime == time("11:30"))
+        #expect(draft.spanLabel == "1h")
+    }
+
+    /// Exactly on the half hour is already past it, so the next one is a
+    /// half hour on.
+    @Test func onTheHalfHourTheNextOneIsLater() {
+        #expect(draft(at: "10:30").startTime == time("11:00"))
+    }
+
+    @Test func lateInTheDayTheStartRollsIntoTomorrow() {
+        let draft = draft(at: "23:45")
+        #expect(draft.startDate == date("2026-09-29"))
+        #expect(draft.startTime == time("00:00"))
+        #expect(draft.endTime == time("01:00"))
+    }
+
+    @Test func aTaskStartsWithNoTime() {
+        let draft = draft(.task)
+        #expect(draft.dueTime == nil)
+        #expect(draft.startDate == date("2026-09-28"))
+    }
+
+    // MARK: - Moving the start
+
+    @Test func movingTheStartKeepsTheLength() {
+        var draft = draft(at: "10:12")
+        draft.endTime = time("12:00")
+        draft.moveStart(time: time("14:00"))
+        #expect(draft.startTime == time("14:00"))
+        #expect(draft.endTime == time("15:30"))
+        #expect(draft.spanLabel == "1h 30m")
+    }
+
+    @Test func movingTheStartPastMidnightMovesTheEndDate() {
+        var draft = draft(at: "10:12")
+        draft.moveStart(time: time("23:30"))
+        #expect(draft.endDate == date("2026-09-29"))
+        #expect(draft.endTime == time("00:30"))
+    }
+
+    // MARK: - Validity
+
+    @Test func aTitleIsRequired() {
+        var draft = draft(.task)
+        #expect(!draft.isValid)
+        draft.title = "   "
+        #expect(!draft.isValid)
+        draft.title = "Email ethics office"
+        #expect(draft.isValid)
+    }
+
+    @Test func anEndNotAfterTheStartIsAnErrorForEventsAndClouds() {
+        for type in [CalendarItemDraft.ItemType.event, .cloud] {
+            var draft = draft(type)
+            draft.title = "Writing"
+            draft.endTime = draft.startTime
+            #expect(draft.endError != nil)
+            #expect(!draft.isValid)
+            #expect(draft.spanLabel == nil)
+
+            draft.endTime = time("23:00")
+            #expect(draft.endError == nil)
+            #expect(draft.isValid)
+        }
+    }
+
+    @Test func anUntimedEventIgnoresItsEndAndNeedsAWholeNumberOfMinutes() {
+        var draft = draft(.event)
+        draft.title = "Read methods chapter"
+        draft.isTimed = false
+        draft.endTime = draft.startTime
+        #expect(draft.isValid)
+
+        for typed in ["abc", "0", "-5", "1.5"] {
+            draft.durationText = typed
+            #expect(draft.durationError != nil)
+            #expect(!draft.isValid)
+        }
+        draft.durationText = "90"
+        #expect(draft.isValid)
+    }
+
+    // MARK: - The block
+
+    @Test func aTaskWithoutATimeIsUnplaced() {
+        var draft = draft(.task)
+        draft.title = "  Ch. 1 draft "
+        draft.color = .coral
+
+        #expect(draft.kind(projectColor: "#ffd3b6", timeZone: zone) == .task(
+            .unplaced(date: date("2026-09-28")),
+            TaskContent(title: "Ch. 1 draft", color: "#ff7480")))
+    }
+
+    @Test func aTaskWithATimeIsPlacedInTheZone() {
+        var draft = draft(.task)
+        draft.title = "Email ethics office"
+        draft.dueTime = time("17:00")
+        draft.notes = "Re: amendment"
+
+        #expect(draft.kind(projectColor: nil, timeZone: zone) == .task(
+            .placed(date: date("2026-09-28"), time: time("17:00"), timezone: zone),
+            TaskContent(title: "Email ethics office", description: "Re: amendment")))
+    }
+
+    @Test func aTimedEventIsPlacedAndBlankFieldsAreLeftOut() {
+        var draft = draft(.event)
+        draft.title = "Supervisor meeting"
+        draft.location = "  "
+
+        #expect(draft.kind(projectColor: "#ffd3b6", timeZone: zone) == .event(
+            .placed(startDate: date("2026-09-28"), startTime: time("10:30"),
+                    endDate: date("2026-09-28"), endTime: time("11:30"), timezone: zone),
+            EventContent(title: "Supervisor meeting")))
+    }
+
+    @Test func anUntimedEventKeepsItsDateAndDurationOnly() {
+        var draft = draft(.event)
+        draft.title = "Draft figures"
+        draft.isTimed = false
+
+        // Blank duration means the default.
+        #expect(draft.kind(projectColor: nil, timeZone: zone) == .event(
+            .unplaced(startDate: date("2026-09-28"), durationMinutes: 30),
+            EventContent(title: "Draft figures")))
+
+        draft.durationText = "120"
+        #expect(draft.kind(projectColor: nil, timeZone: zone) == .event(
+            .unplaced(startDate: date("2026-09-28"), durationMinutes: 120),
+            EventContent(title: "Draft figures")))
+    }
+
+    /// §4: an event or task follows its project unless overridden, but a
+    /// cloud normally carries its own colour — the project's, when none was
+    /// picked.
+    @Test func aCloudTakesTheProjectColourWhenNoneWasPicked() {
+        var draft = draft(.cloud)
+        draft.title = "Writing time"
+
+        guard case let .cloud(_, content)? = draft.kind(projectColor: "#ffd3b6", timeZone: zone) else {
+            Issue.record("expected a cloud")
+            return
+        }
+        #expect(content.color == "#ffd3b6")
+
+        draft.color = .rose
+        guard case let .cloud(_, picked)? = draft.kind(projectColor: "#ffd3b6", timeZone: zone) else {
+            Issue.record("expected a cloud")
+            return
+        }
+        #expect(picked.color == "#ff8b94")
+    }
+
+    @Test func anInvalidDraftMakesNoBlock() {
+        #expect(draft(.event).kind(projectColor: nil) == nil)
+    }
+
+    /// Switching type keeps the shared fields, and what was typed for the
+    /// type left behind is still there on coming back.
+    @Test func switchingTypeKeepsTheSharedFieldsAndTheOthersWait() {
+        var draft = draft(.event)
+        draft.title = "Writing"
+        draft.notes = "Chapter 2"
+        draft.color = .salmon
+        draft.location = "Library"
+
+        draft.type = .task
+        draft.type = .cloud
+
+        #expect(draft.title == "Writing")
+        #expect(draft.notes == "Chapter 2")
+        #expect(draft.color == .salmon)
+        #expect(draft.location == "Library")
+    }
+}

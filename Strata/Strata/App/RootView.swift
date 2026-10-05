@@ -13,6 +13,7 @@ struct RootView: View {
     @State private var selectedProjectID: UUID?
     @State private var isCreatingProject = false
     @State private var editingProject: Block?
+    @State private var isCreatingItem = false
 
     private var selectedProject: Block? {
         store.projects.first { $0.id == selectedProjectID }
@@ -28,8 +29,9 @@ struct RootView: View {
             if let project = selectedProject {
                 ProjectPage(
                     project: project,
-                    allowsUndo: !isCreatingProject && editingProject == nil,
+                    allowsUndo: !isCreatingProject && editingProject == nil && !isCreatingItem,
                     onEdit: { editingProject = project },
+                    onAddItem: { isCreatingItem = true },
                     onDelete: { try deleteProject(project.id) })
                 // A fresh page per project, so alert state never leaks
                 // from one project to the next.
@@ -44,6 +46,14 @@ struct RootView: View {
                 ProjectDialog(
                     onCancel: { isCreatingProject = false },
                     onCreate: createProject)
+            } else if isCreatingItem, let project = selectedProject {
+                CalendarItemDialog(
+                    projects: store.projects, initialProjectID: project.id,
+                    onCancel: { isCreatingItem = false },
+                    onCreate: { kind, projectID in
+                        try store.blocks.insertChild(kind, inParent: projectID, after: nil)
+                        isCreatingItem = false
+                    })
             } else if let project = editingProject, case let .project(content) = project.kind {
                 ProjectDialog(
                     editing: content,

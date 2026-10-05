@@ -17,6 +17,7 @@ struct ProjectPage: View {
     /// is over it, so they reach the dialog's own fields instead.
     var allowsUndo = true
     var onEdit: () -> Void
+    var onAddItem: () -> Void
     var onDelete: () throws -> Void
 
     @State private var isConfirmingDelete = false
@@ -60,7 +61,7 @@ struct ProjectPage: View {
                             // grab area isn't under it.
                             .zIndex(1)
                         UpcomingRail(blocks: calendarBlocks, projectColor: content.color,
-                                     onToggleTask: toggle)
+                                     onToggleTask: toggle, onAdd: onAddItem)
                             .frame(width: min(max(railWidth, widths.lowerBound), widths.upperBound))
                     }
                 }
@@ -334,7 +335,7 @@ private struct RailDivider: View {
 
 #Preview {
     let store = ProjectStore.previewThesis()
-    return ProjectPage(project: store.projects[0], onEdit: {}, onDelete: {})
+    return ProjectPage(project: store.projects[0], onEdit: {}, onAddItem: {}, onDelete: {})
         .environment(store.blocks)
         .frame(width: 900, height: 600)
 }
