@@ -334,6 +334,23 @@ struct BlockStoreTests {
         }
     }
 
+    /// Return in a header: the header keeps the head, and the block after it
+    /// is a text, not another header.
+    @Test func splitOfAHeaderMakesText() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let project = try store.createProject(title: "Thesis", color: .mint, description: "")
+
+        let (header, _) = try store.blocks.insertChild(.header2(Header2Content(text: "Method notes")),
+                                                       inParent: project.id, after: nil)
+        let (_, parent) = try store.blocks.split(header.id, head: "Method", tail: " notes")
+
+        #expect(try store.blocks.contentChildren(of: parent).map(\.kind) == [
+            .header2(Header2Content(text: "Method")),
+            .text(TextContent(text: " notes")),
+        ])
+    }
+
     /// Worded blocks change type in place, keeping words, id and position.
     @Test func changeTypeKeepsWordsAndPlace() throws {
         let database = try AppDatabase.inMemory()

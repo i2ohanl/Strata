@@ -167,6 +167,9 @@ final class BlockStore {
     /// a new block of the same type, holding `tail`, goes directly after it.
     /// At the end of a line `tail` is empty, and the new block is too.
     ///
+    /// A header is the exception: what follows it is a `text`, not another
+    /// header.
+    ///
     /// A new todo always starts unchecked, whatever the one it came from.
     /// Both rows and the parent's `children` are written in one transaction.
     @discardableResult
@@ -181,7 +184,8 @@ final class BlockStore {
             try capture.watchParent(parentID, db)
 
             try Self.write(block, text: head, db)
-            let result = try insert(Self.kind(block.type, text: tail), inParent: parentID, after: id, db)
+            let newType: BlockType = block.type == .header2 ? .text : block.type
+            let result = try insert(Self.kind(newType, text: tail), inParent: parentID, after: id, db)
             capture.created(result.child.id)
             return (result, try capture.finish(db))
         }
