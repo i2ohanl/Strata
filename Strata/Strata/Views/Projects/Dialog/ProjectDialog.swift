@@ -5,13 +5,11 @@
 
 import SwiftUI
 
-/// The centred project modal, used both to create a project and to edit one.
-/// It is drawn over the whole window with a dimming layer beneath, so the
-/// sidebar is visibly and actually disabled while it is up: creating or
-/// editing is a committed step, not an inline edit.
+/// The centred modal for creating a project. It is drawn over the whole
+/// window with a dimming layer beneath, so the sidebar is visibly and
+/// actually disabled while it is up. Editing an existing project is done in
+/// place, in `ProjectHeader`.
 struct ProjectDialog: View {
-    var heading: String
-    var confirmLabel: String
     var onCancel: () -> Void
     var onConfirm: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
 
@@ -23,27 +21,11 @@ struct ProjectDialog: View {
     /// A blank dialog for a new project.
     init(onCancel: @escaping () -> Void,
          onCreate: @escaping (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void) {
-        self.heading = "New Project"
-        self.confirmLabel = "Create"
         self.onCancel = onCancel
         self.onConfirm = onCreate
         _title = State(initialValue: "")
         _description = State(initialValue: "")
         _color = State(initialValue: .defaultProject)
-    }
-
-    /// A dialog pre-filled from an existing project. A stored colour that is
-    /// not one of the seven swatches starts the picker on the default.
-    init(editing content: ProjectContent,
-         onCancel: @escaping () -> Void,
-         onSave: @escaping (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void) {
-        self.heading = "Edit Project"
-        self.confirmLabel = "Save"
-        self.onCancel = onCancel
-        self.onConfirm = onSave
-        _title = State(initialValue: content.title)
-        _description = State(initialValue: content.description ?? "")
-        _color = State(initialValue: content.color.flatMap(ProjectPalette.init(hex:)) ?? .defaultProject)
     }
 
     @FocusState private var isTitleFocused: Bool
@@ -71,7 +53,7 @@ struct ProjectDialog: View {
     private var dialog: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                Text(heading)
+                Text("New Project")
                     .font(.title2.weight(.semibold))
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -122,7 +104,7 @@ struct ProjectDialog: View {
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(HoverButtonStyle())
-                Button(confirmLabel, action: confirm)
+                Button("Create", action: confirm)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(HoverButtonStyle(prominent: true))
                     .disabled(!canConfirm)
@@ -146,7 +128,7 @@ struct ProjectDialog: View {
         do {
             try onConfirm(title, color, description)
         } catch {
-            self.error = "Couldn't \(confirmLabel.lowercased()) project: \(error.localizedDescription)"
+            self.error = "Couldn't create project: \(error.localizedDescription)"
         }
     }
 }

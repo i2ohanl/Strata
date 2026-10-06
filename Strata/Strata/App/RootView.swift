@@ -12,7 +12,6 @@ struct RootView: View {
 
     @State private var selectedProjectID: UUID?
     @State private var isCreatingProject = false
-    @State private var editingProject: Block?
     @State private var isCreatingItem = false
 
     private var selectedProject: Block? {
@@ -29,8 +28,10 @@ struct RootView: View {
             if let project = selectedProject {
                 ProjectPage(
                     project: project,
-                    allowsUndo: !isCreatingProject && editingProject == nil && !isCreatingItem,
-                    onEdit: { editingProject = project },
+                    allowsUndo: !isCreatingProject && !isCreatingItem,
+                    onSave: { title, color, description in
+                        try store.updateProject(id: project.id, title: title, color: color, description: description)
+                    },
                     onAddItem: { isCreatingItem = true },
                     onDelete: { try deleteProject(project.id) })
                 // A fresh page per project, so alert state never leaks
@@ -57,14 +58,6 @@ struct RootView: View {
                     onCreate: { kind, projectID in
                         try store.blocks.insertChild(kind, inParent: projectID, after: nil)
                         isCreatingItem = false
-                    })
-            } else if let project = editingProject, case let .project(content) = project.kind {
-                ProjectDialog(
-                    editing: content,
-                    onCancel: { editingProject = nil },
-                    onSave: { title, color, description in
-                        try store.updateProject(id: project.id, title: title, color: color, description: description)
-                        editingProject = nil
                     })
             }
         }

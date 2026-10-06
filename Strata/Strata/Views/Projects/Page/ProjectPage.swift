@@ -16,11 +16,13 @@ struct ProjectPage: View {
     /// Whether Edit ▸ Undo and Redo belong to this page. Off while a dialog
     /// is over it, so they reach the dialog's own fields instead.
     var allowsUndo = true
-    var onEdit: () -> Void
+    /// Saves an edit made in the header: title, colour and description.
+    var onSave: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
     var onAddItem: () -> Void
     var onDelete: () throws -> Void
 
     @State private var isConfirmingDelete = false
+    @State private var isEditingHeader = false
     @State private var deleteError: String?
     @State private var contentBlocks: [Block] = []
     @State private var calendarBlocks: [Block] = []
@@ -50,7 +52,7 @@ struct ProjectPage: View {
         if case let .project(content) = project.kind {
             VStack(spacing: 0) {
                 ProjectHeader(content: content, updatedAt: project.updatedAt,
-                              onEdit: onEdit, onDelete: { isConfirmingDelete = true })
+                              isEditing: $isEditingHeader, onSave: onSave, onDelete: { isConfirmingDelete = true })
                 Divider()
                 GeometryReader { geometry in
                     let widths = Self.railWidths(in: geometry.size.width)
@@ -69,7 +71,7 @@ struct ProjectPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task(id: project.children) { loadContent() }
             .environment(\.textSaveFlusher, saveFlusher)
-            .focusedSceneValue(\.pageUndo, allowsUndo ? pageUndo : nil)
+            .focusedSceneValue(\.pageUndo, allowsUndo && !isEditingHeader ? pageUndo : nil)
             // The history is of this page's edits, and a page is only ever
             // undone from itself. Typing still waiting to be saved is
             // stored first, so it doesn't land in the next page's history.
@@ -335,7 +337,7 @@ private struct RailDivider: View {
 
 #Preview {
     let store = ProjectStore.previewThesis()
-    return ProjectPage(project: store.projects[0], onEdit: {}, onAddItem: {}, onDelete: {})
+    return ProjectPage(project: store.projects[0], onSave: { _, _, _ in }, onAddItem: {}, onDelete: {})
         .environment(store.blocks)
         .frame(width: 900, height: 600)
 }
