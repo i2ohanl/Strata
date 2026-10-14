@@ -53,7 +53,7 @@ struct CalendarItemDialog: View {
     var body: some View {
         ZStack {
             // Swallows clicks as well as dimming — nothing beneath is reachable.
-            Color.black.opacity(0.5)
+            Color.scrim
                 .ignoresSafeArea()
 
             dialog
@@ -78,12 +78,12 @@ struct CalendarItemDialog: View {
                     Divider()
                     CalendarPreview(blocks: projectBlocks, projectColor: projectColor, draft: draft)
                         .frame(width: Self.previewWidth - 1)
-                        .background(.black.opacity(0.08))
+                        .background(.insetPanel)
                 }
             }
             .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+            .shadow(color: .dropShadow, radius: 24, y: 8)
     }
 
     private var form: some View {
@@ -275,7 +275,7 @@ struct CalendarItemDialog: View {
         if let message {
             Text(message)
                 .font(.caption)
-                .foregroundStyle(.red)
+                .foregroundStyle(.danger)
         }
     }
 
@@ -286,7 +286,7 @@ struct CalendarItemDialog: View {
             if let error {
                 Text(error)
                     .font(.callout)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.danger)
                     .lineLimit(2)
             }
             Spacer()

@@ -31,7 +31,7 @@ struct SlashMenu: View {
         .frame(width: 220)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
-        .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
+        .shadow(color: .dropShadow, radius: 10, y: 4)
         // Fixed to the body font, whatever the block it opens from — a
         // heading's menu is the same size as a paragraph's.
         .font(.body)
@@ -67,7 +67,7 @@ private struct SlashMenuRow: View {
     }
 
     private var background: AnyShapeStyle {
-        if isHighlighted { AnyShapeStyle(.tint.opacity(0.25)) }
+        if isHighlighted { AnyShapeStyle(.tint.opacity(.soft)) }
         else if isHovered { AnyShapeStyle(.quaternary) }
         else { AnyShapeStyle(.clear) }
     }

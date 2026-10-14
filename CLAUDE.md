@@ -76,7 +76,6 @@ The v1 spec and schema are locked and the app is partly built. Work is going in 
 **Open questions, not yet ruled on**
 - The rail hides overdue unticked tasks.
 - "This week" runs from the day after tomorrow to a week after tomorrow.
-- Light mode has not been checked. The calendar preview's new-item border is plain white, so it may not show on a light background.
 - The calendar preview shows only the chosen project's items, but the cloud overlap check looks at every project's clouds — so a cloud can be refused for overlapping one the preview doesn't show.
 
 **Smaller decisions already made**
@@ -295,7 +294,7 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 - `App/` — entry point and root view (`StrataApp`, `RootView`).
 - `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, and `UpcomingSchedule`. If a type has no UI in it, it lives here, not in `Views/`.
 - `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.
-- `Views/Blocks/`, `Views/Calendar/`, `Views/Projects/` — feature views. `Views/Calendar/ItemDialog/` is the create-item popup, with the calendar preview in its `CalendarPreview/` folder. `Views/Shared/` — views, styles and extensions used across features.
+- `Views/Blocks/`, `Views/Calendar/`, `Views/Projects/` — feature views. `Views/Calendar/ItemDialog/` is the create-item popup, with the calendar preview in its `CalendarPreview/` folder. `Views/Shared/` — views, styles and extensions used across features, split into `Color/` (the three-tier colour system and the colour helpers), `Swatches/` (the palette-picking views) and `Styles/` (button and dialog-field styling).
 - A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
 - **Folders are split again by how the files are used**, so no folder holds more than about ten files. `Models/` → `Blocks/`, `Time/`, `Projects/`, `Schedule/`, `Undo/`. `Store/` → `Database/` (connection, record, subtree delete), `Stores/` (`BlockStore`, `ProjectStore`), `Undo/` (journal and capture). `Views/Blocks/` → `Rows/` (one view per block type, plus the row and gutter), `Editing/` (text field, caret, focus, save flushing), `SlashMenu/`; `BlockList` sits at the top. `Views/Projects/` → `Page/`, `Sidebar/`, `Dialog/`, `UpcomingRail/`. Put a new file in the folder whose purpose it serves; add a folder only when a group has no home.
 - **Tests** mirror the same sub-folders (`StrataTests/Store/Stores/BlockStoreTests.swift`); `Support/` stays flat.
@@ -318,6 +317,22 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 **Access levels.** Default to `private`; widen to internal only when another file needs it. A type split out of a file loses `private` by necessity — keep its own helpers private.
 
 **Moving and renaming files.** Use plain `mv`, never `git mv` (it stages — see the commits rule above). Update every reference, including comments and file header comments, then build and run the tests; a layout change must not change behaviour. If a rename is a naming choice and not obvious, ask first.
+
+### Interface colour and opacity: the three tiers
+
+Settled 2026-10-15, so that a later visual overhaul means editing a few definitions, not every view. **No view contains a literal interface colour (`.red`, `.black`) or a bare opacity number (`0.25`).** The app is dark-mode only; light mode is out of scope. The three tiers live in `Views/Shared/Color/`, and each file's header comment repeats its own usage rules:
+
+1. **Colours** — `Color+Base.swift`. Opaque colours only, named for what they represent (`.danger`, `.draftBorder`, `.onDarkFill`), plus the shade bases (`.shadeDark`, `.shadeLight`, `.shadeNeutral`) that tier three builds on. **Never any opacity.** Views don't use the shade bases bare.
+2. **Strengths** — `Strength.swift`. Named opacity levels with no colour, ordered quiet to loud: `faint` 0.08, `subtle` 0.15, `soft` 0.25, `medium` 0.5, `firm` 0.65, `strong` 0.8. Write `.opacity(.soft)`, never `.opacity(0.25)`. `nil` means fully opaque (`.opacity(isHovered ? .strong : nil)`). The scale is deliberately short: a value between two levels snaps to the nearer one; add a level only when something really can't live on the scale.
+3. **Combinations** — `Color+Pairings.swift`. A fixed, shared pairing of one tier-one colour and one strength, named for the job it does (`.scrim`, `.dropShadow`, `.outline`, `.fieldBorder`, `.fieldFill`, `.insetPanel`, `.hoverHighlight`, `.pressShade`, `.onLightFill`).
+
+**Which to reach for, in order:**
+- Drawing the interface around the content (dialogs, fields, buttons, borders, shadows)? Use a **tier-three** combination. If none fits and the pairing is shared, add one there, built only from a colour and a strength, with a comment saying what it represents.
+- A strength on a colour that varies, such as a project's or a block's? Use **tier two** in the view: `color.opacity(.soft)`. There is no combination to name.
+- Need the bare colour, and no role says what it is? Add a **tier-one** role, named for its meaning, with a comment.
+- Don't tune a combination for one view (`.scrim.opacity(0.6)`); if a view really needs different, that is a second combination.
+- **Out of scope for the tiers:** the project palette and anything derived from a block's own colour (`Color.project(stored:)`, `Block.ownColor`, `Color.neutralDefault`) — that is the user's data, not interface colour — and system styles that already adapt (`.primary`, `.secondary`, `.tint`, `.quaternary`, materials). A `1` or `0` that means shown or hidden (`BlockRow`'s visibility) is not a strength.
+- Spacing, corner radii and type sizes are still literals. The same layering is planned for them only when the design overhaul is close.
 
 ### Planned refactor: shared page model (do this when the `note` page is built)
 

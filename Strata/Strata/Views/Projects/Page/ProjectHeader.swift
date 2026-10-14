@@ -82,7 +82,7 @@ struct ProjectHeader: View {
                 if let saveError {
                     Text(saveError)
                         .font(.callout)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.danger)
                         .padding(.leading, 23)
                 }
             }
@@ -95,7 +95,7 @@ struct ProjectHeader: View {
 
                 Button(action: onDelete) {
                     Label("Delete Project", systemImage: "trash")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.danger)
                 }
                 .buttonStyle(HoverButtonStyle())
             }

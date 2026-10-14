@@ -64,7 +64,7 @@ struct UpcomingRow: View {
                 .padding(.trailing, 8)
                 .frame(height: height, alignment: .top)
                 .background(alignment: .top) { hatch }
-                .background(color.opacity(time.isPlaced ? 0.3 : 0.08))
+                .background(color.opacity(time.isPlaced ? .soft : .faint))
                 .overlay(alignment: .leading) {
                     Rectangle().fill(color).frame(width: 3)
                 }
@@ -76,7 +76,7 @@ struct UpcomingRow: View {
                 .padding(.horizontal, 12)
                 .frame(height: height, alignment: .top)
                 .background(alignment: .top) { hatch }
-                .background(color.opacity(0.2))
+                .background(color.opacity(.subtle))
                 .clipShape(RoundedRectangle(cornerRadius: Self.baseHeight / 2))
 
         case let .task(_, content):
@@ -84,7 +84,7 @@ struct UpcomingRow: View {
                 Button(action: onToggle) {
                     // Brightens under the pointer, as a todo's box does.
                     Image(systemName: content.done ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(color.opacity(isBoxHovered ? 1 : 0.65))
+                        .foregroundStyle(color.opacity(isBoxHovered ? nil : .firm))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -178,7 +178,7 @@ struct UpcomingRow: View {
     @ViewBuilder
     private var hatch: some View {
         if let hatchHeight, hatchHeight > 0 {
-            Hatching(color: color.opacity(0.5))
+            Hatching(color: color.opacity(.medium))
                 .frame(height: hatchHeight)
         }
     }

@@ -111,7 +111,7 @@ struct ProjectPage: View {
         if let loadError {
             Text(loadError)
                 .font(.callout)
-                .foregroundStyle(.red)
+                .foregroundStyle(.danger)
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {

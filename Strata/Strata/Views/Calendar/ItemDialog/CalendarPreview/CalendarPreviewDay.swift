@@ -110,9 +110,9 @@ struct CalendarPreviewDay: View {
     private func draftOutline(for block: Block) -> some View {
         if case .cloud = block.kind {
             RoundedRectangle(cornerRadius: UpcomingRow.baseHeight / 2)
-                .strokeBorder(.white, lineWidth: 2)
+                .strokeBorder(.draftBorder, lineWidth: 2)
         } else {
-            Rectangle().strokeBorder(.white, lineWidth: 2)
+            Rectangle().strokeBorder(.draftBorder, lineWidth: 2)
         }
     }
 

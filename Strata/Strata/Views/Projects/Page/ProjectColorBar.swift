@@ -20,9 +20,9 @@ struct ProjectColorBar: View {
         } label: {
             RoundedRectangle(cornerRadius: 3)
                 .fill(Color(color.assetName))
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.black.opacity(0.15)))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.outline))
                 .frame(width: 9, height: 34)
-                .opacity(isHovered ? 0.8 : 1)
+                .opacity(isHovered ? .strong : nil)
                 // A wider grab area than the bar itself.
                 .padding(.horizontal, 4)
                 .contentShape(Rectangle())

@@ -33,23 +33,23 @@ struct HoverButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.body.weight(prominent ? .medium : .regular))
-                .foregroundStyle(prominent ? AnyShapeStyle(fill?.onFill ?? .white) : AnyShapeStyle(.primary))
+                .foregroundStyle(prominent ? AnyShapeStyle(fill?.onFill ?? .onDarkFill) : AnyShapeStyle(.primary))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .frame(minWidth: 60)
                 .background(base, in: shape)
                 // Hover lightens, press darkens — a flat tint over the base
                 // so both variants shift by the same amount.
-                .background(shape.fill(.white.opacity(isHovered ? 0.12 : 0)))
-                .background(shape.fill(.black.opacity(configuration.isPressed ? 0.12 : 0)))
-                .overlay(shape.strokeBorder(.black.opacity(prominent ? 0 : 0.15)))
-                .opacity(isEnabled ? 1 : 0.5)
+                .background(shape.fill(isHovered ? .hoverHighlight : .clear))
+                .background(shape.fill(configuration.isPressed ? .pressShade : .clear))
+                .overlay(shape.strokeBorder(prominent ? .clear : .outline))
+                .opacity(isEnabled ? nil : .medium)
                 .onHover { isHovered = $0 && isEnabled }
         }
 
         private var base: AnyShapeStyle {
             if prominent { return fill.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint) }
-            return AnyShapeStyle(.quaternary.opacity(0.5))
+            return .fieldFill
         }
     }
 }

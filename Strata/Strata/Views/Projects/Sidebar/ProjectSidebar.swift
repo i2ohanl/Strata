@@ -32,7 +32,7 @@ struct ProjectSidebar: View {
                     if let loadError {
                         Text(loadError)
                             .font(.callout)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(.danger)
                     }
                 }
             }

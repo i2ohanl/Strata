@@ -42,7 +42,7 @@ struct ProjectDialog: View {
     var body: some View {
         ZStack {
             // Swallows clicks as well as dimming — nothing beneath is reachable.
-            Color.black.opacity(0.5)
+            Color.scrim
                 .ignoresSafeArea()
 
             dialog
@@ -95,7 +95,7 @@ struct ProjectDialog: View {
                 if let error {
                     Text(error)
                         .font(.callout)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(.danger)
                 }
             }
 
@@ -113,7 +113,7 @@ struct ProjectDialog: View {
         .padding(20)
         .frame(width: 420)
         .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .black.opacity(0.25), radius: 24, y: 8)
+        .shadow(color: .dropShadow, radius: 24, y: 8)
     }
 
     private func fieldLabel(_ text: String) -> some View {

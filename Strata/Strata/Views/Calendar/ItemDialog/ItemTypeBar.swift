@@ -39,8 +39,8 @@ struct ItemTypeBar: View {
         // Behind the cells, so the selected one covers the border rather
         // than being outlined by it.
         .background {
-            shape.fill(.quaternary.opacity(0.5))
-            shape.strokeBorder(.gray.opacity(0.45))
+            shape.fill(.fieldFill)
+            shape.strokeBorder(.fieldBorder)
         }
     }
 }

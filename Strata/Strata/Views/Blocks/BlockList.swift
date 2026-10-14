@@ -69,7 +69,7 @@ struct BlockList: View {
                         onBackspaceAtStart: { pressBackspace(in: focusedID ?? block.id, text: $0) },
                         onSlashCommand: { run($0, in: block, remaining: $1) })
                 }
-                .opacity(drag?.id == block.id ? 0.35 : 1)
+                .opacity(drag?.id == block.id ? .soft : nil)
                 .onGeometryChange(for: CGRect.self) {
                     $0.frame(in: .named(Self.space))
                 } action: {
@@ -279,8 +279,8 @@ struct BlockList: View {
                 .padding(.horizontal, 6)
                 .frame(width: frame.width - BlockGutter.width, alignment: .leading)
                 .background(.background, in: RoundedRectangle(cornerRadius: 6))
-                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
-                .opacity(0.8)
+                .shadow(color: .dropShadow, radius: 8, y: 3)
+                .opacity(.strong)
                 .offset(x: frame.minX + BlockGutter.width - 6,
                         y: frame.minY - 4 + drag.translation.height)
                 .allowsHitTesting(false)

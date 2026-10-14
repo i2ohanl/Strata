@@ -26,6 +26,9 @@ struct StrataApp: App {
             RootView()
                 .environment(projectStore)
                 .environment(projectStore.blocks)
+                // Dark only, whatever the system is set to — the colour tiers
+                // are tuned for it (see `Color+Base.swift`).
+                .preferredColorScheme(.dark)
         }
         .commands { UndoCommands() }
     }

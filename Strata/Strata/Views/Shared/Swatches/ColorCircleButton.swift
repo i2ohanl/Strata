@@ -20,7 +20,7 @@ struct ColorCircleButton: View {
         } label: {
             Circle()
                 .fill(shown)
-                .overlay(Circle().strokeBorder(.black.opacity(0.15)))
+                .overlay(Circle().strokeBorder(.outline))
                 .frame(width: 28, height: 28)
                 .swatchRing(.hover)
         }

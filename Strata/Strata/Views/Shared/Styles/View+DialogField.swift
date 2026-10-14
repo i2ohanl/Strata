@@ -27,9 +27,9 @@ extension View {
         self
             .padding(.horizontal, 8)
             .padding(.vertical, 7)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+            .background(.fieldFill, in: RoundedRectangle(cornerRadius: 6))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(focused ? AnyShapeStyle(.tint) : AnyShapeStyle(.gray.opacity(0.45))))
+                    .strokeBorder(focused ? AnyShapeStyle(.tint) : AnyShapeStyle(.fieldBorder)))
     }
 }

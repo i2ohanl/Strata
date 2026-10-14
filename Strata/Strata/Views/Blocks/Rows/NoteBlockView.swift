@@ -20,7 +20,7 @@ struct NoteBlockView: View {
                 Image(systemName: "doc.text")
                     .foregroundStyle(.secondary)
                 Text(content.title)
-                    .underline(color: .secondary.opacity(0.5))
+                    .underline(color: .secondary.opacity(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
                     .font(.caption)
@@ -28,7 +28,8 @@ struct NoteBlockView: View {
             }
             .padding(.horizontal, 6)
             .padding(.vertical, 4)
-            .background(.quaternary.opacity(isHovered ? 0.6 : 0), in: RoundedRectangle(cornerRadius: 5))
+            .background(isHovered ? AnyShapeStyle(.quaternary.opacity(.medium)) : AnyShapeStyle(.clear),
+                        in: RoundedRectangle(cornerRadius: 5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
