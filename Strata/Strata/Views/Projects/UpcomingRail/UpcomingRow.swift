@@ -34,8 +34,11 @@ struct UpcomingRow: View {
     /// How far down it's hatched as gone by.
     var hatchHeight: CGFloat?
     var onToggle: () -> Void
+    /// The row was clicked, anywhere but a task's box.
+    var onSelect: () -> Void = {}
 
     @State private var isBoxHovered = false
+    @State private var isHovered = false
 
     // Measured from the fonts the rows use, so the line count is what
     // actually fits.
@@ -51,6 +54,29 @@ struct UpcomingRow: View {
     static let baseHeight = (topPadding + titleLine + topPadding).rounded(.up)
 
     var body: some View {
+        content
+            // Lightens under the pointer, in the row's own shape, so it
+            // reads as something to click.
+            .overlay(hoverShape.fill(isHovered ? .hoverHighlight : .clear))
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                isHovered = hovering
+                if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+            }
+            .onTapGesture(perform: onSelect)
+            .accessibilityAddTraits(.isButton)
+    }
+
+    private var hoverShape: some Shape {
+        switch item.block.kind {
+        case .cloud: RoundedRectangle(cornerRadius: Self.baseHeight / 2)
+        case .task: RoundedRectangle(cornerRadius: 4)
+        default: RoundedRectangle(cornerRadius: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch item.block.kind {
         // An untimed event is a faint tint with its title in the project's
         // colour, so it reads as free of the clock — not as something

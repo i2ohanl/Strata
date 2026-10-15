@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The tabs across the top of the item dialog: three equal cells, the
+/// The tabs across the top of the item dialog: equal cells, the
 /// selected one filled with `accent` like the dialog's primary button.
 ///
 /// Drawn to the same measure as the fields below it — flush with their
@@ -14,12 +14,15 @@ import SwiftUI
 struct ItemTypeBar: View {
     @Binding var selection: CalendarItemDraft.ItemType
     let accent: Color
+    /// The tabs shown. An item being edited keeps its type, so it shows
+    /// only that one.
+    var types = CalendarItemDraft.ItemType.allCases
 
     private let shape = RoundedRectangle(cornerRadius: 6)
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(CalendarItemDraft.ItemType.allCases, id: \.self) { type in
+            ForEach(types, id: \.self) { type in
                 let isSelected = type == selection
                 Button {
                     selection = type

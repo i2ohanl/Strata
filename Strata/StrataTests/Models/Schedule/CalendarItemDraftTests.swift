@@ -248,4 +248,38 @@ struct CalendarItemDraftTests {
         draft.endDate = draft.startDate
         #expect(draft.previewKind(projectColor: nil) == nil)
     }
+
+    // MARK: - Editing
+
+    private func block(_ kind: BlockKind) -> Block {
+        Block(ownerID: UUID(), parentID: project, kind: kind, updatedAt: Date())
+    }
+
+    /// Filling a draft from a block and building the block again gives back
+    /// the same thing — whatever the type, and including its own zone.
+    @Test func editingADraftRoundTripsEveryKind() throws {
+        let day = date("2026-10-06")
+        let kinds: [BlockKind] = [
+            .task(.unplaced(date: day), TaskContent(title: "Call", color: "#ff8b94", description: "Re: fees")),
+            .task(.placed(date: day, time: time("17:00"), timezone: zone), TaskContent(title: "Email")),
+            .event(.placed(startDate: day, startTime: time("14:30"), endDate: day, endTime: time("15:30"), timezone: zone),
+                   EventContent(title: "Slides", description: "Draft", location: "Library")),
+            .event(.unplaced(startDate: day, durationMinutes: 90), EventContent(title: "Read")),
+            .cloud(CloudTime(startDate: day, startTime: time("13:00"), endDate: day, endTime: time("17:00"),
+                             timezone: zone),
+                   CloudContent(title: "Writing", color: "#ffd3b6", location: "Home")),
+        ]
+        for kind in kinds {
+            let draft = try #require(CalendarItemDraft(editing: block(kind)))
+            #expect(draft.projectID == project)
+            #expect(draft.kind(projectColor: "#ffd3b6") == kind)
+        }
+    }
+
+    @Test func onlyCalendarBlocksCanBeEdited() {
+        #expect(CalendarItemDraft(editing: block(.text(TextContent(text: "Hi")))) == nil)
+        #expect(CalendarItemDraft(editing: Block(ownerID: UUID(), kind: .task(.unplaced(date: date("2026-10-06")),
+                                                                              TaskContent(title: "Orphan")),
+                                                 updatedAt: Date())) == nil)
+    }
 }

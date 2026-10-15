@@ -10,13 +10,16 @@ import SwiftUI
 /// behind a button at the end. The rail scrolls on its own; the page beside
 /// it stays put.
 ///
-/// Read-only apart from a task's box and the "+" that asks for a new item
-/// to be created. Editing and deleting come later.
+/// Apart from a task's box and the "+" that asks for a new item to be
+/// created, it only reports a click on a row; opening the item to edit or
+/// delete it is the page's.
 struct UpcomingRail: View {
     let blocks: [Block]
     /// The project's stored colour, for anything without its own (§4).
     let projectColor: String?
     var onToggleTask: (Block) -> Void
+    /// A row was clicked, to open the item.
+    var onSelect: (Block) -> Void
     var onAdd: () -> Void
 
     @State private var isShowingLater = false
@@ -108,7 +111,7 @@ struct UpcomingRail: View {
                         })
                     case let .row(.run(run)):
                         RunRow(run: run, now: now, lineColor: .project(stored: projectColor),
-                               color: color(of:))
+                               color: color(of:), onSelect: onSelect)
                     }
                 }
             }
@@ -165,7 +168,8 @@ struct UpcomingRail: View {
     private func row(_ item: UpcomingSchedule.Item, dayStyle: UpcomingRow.DayStyle,
                      height: CGFloat? = nil) -> some View {
         UpcomingRow(item: item, color: color(of: item.block), dayStyle: dayStyle,
-                    scaledHeight: height, onToggle: { onToggleTask(item.block) })
+                    scaledHeight: height, onToggle: { onToggleTask(item.block) },
+                    onSelect: { onSelect(item.block) })
     }
 
     /// §4: the block's own colour if set, else the project's, else neutral.

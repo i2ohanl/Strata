@@ -237,6 +237,43 @@ final class BlockStore {
 
     // MARK: - Editing
 
+    /// Replaces the time and content of an event, task or cloud with `kind`,
+    /// which must be the same type, and returns it as written. Its id, place
+    /// and parent are kept, so only its own row changes.
+    ///
+    /// A task keeps whether it is done. A cloud that now overlaps another
+    /// cloud, in any project, is refused with `cloudOverlaps` and nothing
+    /// is written (§4) — the cloud's own old span doesn't count.
+    @discardableResult
+    func updateCalendarItem(id: UUID, to kind: BlockKind) throws -> Block {
+        let (block, entry) = try database.dbQueue.write { db in
+            var block = try Self.fetchLive(id, db)
+            var kind = kind
+            switch (block.kind, kind) {
+            case let (.task(_, old), .task(time, new)):
+                var new = new
+                new.done = old.done
+                kind = .task(time, new)
+            case (.event, .event), (.cloud, .cloud):
+                break
+            default:
+                throw BlockStoreError.notEditable(id)
+            }
+            if case let .cloud(time, _) = kind {
+                try Self.checkNoCloudOverlap(time, excluding: id, db)
+            }
+            var capture = UndoCapture()
+            try capture.watch(id, db)
+            block.kind = kind
+            block.updatedAt = .nowForStorage
+
+            try BlockRecord(block).update(db)
+            return (block, try capture.finish(db))
+        }
+        record(entry)
+        return block
+    }
+
     /// Checks or unchecks a todo or a task — the two types with a done
     /// state — and returns it as written.
     ///
@@ -316,13 +353,14 @@ final class BlockStore {
 
     /// Loads every unarchived cloud and compares in code — at this scale no
     /// index is needed (§4).
-    private static func checkNoCloudOverlap(_ time: CloudTime, _ db: Database) throws {
+    private static func checkNoCloudOverlap(_ time: CloudTime, excluding id: UUID? = nil,
+                                            _ db: Database) throws {
         let clouds = try BlockRecord
             .fetchAll(db, sql: "SELECT * FROM blocks WHERE type = ? AND archived_at IS NULL",
                       arguments: [BlockType.cloud.rawValue])
             .map { try $0.block() }
 
-        for cloud in clouds {
+        for cloud in clouds where cloud.id != id {
             if case let .cloud(other, content) = cloud.kind, time.overlaps(other) {
                 throw BlockStoreError.cloudOverlaps(title: content.title)
             }
@@ -432,6 +470,7 @@ nonisolated enum BlockStoreError: Error, Equatable, LocalizedError {
     case hasNoParent(UUID)
     case notAChild(UUID, parent: UUID)
     case cloudOverlaps(title: String)
+    case notEditable(UUID)
 
     var errorDescription: String? {
         switch self {

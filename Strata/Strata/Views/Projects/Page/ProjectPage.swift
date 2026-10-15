@@ -19,6 +19,11 @@ struct ProjectPage: View {
     /// Saves an edit made in the header: title, colour and description.
     var onSave: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
     var onAddItem: () -> Void
+    /// A row of the rail was clicked.
+    var onEditItem: (Block) -> Void
+    /// Bumped by the root when it changed an event, task or cloud, which
+    /// leaves the project's `children` as they were.
+    var itemsRevision = 0
     var onDelete: () throws -> Void
 
     @State private var isConfirmingDelete = false
@@ -63,13 +68,14 @@ struct ProjectPage: View {
                             // grab area isn't under it.
                             .zIndex(1)
                         UpcomingRail(blocks: calendarBlocks, projectColor: content.color,
-                                     onToggleTask: toggle, onAdd: onAddItem)
+                                     onToggleTask: toggle, onSelect: onEditItem, onAdd: onAddItem)
                             .frame(width: min(max(railWidth, widths.lowerBound), widths.upperBound))
                     }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task(id: project.children) { loadContent() }
+            .onChange(of: itemsRevision) { loadContent() }
             .environment(\.textSaveFlusher, saveFlusher)
             .focusedSceneValue(\.pageUndo, allowsUndo && !isEditingHeader ? pageUndo : nil)
             // The history is of this page's edits, and a page is only ever
@@ -337,7 +343,7 @@ private struct RailDivider: View {
 
 #Preview {
     let store = ProjectStore.previewThesis()
-    return ProjectPage(project: store.projects[0], onSave: { _, _, _ in }, onAddItem: {}, onDelete: {})
+    return ProjectPage(project: store.projects[0], onSave: { _, _, _ in }, onAddItem: {}, onEditItem: { _ in }, onDelete: {})
         .environment(store.blocks)
         .frame(width: 900, height: 600)
 }

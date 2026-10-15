@@ -50,6 +50,9 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// An untimed event's minutes, as typed. Blank means the default.
     var durationText = ""
     var location = ""
+    /// The zone an edited item was placed in, kept when it is saved again.
+    /// New items use the current zone.
+    var timeZone: TimeZoneID = .current
 
     /// Today, with events and clouds starting at the next half hour and
     /// lasting an hour, and tasks with no time.
@@ -68,6 +71,65 @@ nonisolated struct CalendarItemDraft: Equatable {
         self.startTime = startTime
         self.endDate = endDate
         self.endTime = endTime
+    }
+
+    /// A draft holding an existing event, task or cloud, to edit it. `nil`
+    /// for any other type of block.
+    init?(editing block: Block) {
+        guard let projectID = block.parentID else { return nil }
+        self.init(projectID: projectID)
+
+        switch block.kind {
+        case let .task(time, content):
+            type = .task
+            title = content.title
+            color = content.color.flatMap(ProjectPalette.init(hex:))
+            notes = content.description ?? ""
+            switch time {
+            case let .placed(date, clock, zone):
+                startDate = date
+                dueTime = clock
+                timeZone = zone
+            case let .unplaced(date):
+                startDate = date
+                dueTime = nil
+            }
+
+        case let .event(time, content):
+            type = .event
+            title = content.title
+            color = content.color.flatMap(ProjectPalette.init(hex:))
+            notes = content.description ?? ""
+            location = content.location ?? ""
+            switch time {
+            case let .placed(startDate, startTime, endDate, endTime, zone):
+                isTimed = true
+                self.startDate = startDate
+                self.startTime = startTime
+                self.endDate = endDate
+                self.endTime = endTime
+                timeZone = zone
+            case let .unplaced(startDate, minutes):
+                isTimed = false
+                self.startDate = startDate
+                durationText = String(minutes)
+            }
+
+        case let .cloud(time, content):
+            type = .cloud
+            title = content.title
+            color = content.color.flatMap(ProjectPalette.init(hex:))
+            notes = content.description ?? ""
+            location = content.location ?? ""
+            startDate = time.startDate
+            startTime = time.startTime
+            endDate = time.endDate
+            endTime = time.endTime
+            timeZone = time.timezone
+
+        case .note, .todo, .text, .header2, .project:
+            return nil
+        }
     }
 
     // MARK: - Moving the start
@@ -136,13 +198,14 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// colour of the chosen project, which a cloud takes when it has none
     /// of its own — §4 has a cloud normally carry its colour, where an
     /// event or task follows the project's.
-    func kind(projectColor: String?, timeZone: TimeZoneID = .current) -> BlockKind? {
+    func kind(projectColor: String?, timeZone zone: TimeZoneID? = nil) -> BlockKind? {
         guard isValid else { return nil }
 
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let notes = Self.nonBlank(notes)
         let location = Self.nonBlank(location)
         let own = color?.hex
+        let timeZone = zone ?? self.timeZone
 
         switch type {
         case .task:
@@ -184,7 +247,7 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// The draft as a block to draw on the calendar preview, before it can be
     /// created: a blank title reads as "New event" and the like. `nil`
     /// while the times or duration don't make sense.
-    func previewKind(projectColor: String?, timeZone: TimeZoneID = .current) -> BlockKind? {
+    func previewKind(projectColor: String?, timeZone: TimeZoneID? = nil) -> BlockKind? {
         guard endError == nil, durationError == nil else { return nil }
         var preview = self
         if Self.nonBlank(title) == nil { preview.title = "New \(type.label.lowercased())" }

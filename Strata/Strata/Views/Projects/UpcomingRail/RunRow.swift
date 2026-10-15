@@ -22,6 +22,7 @@ struct RunRow: View {
     let now: ClockTime?
     let lineColor: Color
     let color: (Block) -> Color
+    var onSelect: (Block) -> Void
 
     private struct Placed: Identifiable {
         let item: UpcomingSchedule.Item
@@ -49,7 +50,7 @@ struct RunRow: View {
                         UpcomingRow(item: placed.item, color: color(placed.item.block), dayStyle: .none,
                                     scaledHeight: placed.height,
                                     hatchHeight: nowMinute.flatMap { hatchHeight(placed, now: $0) },
-                                    onToggle: {})
+                                    onToggle: {}, onSelect: { onSelect(placed.item.block) })
                             .padding(.top, placed.y)
                     }
                 }

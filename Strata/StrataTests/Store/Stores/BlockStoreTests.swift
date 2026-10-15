@@ -503,4 +503,76 @@ struct BlockStoreTests {
         try store.blocks.insertChild(cloud("Next", 6, 12, 14), inParent: two.id, after: nil)
         try store.blocks.insertChild(cloud("Other day", 7, 9, 12), inParent: two.id, after: nil)
     }
+
+    // MARK: - Updating calendar items
+
+    /// A project's events, tasks and clouds, read through the project as the
+    /// store now holds it — its `children` change as items are added.
+    private func stored(_ store: ProjectStore, _ project: Block) throws -> [Block] {
+        let current = try #require(store.projects.first { $0.id == project.id })
+        return try store.blocks.calendarChildren(of: current)
+    }
+
+    private func task(_ title: String, done: Bool = false) -> BlockKind {
+        .task(.unplaced(date: CalendarDate(year: 2026, month: 10, day: 6)!),
+              TaskContent(title: title, done: done))
+    }
+
+    /// An edit replaces the item's time and content in place: same id, same
+    /// place in the parent, and a task stays ticked.
+    @Test func updatingACalendarItemRewritesItInPlace() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let project = try store.createProject(title: "One", color: .mint, description: "")
+        let first = try store.blocks.insertChild(task("Email"), inParent: project.id, after: nil).child
+        let second = try store.blocks.insertChild(task("Call"), inParent: project.id, after: first.id).child
+        try store.blocks.setDone(id: first.id, done: true)
+
+        let written = try store.blocks.updateCalendarItem(id: first.id, to: task("Email ethics office"))
+
+        #expect(written.id == first.id)
+        #expect(written.kind == task("Email ethics office", done: true))
+        let parent = try stored(store, project)
+        #expect(parent.map(\.id) == [first.id, second.id])
+        #expect(parent[0].kind == task("Email ethics office", done: true))
+    }
+
+    @Test func updatingACalendarItemCanBeUndone() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let project = try store.createProject(title: "One", color: .mint, description: "")
+        let block = try store.blocks.insertChild(task("Email"), inParent: project.id, after: nil).child
+
+        try store.blocks.updateCalendarItem(id: block.id, to: task("Changed"))
+        try store.blocks.undo()
+
+        #expect(try stored(store, project).first?.kind == task("Email"))
+    }
+
+    @Test func updatingToAnotherTypeOrAContentBlockIsRefused() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let project = try store.createProject(title: "One", color: .mint, description: "")
+        let block = try store.blocks.insertChild(task("Email"), inParent: project.id, after: nil).child
+        let text = try store.blocks.insertChild(.text(TextContent(text: "Hi")), inParent: project.id, after: nil).child
+
+        #expect(throws: BlockStoreError.notEditable(block.id)) {
+            try store.blocks.updateCalendarItem(id: block.id, to: cloud("Study", 6, 9, 12))
+        }
+        #expect(throws: BlockStoreError.notEditable(text.id)) {
+            try store.blocks.updateCalendarItem(id: text.id, to: .text(TextContent(text: "Bye")))
+        }
+    }
+
+    /// A cloud may be resized over its own old span, but not over another cloud.
+    @Test func editingACloudIgnoresItselfButNotOtherClouds() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let project = try store.createProject(title: "One", color: .mint, description: "")
+        let study = try store.blocks.insertChild(cloud("Study", 6, 9, 12), inParent: project.id, after: nil).child
+        try store.blocks.insertChild(cloud("Cooking", 6, 14, 16), inParent: project.id, after: nil)
+
+        try store.blocks.updateCalendarItem(id: study.id, to: cloud("Study", 6, 10, 13))
+        #expect(throws: BlockStoreError.cloudOverlaps(title: "Cooking")) {
+            try store.blocks.updateCalendarItem(id: study.id, to: cloud("Study", 6, 10, 15))
+        }
+        #expect(try stored(store, project).first { $0.id == study.id }?.kind
+                == cloud("Study", 6, 10, 13))
+    }
 }
