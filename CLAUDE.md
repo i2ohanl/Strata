@@ -294,7 +294,7 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 **Folders** (under `Strata/Strata/`; the Xcode target uses synchronized folders, so a file placed in a folder is in the target — no project edits):
 - `App/` — entry point, root view and app-level wiring (`StrataApp`, `RootView`, `UndoCommands`, `RunEnvironment`).
 - `Services/` — code that talks to something outside the app. `Services/Notifications/` is the system side of reminders: the scheduler, the sync that watches the `blocks` table, and the wrappers around `UNUserNotificationCenter`. The pure planning logic is in `Models/Reminders/`.
-- `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, `UpcomingSchedule`, and notification planning. If a type has no UI in it, it lives here, not in `Views/`.
+- `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, `RailTimelineGroups`, and notification planning. If a type has no UI in it, it lives here, not in `Views/`.
 - `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.
 - `Views/Blocks/`, `Views/Calendar/`, `Views/Projects/` — feature views. `Views/Calendar/ItemDialog/` is the create-item popup, with the calendar preview in its `CalendarPreview/` folder. `Views/Shared/` — views, styles and extensions used across features, split into `Color/` (the three-tier colour system and the colour helpers), `Swatches/` (the palette-picking views) and `Styles/` (button and dialog-field styling).
 - A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
@@ -311,7 +311,7 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 
 **Names say what a thing is, not just where it sits.**
 - Avoid vague defaults (`ContentView`, `Utils`, `Helpers`, `Manager`) and don't overload "Content": `EventContent`, `TodoContent` and the like are a block's `content` blob, `ContentBlockView` draws a content block, `ProjectBlocksPane` is a project's block list.
-- Keep data and UI distinct in the name: `UpcomingSchedule` is the data, `UpcomingRail` the view.
+- Keep data and UI distinct in the name: `RailTimelineGroups` is the data, `UpcomingRail` the view.
 - Name a type for everything it does (`FocusedFieldCaret` both reads and places the caret), not a half of it.
 
 **Tests** mirror source: one suite per file, the file named after the type under test (`ClockTimeTests.swift`). Helpers shared between suites go in `StrataTests/Support/` as internal functions, not `private` in one suite's file. Don't leave Xcode template files behind.

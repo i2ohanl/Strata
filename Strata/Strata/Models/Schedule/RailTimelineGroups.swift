@@ -1,11 +1,11 @@
 //
-//  UpcomingSchedule.swift
+//  RailTimelineGroups.swift
 //  Strata
 //
 
 import Foundation
 
-nonisolated struct UpcomingSchedule: Equatable {
+nonisolated struct RailTimelineGroups: Equatable {
     let today: CalendarDate
     private(set) var todayEntries: [PerDayTimelineEntry] = []
     private(set) var tomorrowEntries: [PerDayTimelineEntry] = []

@@ -34,7 +34,7 @@ struct UpcomingRail: View {
     }
 
     private func rail(today: CalendarDate, now: ClockTime) -> some View {
-        let upcoming = UpcomingSchedule(blocks: blocks, today: today)
+        let groups = RailTimelineGroups(blocks: blocks, today: today)
 
         return ScrollViewReader { proxy in
             ScrollView {
@@ -55,21 +55,21 @@ struct UpcomingRail: View {
                     }
 
                     group("TODAY", detail: Self.format(today, "EEEd"),
-                          entries: upcoming.todayEntries, dayStyle: .none, clockDay: today,
+                          entries: groups.todayEntries, dayStyle: .none, clockDay: today,
                           now: now)
-                    group("TOMORROW", detail: Self.format(upcoming.tomorrow, "EEEd"),
-                          entries: upcoming.tomorrowEntries, dayStyle: .none,
-                          clockDay: upcoming.tomorrow)
-                    group("THIS WEEK", detail: "to \(Self.format(upcoming.thisWeekLastDay, "EEEd"))",
-                          entries: upcoming.thisWeekEntries, dayStyle: .weekday)
+                    group("TOMORROW", detail: Self.format(groups.tomorrow, "EEEd"),
+                          entries: groups.tomorrowEntries, dayStyle: .none,
+                          clockDay: groups.tomorrow)
+                    group("THIS WEEK", detail: "to \(Self.format(groups.thisWeekLastDay, "EEEd"))",
+                          entries: groups.thisWeekEntries, dayStyle: .weekday)
 
                     if isShowingLater {
-                        later(upcoming.laterEntries, today: today)
+                        later(groups.laterEntries, today: today)
                             .id(Self.laterID)
                     }
 
-                    if !upcoming.laterEntries.isEmpty {
-                        LaterButton(count: upcoming.laterEntries.count, isExpanded: isShowingLater) {
+                    if !groups.laterEntries.isEmpty {
+                        LaterButton(count: groups.laterEntries.count, isExpanded: isShowingLater) {
                             isShowingLater.toggle()
                         }
                     }

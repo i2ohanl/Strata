@@ -13,7 +13,7 @@ struct RailDayRowsTests {
     private func time(_ string: String) -> ClockTime { ClockTime(string)! }
 
     private func todayRows(_ blocks: [Block]) -> RailDayRows {
-        RailDayRows(entries: UpcomingSchedule(blocks: blocks, today: today).todayEntries, day: today)
+        RailDayRows(entries: RailTimelineGroups(blocks: blocks, today: today).todayEntries, day: today)
     }
 
     private func rowTitles(_ rows: [RailDayRows.Row]) -> [[String]] {
@@ -67,7 +67,7 @@ struct RailDayRowsTests {
     /// A span carried over from yesterday is cut to today, and gathers
     /// with what it overlaps there.
     @Test func cutsCarriedOverSpansToTheDay() {
-        let entries = UpcomingSchedule(blocks: [
+        let entries = RailTimelineGroups(blocks: [
             eventBlock("Overnight", "2026-09-27", "22:00", "2026-09-28", "02:00"),
             eventBlock("Early", "2026-09-28", "01:00", "2026-09-28", "01:30"),
         ], today: today).todayEntries
