@@ -121,7 +121,7 @@ struct CalendarItemDraftTests {
         draft.title = "  Ch. 1 draft "
         draft.color = .coral
 
-        #expect(draft.kind(projectColor: "#ffd3b6", timeZone: zone) == .task(
+        #expect(draft.payload(projectColor: "#ffd3b6", timeZone: zone) == .task(
             .unplaced(date: date("2026-09-28")),
             TaskContent(title: "Ch. 1 draft", color: "#ff7480")))
     }
@@ -132,7 +132,7 @@ struct CalendarItemDraftTests {
         draft.dueTime = time("17:00")
         draft.notes = "Re: amendment"
 
-        #expect(draft.kind(projectColor: nil, timeZone: zone) == .task(
+        #expect(draft.payload(projectColor: nil, timeZone: zone) == .task(
             .placed(date: date("2026-09-28"), time: time("17:00"), timezone: zone),
             TaskContent(title: "Email ethics office", description: "Re: amendment")))
     }
@@ -142,7 +142,7 @@ struct CalendarItemDraftTests {
         draft.title = "Supervisor meeting"
         draft.location = "  "
 
-        #expect(draft.kind(projectColor: "#ffd3b6", timeZone: zone) == .event(
+        #expect(draft.payload(projectColor: "#ffd3b6", timeZone: zone) == .event(
             .placed(startDate: date("2026-09-28"), startTime: time("10:30"),
                     endDate: date("2026-09-28"), endTime: time("11:30"), timezone: zone),
             EventContent(title: "Supervisor meeting")))
@@ -154,12 +154,12 @@ struct CalendarItemDraftTests {
         draft.isTimed = false
 
         // Blank duration means the default.
-        #expect(draft.kind(projectColor: nil, timeZone: zone) == .event(
+        #expect(draft.payload(projectColor: nil, timeZone: zone) == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 30),
             EventContent(title: "Draft figures")))
 
         draft.durationText = "120"
-        #expect(draft.kind(projectColor: nil, timeZone: zone) == .event(
+        #expect(draft.payload(projectColor: nil, timeZone: zone) == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 120),
             EventContent(title: "Draft figures")))
     }
@@ -171,14 +171,14 @@ struct CalendarItemDraftTests {
         var draft = draft(.cloud)
         draft.title = "Writing time"
 
-        guard case let .cloud(_, content)? = draft.kind(projectColor: "#ffd3b6", timeZone: zone) else {
+        guard case let .cloud(_, content)? = draft.payload(projectColor: "#ffd3b6", timeZone: zone) else {
             Issue.record("expected a cloud")
             return
         }
         #expect(content.color == "#ffd3b6")
 
         draft.color = .rose
-        guard case let .cloud(_, picked)? = draft.kind(projectColor: "#ffd3b6", timeZone: zone) else {
+        guard case let .cloud(_, picked)? = draft.payload(projectColor: "#ffd3b6", timeZone: zone) else {
             Issue.record("expected a cloud")
             return
         }
@@ -186,7 +186,7 @@ struct CalendarItemDraftTests {
     }
 
     @Test func anInvalidDraftMakesNoBlock() {
-        #expect(draft(.event).kind(projectColor: nil) == nil)
+        #expect(draft(.event).payload(projectColor: nil) == nil)
     }
 
     /// Switching type keeps the shared fields, and what was typed for the
@@ -237,29 +237,29 @@ struct CalendarItemDraftTests {
 
     @Test func previewNamesAnUntitledDraftAndSkipsABrokenOne() {
         var draft = draft(.event)
-        guard case let .event(_, content)? = draft.previewKind(projectColor: nil) else {
+        guard case let .event(_, content)? = draft.previewPayload(projectColor: nil) else {
             Issue.record("expected an event preview")
             return
         }
         #expect(content.title == "New event")
-        #expect(draft.kind(projectColor: nil) == nil)
+        #expect(draft.payload(projectColor: nil) == nil)
 
         draft.endTime = draft.startTime
         draft.endDate = draft.startDate
-        #expect(draft.previewKind(projectColor: nil) == nil)
+        #expect(draft.previewPayload(projectColor: nil) == nil)
     }
 
     // MARK: - Editing
 
-    private func block(_ kind: BlockKind) -> Block {
-        Block(ownerID: UUID(), parentID: project, kind: kind, updatedAt: Date())
+    private func block(_ payload: BlockPayload) -> Block {
+        Block(ownerID: UUID(), parentID: project, payload: payload, updatedAt: Date())
     }
 
     /// Filling a draft from a block and building the block again gives back
     /// the same thing — whatever the type, and including its own zone.
-    @Test func editingADraftRoundTripsEveryKind() throws {
+    @Test func editingADraftRoundTripsEveryPayload() throws {
         let day = date("2026-10-06")
-        let kinds: [BlockKind] = [
+        let payloads: [BlockPayload] = [
             .task(.unplaced(date: day), TaskContent(title: "Call", color: "#ff8b94", description: "Re: fees")),
             .task(.placed(date: day, time: time("17:00"), timezone: zone), TaskContent(title: "Email")),
             .event(.placed(startDate: day, startTime: time("14:30"), endDate: day, endTime: time("15:30"), timezone: zone),
@@ -269,16 +269,16 @@ struct CalendarItemDraftTests {
                              timezone: zone),
                    CloudContent(title: "Writing", color: "#ffd3b6", location: "Home")),
         ]
-        for kind in kinds {
-            let draft = try #require(CalendarItemDraft(editing: block(kind)))
+        for payload in payloads {
+            let draft = try #require(CalendarItemDraft(editing: block(payload)))
             #expect(draft.projectID == project)
-            #expect(draft.kind(projectColor: "#ffd3b6") == kind)
+            #expect(draft.payload(projectColor: "#ffd3b6") == payload)
         }
     }
 
     @Test func onlyCalendarBlocksCanBeEdited() {
         #expect(CalendarItemDraft(editing: block(.text(TextContent(text: "Hi")))) == nil)
-        #expect(CalendarItemDraft(editing: Block(ownerID: UUID(), kind: .task(.unplaced(date: date("2026-10-06")),
+        #expect(CalendarItemDraft(editing: Block(ownerID: UUID(), payload: .task(.unplaced(date: date("2026-10-06")),
                                                                               TaskContent(title: "Orphan")),
                                                  updatedAt: Date())) == nil)
     }

@@ -57,8 +57,8 @@ struct RootView: View {
                     projects: store.projects, initialProjectID: project.id,
                     calendarBlocks: calendarBlocks(inProject:),
                     onCancel: { isCreatingItem = false },
-                    onSave: { kind, projectID in
-                        try store.blocks.insertChild(kind, inParent: projectID, after: nil)
+                    onSave: { payload, projectID in
+                        try store.blocks.insertChild(payload, inParent: projectID, after: nil)
                         isCreatingItem = false
                     })
             } else if let item = editingItem, let projectID = item.parentID {
@@ -66,8 +66,8 @@ struct RootView: View {
                     projects: store.projects, initialProjectID: projectID, editing: item,
                     calendarBlocks: calendarBlocks(inProject:),
                     onCancel: { editingItem = nil },
-                    onSave: { kind, _ in
-                        try store.blocks.updateCalendarItem(id: item.id, to: kind)
+                    onSave: { payload, _ in
+                        try store.blocks.updateCalendarItem(id: item.id, to: payload)
                         finishEditing()
                     },
                     onDelete: {
@@ -90,7 +90,7 @@ struct RootView: View {
     }
 
     /// A new project opens straight away: it is selected, and its page shows.
-    private func createProject(title: String, color: ProjectPalette, description: String) throws {
+    private func createProject(title: String, color: ColorPalette, description: String) throws {
         let project = try store.createProject(title: title, color: color, description: description)
         isCreatingProject = false
         selectedProjectID = project.id

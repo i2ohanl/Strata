@@ -10,7 +10,7 @@ import SwiftUI
 /// is inherited and not chosen.
 struct ColorCircleButton: View {
     let shown: Color
-    @Binding var selection: ProjectPalette
+    @Binding var selection: ColorPalette
 
     @State private var isPicking = false
 

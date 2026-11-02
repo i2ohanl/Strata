@@ -147,14 +147,14 @@ final class BlockStore {
     /// A cloud that overlaps another cloud, in any project, is refused with
     /// `cloudOverlaps` and nothing is written (§4).
     @discardableResult
-    func insertChild(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?) throws -> (child: Block, parent: Block) {
+    func insertChild(_ payload: BlockPayload, inParent parentID: UUID, after afterID: UUID?) throws -> (child: Block, parent: Block) {
         let (result, entry) = try database.dbQueue.write { db in
-            if case let .cloud(time, _) = kind {
+            if case let .cloud(time, _) = payload {
                 try Self.checkNoCloudOverlap(time, db)
             }
             var capture = UndoCapture()
             try capture.watchParent(parentID, db)
-            let result = try insert(kind, inParent: parentID, after: afterID, db)
+            let result = try insert(payload, inParent: parentID, after: afterID, db)
             capture.created(result.child.id)
             return (result, try capture.finish(db))
         }
@@ -185,7 +185,7 @@ final class BlockStore {
 
             try Self.write(block, text: head, db)
             let newType: BlockType = block.type == .header2 ? .text : block.type
-            let result = try insert(Self.kind(newType, text: tail), inParent: parentID, after: id, db)
+            let result = try insert(Self.payload(newType, text: tail), inParent: parentID, after: id, db)
             capture.created(result.child.id)
             return (result, try capture.finish(db))
         }
@@ -205,7 +205,7 @@ final class BlockStore {
     func merge(_ id: UUID, text: String, into targetID: UUID) throws -> (target: Block, parent: Block) {
         let (result, entry) = try database.dbQueue.write { db in
             let target = try Self.fetchLive(targetID, db)
-            guard let targetText = Self.text(of: target) else {
+            guard let targetText = target.editableText else {
                 throw BlockStoreError.hasNoText(targetID)
             }
             var capture = UndoCapture()
@@ -237,7 +237,7 @@ final class BlockStore {
 
     // MARK: - Editing
 
-    /// Replaces the time and content of an event, task or cloud with `kind`,
+    /// Replaces the time and content of an event, task or cloud with `payload`,
     /// which must be the same type, and returns it as written. Its id, place
     /// and parent are kept, so only its own row changes.
     ///
@@ -245,26 +245,26 @@ final class BlockStore {
     /// cloud, in any project, is refused with `cloudOverlaps` and nothing
     /// is written (§4) — the cloud's own old span doesn't count.
     @discardableResult
-    func updateCalendarItem(id: UUID, to kind: BlockKind) throws -> Block {
+    func updateCalendarItem(id: UUID, to payload: BlockPayload) throws -> Block {
         let (block, entry) = try database.dbQueue.write { db in
             var block = try Self.fetchLive(id, db)
-            var kind = kind
-            switch (block.kind, kind) {
+            var payload = payload
+            switch (block.payload, payload) {
             case let (.task(_, old), .task(time, new)):
                 var new = new
                 new.done = old.done
-                kind = .task(time, new)
+                payload = .task(time, new)
             case (.event, .event), (.cloud, .cloud):
                 break
             default:
                 throw BlockStoreError.notEditable(id)
             }
-            if case let .cloud(time, _) = kind {
+            if case let .cloud(time, _) = payload {
                 try Self.checkNoCloudOverlap(time, excluding: id, db)
             }
             var capture = UndoCapture()
             try capture.watch(id, db)
-            block.kind = kind
+            block.payload = payload
             block.updatedAt = .nowForStorage
 
             try BlockRecord(block).update(db)
@@ -286,14 +286,14 @@ final class BlockStore {
             var block = try Self.fetchLive(id, db)
             var capture = UndoCapture()
             try capture.watch(id, db)
-            switch block.kind {
+            switch block.payload {
             case var .todo(content):
                 content.done = done
-                block.kind = .todo(content)
+                block.payload = .todo(content)
             case .task(let time, var content):
                 content.done = done
-                block.kind = .task(time, content)
-            case .event, .cloud, .note, .text, .header2, .project:
+                block.payload = .task(time, content)
+            default:
                 throw BlockStoreError.hasNoDoneState(id)
             }
             block.updatedAt = .nowForStorage
@@ -333,13 +333,13 @@ final class BlockStore {
     func changeType(id: UUID, to type: BlockType) throws -> Block {
         let (block, entry) = try database.dbQueue.write { db -> (Block, UndoEntry?) in
             var block = try Self.fetchLive(id, db)
-            guard let text = Self.text(of: block) else {
+            guard let text = block.editableText else {
                 throw BlockStoreError.hasNoText(id)
             }
             if block.type == type { return (block, nil) }
             var capture = UndoCapture()
             try capture.watch(id, db)
-            block.kind = try Self.kind(type, text: text)
+            block.payload = try Self.payload(type, text: text)
             block.updatedAt = .nowForStorage
 
             try BlockRecord(block).update(db)
@@ -361,16 +361,16 @@ final class BlockStore {
             .map { try $0.block() }
 
         for cloud in clouds where cloud.id != id {
-            if case let .cloud(other, content) = cloud.kind, time.overlaps(other) {
+            if case let .cloud(other, content) = cloud.payload, time.overlaps(other) {
                 throw BlockStoreError.cloudOverlaps(title: content.title)
             }
         }
     }
 
-    private func insert(_ kind: BlockKind, inParent parentID: UUID, after afterID: UUID?,
+    private func insert(_ payload: BlockPayload, inParent parentID: UUID, after afterID: UUID?,
                         _ db: Database) throws -> (child: Block, parent: Block) {
         var parent = try Self.fetchLive(parentID, db)
-        let child = Block(ownerID: ownerID, parentID: parentID, kind: kind, updatedAt: .nowForStorage)
+        let child = Block(ownerID: ownerID, parentID: parentID, payload: payload, updatedAt: .nowForStorage)
 
         if let afterID {
             guard let index = parent.children.firstIndex(of: afterID) else {
@@ -419,40 +419,30 @@ final class BlockStore {
         return try record.block()
     }
 
-    /// The words of a block that has them — `text`, `header_2`, `todo`.
-    private static func text(of block: Block) -> String? {
-        switch block.kind {
-        case let .text(content): content.text
-        case let .header2(content): content.text
-        case let .todo(content): content.text
-        case .event, .task, .cloud, .note, .project: nil
-        }
-    }
-
     /// A fresh block of one of the three types with words, holding `text`.
-    private static func kind(_ type: BlockType, text: String) throws -> BlockKind {
+    private static func payload(_ type: BlockType, text: String) throws -> BlockPayload {
         switch type {
         case .text: .text(TextContent(text: text))
         case .header2: .header2(Header2Content(text: text))
         case .todo: .todo(TodoContent(text: text))
-        case .event, .task, .cloud, .note, .project: throw BlockStoreError.typeHasNoText(type)
+        default: throw BlockStoreError.typeHasNoText(type)
         }
     }
 
     @discardableResult
     private static func write(_ block: Block, text: String, _ db: Database) throws -> Block {
         var block = block
-        switch block.kind {
+        switch block.payload {
         case var .text(content):
             content.text = text
-            block.kind = .text(content)
+            block.payload = .text(content)
         case var .header2(content):
             content.text = text
-            block.kind = .header2(content)
+            block.payload = .header2(content)
         case var .todo(content):
             content.text = text
-            block.kind = .todo(content)
-        case .event, .task, .cloud, .note, .project:
+            block.payload = .todo(content)
+        default:
             throw BlockStoreError.hasNoText(block.id)
         }
         block.updatedAt = .nowForStorage

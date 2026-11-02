@@ -11,16 +11,16 @@ struct UndoCaretTargetTests {
     private let owner = UUID()
 
     private func text(_ words: String) -> Block {
-        Block(ownerID: owner, kind: .text(TextContent(text: words)), updatedAt: Date())
+        Block(ownerID: owner, payload: .text(TextContent(text: words)), updatedAt: Date())
     }
 
     private func note() -> Block {
-        Block(ownerID: owner, kind: .note(NoteContent(title: "Note")), updatedAt: Date())
+        Block(ownerID: owner, payload: .note(NoteContent(title: "Note")), updatedAt: Date())
     }
 
     private func reworded(_ block: Block, _ words: String) -> Block {
         var copy = block
-        copy.kind = .text(TextContent(text: words))
+        copy.payload = .text(TextContent(text: words))
         return copy
     }
 

@@ -28,7 +28,7 @@ struct CalendarItemDialog: View {
     /// The events, tasks and clouds in a project, for the calendar preview.
     let calendarBlocks: (_ projectID: UUID) -> [Block]
     var onCancel: () -> Void
-    var onSave: (_ kind: BlockKind, _ projectID: UUID) throws -> Void
+    var onSave: (_ payload: BlockPayload, _ projectID: UUID) throws -> Void
     /// The item being edited, or `nil` when creating.
     let editing: Block?
     var onDelete: () throws -> Void
@@ -52,7 +52,7 @@ struct CalendarItemDialog: View {
          editing: Block? = nil,
          calendarBlocks: @escaping (_ projectID: UUID) -> [Block],
          onCancel: @escaping () -> Void,
-         onSave: @escaping (_ kind: BlockKind, _ projectID: UUID) throws -> Void,
+         onSave: @escaping (_ payload: BlockPayload, _ projectID: UUID) throws -> Void,
          onDelete: @escaping () throws -> Void = {}) {
         self.projects = projects
         self.editing = editing
@@ -138,7 +138,7 @@ struct CalendarItemDialog: View {
                     .focused($isTitleFocused)
                     .dialogField(focused: isTitleFocused)
 
-                ColorCircleButton(shown: .project(stored: draft.color?.hex ?? projectColor),
+                ColorCircleButton(shown: Color(stored: draft.color?.hex ?? projectColor),
                                   selection: colorSelection)
             }
         }
@@ -148,7 +148,7 @@ struct CalendarItemDialog: View {
     /// filled with: the chosen project's colour, so they change with the
     /// Project menu.
     private var accent: Color {
-        .project(stored: projectColor)
+        Color(stored: projectColor)
     }
 
     private var chosenProject: Block? {
@@ -158,14 +158,14 @@ struct CalendarItemDialog: View {
     /// The chosen project's stored colour — what the circle shows until a
     /// colour is picked for this item.
     private var projectColor: String? {
-        guard case let .project(content)? = chosenProject?.kind else { return nil }
+        guard case let .project(content)? = chosenProject?.payload else { return nil }
         return content.color
     }
 
     /// The circle's swatch. Picking the project's own colour clears the
     /// override, so the item keeps following the project (§4).
-    private var colorSelection: Binding<ProjectPalette> {
-        let inherited = projectColor.flatMap(ProjectPalette.init(hex:)) ?? .defaultProject
+    private var colorSelection: Binding<ColorPalette> {
+        let inherited = projectColor.flatMap(ColorPalette.init(hex:)) ?? .defaultSwatch
         return Binding(
             get: { draft.color ?? inherited },
             set: { draft.color = $0 == inherited ? nil : $0 })
@@ -333,10 +333,10 @@ struct CalendarItemDialog: View {
     }
 
     private func save() {
-        guard let kind = draft.kind(projectColor: projectColor) else { return }
+        guard let payload = draft.payload(projectColor: projectColor) else { return }
         let verb = editing == nil ? "create" : "save"
         do {
-            try onSave(kind, draft.projectID)
+            try onSave(payload, draft.projectID)
         } catch let error as BlockStoreError {
             // A refusal reads as a plain statement, not a failure.
             self.error = error.errorDescription

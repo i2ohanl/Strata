@@ -27,7 +27,7 @@ import SwiftUI
 //   represents and where it is used.
 // - The shade colours are bases for tier three. A view shouldn't use one bare.
 // - What stays out of here: the project palette and anything derived from a
-//   block's own colour (`Color.project(stored:)`, `Block.ownColor`) — that is
+//   block's own colour (`Color(stored:)`, `Block.ownColor`) — that is
 //   the user's data, not interface colour — and system styles that already
 //   adapt (`.primary`, `.secondary`, `.tint`, `.quaternary`, materials).
 // - The app is dark-mode only for now, so these are tuned for a dark

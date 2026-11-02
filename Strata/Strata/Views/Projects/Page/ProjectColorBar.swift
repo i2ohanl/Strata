@@ -8,8 +8,8 @@ import SwiftUI
 /// The project's colour as a thin bar beside its title. Clicking it opens the
 /// same swatch popover the colour circle does.
 struct ProjectColorBar: View {
-    let color: ProjectPalette
-    var onPick: (ProjectPalette) -> Void
+    let color: ColorPalette
+    var onPick: (ColorPalette) -> Void
 
     @State private var isPicking = false
     @State private var isHovered = false

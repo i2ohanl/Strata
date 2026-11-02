@@ -39,7 +39,7 @@ struct ProjectStoreTests {
         let created = try store.createProject(
             title: "  Thesis  ", color: .coral, description: "  ")
 
-        #expect(created.kind == .project(ProjectContent(title: "Thesis", color: "#ff7480", description: nil)))
+        #expect(created.payload == .project(ProjectContent(title: "Thesis", color: "#ff7480", description: nil)))
     }
 
     @Test func listsInInsertionOrder() throws {
@@ -64,13 +64,13 @@ struct ProjectStoreTests {
 
         try database.dbQueue.write { db in
             var archived = Block(ownerID: ownerID,
-                                 kind: .project(ProjectContent(title: "Archived")),
+                                 payload: .project(ProjectContent(title: "Archived")),
                                  updatedAt: Date())
             archived.archivedAt = Date()
             try BlockRecord(archived).insert(db)
 
             try BlockRecord(Block(ownerID: ownerID,
-                                  kind: .note(NoteContent(title: "Not a project")),
+                                  payload: .note(NoteContent(title: "Not a project")),
                                   updatedAt: Date())).insert(db)
         }
 
@@ -86,7 +86,7 @@ struct ProjectStoreTests {
         let updated = try store.updateProject(
             id: created.id, title: "  Thesis v2 ", color: .coral, description: "  ")
 
-        #expect(updated.kind == .project(ProjectContent(title: "Thesis v2", color: "#ff7480", description: nil)))
+        #expect(updated.payload == .project(ProjectContent(title: "Thesis v2", color: "#ff7480", description: nil)))
         #expect(updated.updatedAt >= created.updatedAt)
         #expect(store.projects == [updated])
 
@@ -114,11 +114,11 @@ struct ProjectStoreTests {
         let kept = try store.createProject(title: "Kept", color: .mint, description: "")
 
         let note = Block(ownerID: ownerID, parentID: doomed.id,
-                         kind: .note(NoteContent(title: "Child")), updatedAt: Date())
+                         payload: .note(NoteContent(title: "Child")), updatedAt: Date())
         let text = Block(ownerID: ownerID, parentID: note.id,
-                         kind: .text(TextContent(text: "Grandchild")), updatedAt: Date())
+                         payload: .text(TextContent(text: "Grandchild")), updatedAt: Date())
         let keptNote = Block(ownerID: ownerID, parentID: kept.id,
-                             kind: .note(NoteContent(title: "Other child")), updatedAt: Date())
+                             payload: .note(NoteContent(title: "Other child")), updatedAt: Date())
         try database.dbQueue.write { db in
             for block in [note, text, keptNote] { try BlockRecord(block).insert(db) }
         }
@@ -139,7 +139,7 @@ struct ProjectStoreTests {
 
     private func titles(_ store: ProjectStore) -> [String] {
         store.projects.compactMap {
-            if case let .project(content) = $0.kind { content.title } else { nil }
+            if case let .project(content) = $0.payload { content.title } else { nil }
         }
     }
 }

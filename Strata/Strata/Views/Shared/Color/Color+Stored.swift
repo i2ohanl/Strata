@@ -6,15 +6,12 @@
 import SwiftUI
 
 extension Color {
-    /// §4's colour derivation for a project. A project has no project above
-    /// it, so the walk is two steps: its own colour, else the neutral default.
-    ///
-    /// A stored value that is one of the seven swatches resolves through the
-    /// asset catalog; any other well-formed hex still renders as itself.
-    static func project(stored hex: String?) -> Color {
-        guard let hex else { return neutralDefault }
-        if let swatch = ProjectPalette(hex: hex) { return Color(swatch.assetName) }
-        return Color(hex: hex) ?? neutralDefault
+    /// A stored hex string as a colour: a palette swatch resolves through the
+    /// asset catalog, any other well-formed hex renders as itself, and `nil`
+    /// or malformed gives the neutral default.
+    init(stored hex: String?) {
+        guard let hex else { self = .neutralDefault; return }
+        self = ColorPalette(hex: hex).map { Color($0.assetName) } ?? Color(hex: hex) ?? .neutralDefault
     }
 
     /// The colour of a block that has none of its own and no project to

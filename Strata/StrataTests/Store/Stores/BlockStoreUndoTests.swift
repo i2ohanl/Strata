@@ -13,7 +13,7 @@ import Testing
 /// depends on what type a block is beyond how the edit was made.
 @MainActor
 struct BlockStoreUndoTests {
-    private func text(_ words: String) -> BlockKind { .text(TextContent(text: words)) }
+    private func text(_ words: String) -> BlockPayload { .text(TextContent(text: words)) }
 
     /// The project's content blocks as stored right now, in order.
     private func page(_ database: AppDatabase, _ projectID: UUID, _ store: ProjectStore) throws -> [Block] {
@@ -29,7 +29,7 @@ struct BlockStoreUndoTests {
 
     private func words(_ blocks: [Block]) -> [String] {
         blocks.map {
-            switch $0.kind {
+            switch $0.payload {
             case let .text(content): content.text
             case let .header2(content): content.text
             case let .todo(content): content.text
@@ -84,17 +84,17 @@ struct BlockStoreUndoTests {
 
         try store.blocks.setDone(id: todo.id, done: true)
         try store.blocks.changeType(id: todo.id, to: .header2)
-        #expect(try page(database, project.id, store).first?.kind == .header2(Header2Content(text: "Read")))
+        #expect(try page(database, project.id, store).first?.payload == .header2(Header2Content(text: "Read")))
 
         try store.blocks.undo()
-        #expect(try page(database, project.id, store).first?.kind == .todo(TodoContent(text: "Read", done: true)))
+        #expect(try page(database, project.id, store).first?.payload == .todo(TodoContent(text: "Read", done: true)))
 
         try store.blocks.undo()
-        #expect(try page(database, project.id, store).first?.kind == .todo(TodoContent(text: "Read", done: false)))
+        #expect(try page(database, project.id, store).first?.payload == .todo(TodoContent(text: "Read", done: false)))
 
         try store.blocks.redo()
         try store.blocks.redo()
-        #expect(try page(database, project.id, store).first?.kind == .header2(Header2Content(text: "Read")))
+        #expect(try page(database, project.id, store).first?.payload == .header2(Header2Content(text: "Read")))
     }
 
     /// A deleted note comes back with everything inside it, in its old place
@@ -142,7 +142,7 @@ struct BlockStoreUndoTests {
         let blocks = try page(database, project.id, store)
         #expect(blocks.map(\.id) == [heading.id, todo.id])
         #expect(words(blocks) == ["Meth", "od"])
-        #expect(blocks[1].kind == .todo(TodoContent(text: "od")))
+        #expect(blocks[1].payload == .todo(TodoContent(text: "od")))
 
         try store.blocks.redo()
         #expect(words(try page(database, project.id, store)) == ["Method"])
@@ -239,7 +239,7 @@ struct BlockStoreUndoTests {
         let ownerID = try database.ownerID()
         var project = try store.createProject(title: "Thesis", color: .mint, description: "")
         let todo = Block(ownerID: ownerID, parentID: project.id,
-                         kind: .todo(TodoContent(text: "Read")), updatedAt: Date())
+                         payload: .todo(TodoContent(text: "Read")), updatedAt: Date())
         project.children = [todo.id]
         try database.dbQueue.write { db in
             try BlockRecord(todo).insert(db)
@@ -265,12 +265,12 @@ struct BlockStoreUndoTests {
 
         let parent = try #require(undone.parents.first)
         #expect(parent.children.isEmpty)
-        guard case let .project(content) = parent.kind else {
+        guard case let .project(content) = parent.payload else {
             Issue.record("the parent should still be a project")
             return
         }
         #expect(content.title == "Dissertation")
-        #expect(content.color == ProjectPalette.coral.hex)
+        #expect(content.color == ColorPalette.coral.hex)
         #expect(store.projects == [parent])
     }
 

@@ -60,7 +60,7 @@ struct BlockList: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.element.id) { index, block in
                 BlockRow(handleGesture: dragGesture(for: block)) {
-                    BlockContentView(
+                    ContentBlockView(
                         block: block, actions: actions, focus: focus,
                         onReturn: { pressReturn(in: block, head: $0, tail: $1) },
                         // From the block with focus, which isn't always this
@@ -114,11 +114,11 @@ struct BlockList: View {
     private func run(_ command: SlashCommand, in block: Block, remaining: String) {
         actions.setText(block, remaining)
         if remaining.isEmpty {
-            if block.type != command.emptyKind.type {
-                actions.changeType(block, command.emptyKind.type)
+            if block.type != command.emptyPayload.type {
+                actions.changeType(block, command.emptyPayload.type)
             }
             caretRequest = CaretRequest(id: block.id)
-        } else if let id = actions.insert(command.emptyKind, block.id) {
+        } else if let id = actions.insert(command.emptyPayload, block.id) {
             caretRequest = CaretRequest(id: id)
         }
     }
@@ -133,7 +133,7 @@ struct BlockList: View {
         let block = blocks[index]
         let above = index > 0 ? blocks[index - 1] : nil
 
-        if let above, let aboveText = above.words {
+        if let above, let aboveText = above.editableText {
             guard actions.merge(block, text, above) else { return false }
             caretRequest = CaretRequest(id: above.id, place: .offset(aboveText.count))
             return true
@@ -171,11 +171,11 @@ struct BlockList: View {
     }
 
     private func worded(before index: Int) -> Block? {
-        blocks[..<index].last { $0.words != nil }
+        blocks[..<index].last { $0.editableText != nil }
     }
 
     private func worded(after index: Int) -> Block? {
-        blocks[(index + 1)...].first { $0.words != nil }
+        blocks[(index + 1)...].first { $0.editableText != nil }
     }
 
     /// The space below the last block. A click there puts the caret at the
@@ -199,7 +199,7 @@ struct BlockList: View {
     }
 
     private func writeAtEnd() {
-        if let last = blocks.last, last.kind == .text(TextContent(text: "")) {
+        if let last = blocks.last, last.payload == .text(TextContent(text: "")) {
             caretRequest = CaretRequest(id: last.id)
         } else if let id = actions.insert(.text(TextContent(text: "")), nil) {
             caretRequest = CaretRequest(id: id)
@@ -270,7 +270,7 @@ struct BlockList: View {
     private var floatingCopy: some View {
         if let drag, let frame = rowFrames[drag.id],
            let block = blocks.first(where: { $0.id == drag.id }) {
-            BlockContentView(block: block, actions: .none,
+            ContentBlockView(block: block, actions: .none,
                              focus: BlockFocus(focused: $copyFocusedID, caret: .constant(nil)),
                              onReturn: { _, _ in }, onExit: { _ in false },
                              onBackspaceAtStart: { _ in false },

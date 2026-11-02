@@ -23,8 +23,8 @@ struct BlockStoreTests {
         let ownerID = try database.ownerID()
         var project = try store.createProject(title: "Thesis", color: .mint, description: "")
 
-        func child(_ kind: BlockKind) -> Block {
-            Block(ownerID: ownerID, parentID: project.id, kind: kind, updatedAt: Date())
+        func child(_ payload: BlockPayload) -> Block {
+            Block(ownerID: ownerID, parentID: project.id, payload: payload, updatedAt: Date())
         }
         let heading = child(.header2(Header2Content(text: "Heading")))
         let text = child(.text(TextContent(text: "Text")))
@@ -36,7 +36,7 @@ struct BlockStoreTests {
         var archived = child(.text(TextContent(text: "Archived")))
         archived.archivedAt = Date()
         let nested = Block(ownerID: ownerID, parentID: note.id,
-                           kind: .text(TextContent(text: "Inside the note")), updatedAt: Date())
+                           payload: .text(TextContent(text: "Inside the note")), updatedAt: Date())
 
         // Inserted in one order, listed in another.
         project.children = [todo, heading, event, archived, note, text].map(\.id)
@@ -59,7 +59,7 @@ struct BlockStoreTests {
         var project = try store.createProject(title: "Thesis", color: .mint, description: "")
 
         let todo = Block(ownerID: ownerID, parentID: project.id,
-                         kind: .todo(TodoContent(text: "Book library room")),
+                         payload: .todo(TodoContent(text: "Book library room")),
                          updatedAt: Date(timeIntervalSince1970: 1))
         project.children = [todo.id]
         try database.dbQueue.write { db in
@@ -68,12 +68,12 @@ struct BlockStoreTests {
         }
 
         let checked = try store.blocks.setDone(id: todo.id, done: true)
-        #expect(checked.kind == .todo(TodoContent(text: "Book library room", done: true)))
+        #expect(checked.payload == .todo(TodoContent(text: "Book library room", done: true)))
         #expect(checked.updatedAt > todo.updatedAt)
         #expect(try store.blocks.contentChildren(of: project) == [checked])
 
         let unchecked = try store.blocks.setDone(id: todo.id, done: false)
-        #expect(unchecked.kind == .todo(TodoContent(text: "Book library room", done: false)))
+        #expect(unchecked.payload == .todo(TodoContent(text: "Book library room", done: false)))
         #expect(try store.blocks.contentChildren(of: project) == [unchecked])
 
         let projectUpdatedAt = try database.dbQueue.read { db in
@@ -91,7 +91,7 @@ struct BlockStoreTests {
 
         let time = TaskTime.unplaced(date: CalendarDate("2026-10-02")!)
         let task = Block(ownerID: ownerID, parentID: project.id,
-                         kind: .task(time, TaskContent(title: "Ch. 1 draft")),
+                         payload: .task(time, TaskContent(title: "Ch. 1 draft")),
                          updatedAt: Date(timeIntervalSince1970: 1))
         project.children = [task.id]
         try database.dbQueue.write { db in
@@ -100,7 +100,7 @@ struct BlockStoreTests {
         }
 
         let checked = try store.blocks.setDone(id: task.id, done: true)
-        #expect(checked.kind == .task(time, TaskContent(title: "Ch. 1 draft", done: true)))
+        #expect(checked.payload == .task(time, TaskContent(title: "Ch. 1 draft", done: true)))
         #expect(try store.blocks.calendarChildren(of: project) == [checked])
     }
 
@@ -114,8 +114,8 @@ struct BlockStoreTests {
         let zone = TimeZoneID("Australia/Melbourne")!
         let day = CalendarDate("2026-09-28")!
 
-        func child(_ kind: BlockKind) -> Block {
-            Block(ownerID: ownerID, parentID: project.id, kind: kind, updatedAt: Date())
+        func child(_ payload: BlockPayload) -> Block {
+            Block(ownerID: ownerID, parentID: project.id, payload: payload, updatedAt: Date())
         }
         let task = child(.task(.unplaced(date: day), TaskContent(title: "Task")))
         let cloud = child(.cloud(
@@ -159,8 +159,8 @@ struct BlockStoreTests {
         let ownerID = try database.ownerID()
         var project = try store.createProject(title: "Thesis", color: .mint, description: "")
 
-        func child(_ kind: BlockKind) -> Block {
-            Block(ownerID: ownerID, parentID: project.id, kind: kind,
+        func child(_ payload: BlockPayload) -> Block {
+            Block(ownerID: ownerID, parentID: project.id, payload: payload,
                   updatedAt: Date(timeIntervalSince1970: 1))
         }
         let heading = child(.header2(Header2Content(text: "Heading")))
@@ -176,9 +176,9 @@ struct BlockStoreTests {
         let newText = try store.blocks.setText(id: text.id, text: "")
         let newTodo = try store.blocks.setText(id: todo.id, text: "Line one\nline two")
 
-        #expect(newHeading.kind == .header2(Header2Content(text: "Method ")))
-        #expect(newText.kind == .text(TextContent(text: "")))
-        #expect(newTodo.kind == .todo(TodoContent(text: "Line one\nline two", done: true)))
+        #expect(newHeading.payload == .header2(Header2Content(text: "Method ")))
+        #expect(newText.payload == .text(TextContent(text: "")))
+        #expect(newTodo.payload == .todo(TodoContent(text: "Line one\nline two", done: true)))
         #expect(newHeading.updatedAt > heading.updatedAt)
         #expect(try store.blocks.contentChildren(of: project) == [newHeading, newText, newTodo])
 
@@ -213,11 +213,11 @@ struct BlockStoreTests {
 
         func text(_ value: String) -> Block {
             Block(ownerID: ownerID, parentID: project.id,
-                  kind: .text(TextContent(text: value)), updatedAt: Date(timeIntervalSince1970: 1))
+                  payload: .text(TextContent(text: value)), updatedAt: Date(timeIntervalSince1970: 1))
         }
         let a = text("A"), b = text("B"), c = text("C")
         let event = Block(ownerID: ownerID, parentID: project.id,
-                          kind: .event(.unplaced(startDate: CalendarDate(year: 2026, month: 9, day: 26)!,
+                          payload: .event(.unplaced(startDate: CalendarDate(year: 2026, month: 9, day: 26)!,
                                                  durationMinutes: 30),
                                        EventContent(title: "Event")),
                           updatedAt: Date(timeIntervalSince1970: 1))
@@ -259,7 +259,7 @@ struct BlockStoreTests {
         let ownerID = try database.ownerID()
         var project = try store.createProject(title: "Thesis", color: .mint, description: "")
         let child = Block(ownerID: ownerID, parentID: project.id,
-                          kind: .text(TextContent(text: "A")), updatedAt: Date())
+                          payload: .text(TextContent(text: "A")), updatedAt: Date())
         project.children = [child.id]
         try database.dbQueue.write { db in
             try BlockRecord(child).insert(db)
@@ -295,7 +295,7 @@ struct BlockStoreTests {
         #expect(middle.parentID == project.id)
         #expect(middle.ownerID == (try database.ownerID()))
         #expect(store.projects == [parent])
-        #expect(try store.blocks.contentChildren(of: parent).map(\.kind) == [
+        #expect(try store.blocks.contentChildren(of: parent).map(\.payload) == [
             .text(TextContent(text: "A")),
             .header2(Header2Content(text: "B")),
             .todo(TodoContent(text: "C")),
@@ -322,7 +322,7 @@ struct BlockStoreTests {
 
         #expect(parent.children == [todo.id, new.id, after.id])
         #expect(new.parentID == project.id)
-        #expect(try store.blocks.contentChildren(of: parent).map(\.kind) == [
+        #expect(try store.blocks.contentChildren(of: parent).map(\.payload) == [
             .todo(TodoContent(text: "Buy milk", done: true)),
             .todo(TodoContent(text: " and eggs", done: false)),
             .text(TextContent(text: "After")),
@@ -345,7 +345,7 @@ struct BlockStoreTests {
                                                        inParent: project.id, after: nil)
         let (_, parent) = try store.blocks.split(header.id, head: "Method", tail: " notes")
 
-        #expect(try store.blocks.contentChildren(of: parent).map(\.kind) == [
+        #expect(try store.blocks.contentChildren(of: parent).map(\.payload) == [
             .header2(Header2Content(text: "Method")),
             .text(TextContent(text: " notes")),
         ])
@@ -363,10 +363,10 @@ struct BlockStoreTests {
 
         let heading = try store.blocks.changeType(id: todo.id, to: .header2)
         #expect(heading.id == todo.id)
-        #expect(heading.kind == .header2(Header2Content(text: "Words")))
+        #expect(heading.payload == .header2(Header2Content(text: "Words")))
 
         let backToTodo = try store.blocks.changeType(id: todo.id, to: .todo)
-        #expect(backToTodo.kind == .todo(TodoContent(text: "Words", done: false)))
+        #expect(backToTodo.payload == .todo(TodoContent(text: "Words", done: false)))
         #expect(try store.blocks.contentChildren(of: project) == [backToTodo])
 
         #expect(throws: BlockStoreError.typeHasNoText(.note)) {
@@ -392,7 +392,7 @@ struct BlockStoreTests {
 
         let (target, parent) = try store.blocks.merge(todo.id, text: "od", into: heading.id)
 
-        #expect(target.kind == .header2(Header2Content(text: "Method")))
+        #expect(target.payload == .header2(Header2Content(text: "Method")))
         #expect(parent.children == [heading.id])
         #expect(store.projects == [parent])
         #expect(try store.blocks.contentChildren(of: parent) == [target])
@@ -445,7 +445,7 @@ struct BlockStoreTests {
 
         let (note, _) = try store.blocks.insertChild(.note(NoteContent(title: "Note")), inParent: project.id, after: nil)
         var old = Block(ownerID: ownerID, parentID: note.id,
-                        kind: .text(TextContent(text: "Old")), updatedAt: Date())
+                        payload: .text(TextContent(text: "Old")), updatedAt: Date())
         old.deletedAt = Date()
         try database.dbQueue.write { db in try BlockRecord(old).insert(db) }
 
@@ -463,7 +463,7 @@ struct BlockStoreTests {
     @Test func aCreatedCalendarBlockIsAChildAndUndoRemovesIt() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let project = try store.createProject(title: "Thesis", color: .mint, description: "")
-        let task = BlockKind.task(.unplaced(date: CalendarDate(year: 2026, month: 10, day: 6)!),
+        let task = BlockPayload.task(.unplaced(date: CalendarDate(year: 2026, month: 10, day: 6)!),
                                   TaskContent(title: "Email ethics office"))
 
         let (created, parent) = try store.blocks.insertChild(task, inParent: project.id, after: nil)
@@ -479,7 +479,7 @@ struct BlockStoreTests {
         #expect(try store.blocks.calendarChildren(of: reverted).isEmpty)
     }
 
-    private func cloud(_ title: String, _ day: Int, _ start: Int, _ end: Int) -> BlockKind {
+    private func cloud(_ title: String, _ day: Int, _ start: Int, _ end: Int) -> BlockPayload {
         let date = CalendarDate(year: 2026, month: 10, day: day)!
         let time = CloudTime(startDate: date, startTime: ClockTime(hour: start, minute: 0)!,
                              endDate: date, endTime: ClockTime(hour: end, minute: 0)!,
@@ -513,7 +513,7 @@ struct BlockStoreTests {
         return try store.blocks.calendarChildren(of: current)
     }
 
-    private func task(_ title: String, done: Bool = false) -> BlockKind {
+    private func task(_ title: String, done: Bool = false) -> BlockPayload {
         .task(.unplaced(date: CalendarDate(year: 2026, month: 10, day: 6)!),
               TaskContent(title: title, done: done))
     }
@@ -530,10 +530,10 @@ struct BlockStoreTests {
         let written = try store.blocks.updateCalendarItem(id: first.id, to: task("Email ethics office"))
 
         #expect(written.id == first.id)
-        #expect(written.kind == task("Email ethics office", done: true))
+        #expect(written.payload == task("Email ethics office", done: true))
         let parent = try stored(store, project)
         #expect(parent.map(\.id) == [first.id, second.id])
-        #expect(parent[0].kind == task("Email ethics office", done: true))
+        #expect(parent[0].payload == task("Email ethics office", done: true))
     }
 
     @Test func updatingACalendarItemCanBeUndone() throws {
@@ -544,7 +544,7 @@ struct BlockStoreTests {
         try store.blocks.updateCalendarItem(id: block.id, to: task("Changed"))
         try store.blocks.undo()
 
-        #expect(try stored(store, project).first?.kind == task("Email"))
+        #expect(try stored(store, project).first?.payload == task("Email"))
     }
 
     @Test func updatingToAnotherTypeOrAContentBlockIsRefused() throws {
@@ -572,7 +572,7 @@ struct BlockStoreTests {
         #expect(throws: BlockStoreError.cloudOverlaps(title: "Cooking")) {
             try store.blocks.updateCalendarItem(id: study.id, to: cloud("Study", 6, 10, 15))
         }
-        #expect(try stored(store, project).first { $0.id == study.id }?.kind
+        #expect(try stored(store, project).first { $0.id == study.id }?.payload
                 == cloud("Study", 6, 10, 13))
     }
 }

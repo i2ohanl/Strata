@@ -33,7 +33,7 @@ nonisolated struct CalendarItemDraft: Equatable {
     var title = ""
     var projectID: UUID
     /// A colour chosen for this item alone; `nil` follows the project (§4).
-    var color: ProjectPalette?
+    var color: ColorPalette?
     var notes = ""
 
     /// A task's due date, or where an event or cloud starts.
@@ -79,11 +79,11 @@ nonisolated struct CalendarItemDraft: Equatable {
         guard let projectID = block.parentID else { return nil }
         self.init(projectID: projectID)
 
-        switch block.kind {
+        switch block.payload {
         case let .task(time, content):
             type = .task
             title = content.title
-            color = content.color.flatMap(ProjectPalette.init(hex:))
+            color = content.color.flatMap(ColorPalette.init(hex:))
             notes = content.description ?? ""
             switch time {
             case let .placed(date, clock, zone):
@@ -98,7 +98,7 @@ nonisolated struct CalendarItemDraft: Equatable {
         case let .event(time, content):
             type = .event
             title = content.title
-            color = content.color.flatMap(ProjectPalette.init(hex:))
+            color = content.color.flatMap(ColorPalette.init(hex:))
             notes = content.description ?? ""
             location = content.location ?? ""
             switch time {
@@ -118,7 +118,7 @@ nonisolated struct CalendarItemDraft: Equatable {
         case let .cloud(time, content):
             type = .cloud
             title = content.title
-            color = content.color.flatMap(ProjectPalette.init(hex:))
+            color = content.color.flatMap(ColorPalette.init(hex:))
             notes = content.description ?? ""
             location = content.location ?? ""
             startDate = time.startDate
@@ -127,7 +127,7 @@ nonisolated struct CalendarItemDraft: Equatable {
             endTime = time.endTime
             timeZone = time.timezone
 
-        case .note, .todo, .text, .header2, .project:
+        default:
             return nil
         }
     }
@@ -198,7 +198,7 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// colour of the chosen project, which a cloud takes when it has none
     /// of its own — §4 has a cloud normally carry its colour, where an
     /// event or task follows the project's.
-    func kind(projectColor: String?, timeZone zone: TimeZoneID? = nil) -> BlockKind? {
+    func payload(projectColor: String?, timeZone zone: TimeZoneID? = nil) -> BlockPayload? {
         guard isValid else { return nil }
 
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -247,11 +247,11 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// The draft as a block to draw on the calendar preview, before it can be
     /// created: a blank title reads as "New event" and the like. `nil`
     /// while the times or duration don't make sense.
-    func previewKind(projectColor: String?, timeZone: TimeZoneID? = nil) -> BlockKind? {
+    func previewPayload(projectColor: String?, timeZone: TimeZoneID? = nil) -> BlockPayload? {
         guard endError == nil, durationError == nil else { return nil }
         var preview = self
         if Self.nonBlank(title) == nil { preview.title = "New \(type.label.lowercased())" }
-        return preview.kind(projectColor: projectColor, timeZone: timeZone)
+        return preview.payload(projectColor: projectColor, timeZone: timeZone)
     }
 
     private static func nonBlank(_ text: String) -> String? {

@@ -23,7 +23,7 @@ struct BlockTypeTests {
     }
 
     @Test func onlyCalendarTypesHaveTime() {
-        #expect(BlockType.allCases.filter(\.hasTime) == [.event, .task, .cloud])
+        #expect(BlockType.allCases.filter(\.isCalendarBlock) == [.event, .task, .cloud])
     }
 
     @Test func onlyContentBlocksMayLiveInsideANote() {

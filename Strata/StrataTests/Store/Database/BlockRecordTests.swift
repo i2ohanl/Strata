@@ -26,14 +26,14 @@ struct BlockRecordTests {
     @Test func projectRoundTrips() throws {
         let project = Block(
             ownerID: UUID(),
-            kind: .project(ProjectContent(title: "Thesis", color: "#84e3c8", description: "PhD")),
+            payload: .project(ProjectContent(title: "Thesis", color: "#84e3c8", description: "PhD")),
             updatedAt: Date(timeIntervalSince1970: 1_700_000_000.123))
 
         let restored = try roundTrip(project)
 
         #expect(restored.id == project.id)
         #expect(restored.ownerID == project.ownerID)
-        #expect(restored.kind == project.kind)
+        #expect(restored.payload == project.payload)
         #expect(restored.parentID == nil)
         #expect(restored.children.isEmpty)
         #expect(restored.deletedAt == nil)
@@ -44,7 +44,7 @@ struct BlockRecordTests {
     @Test func projectWritesNullTime() throws {
         let record = try BlockRecord(Block(
             ownerID: UUID(),
-            kind: .project(ProjectContent(title: "Thesis")),
+            payload: .project(ProjectContent(title: "Thesis")),
             updatedAt: Date()))
 
         #expect(record.time == nil)
@@ -58,7 +58,7 @@ struct BlockRecordTests {
             ownerID: UUID(),
             parentID: nil,
             children: [child],
-            kind: .event(
+            payload: .event(
                 .placed(
                     startDate: try #require(CalendarDate("2026-09-14")),
                     startTime: try #require(ClockTime("10:00")),
@@ -72,7 +72,7 @@ struct BlockRecordTests {
         // parent_id must reference a real row, so only children is exercised
         // through the table; parent_id is checked on the record alone.
         let restored = try roundTrip(event)
-        #expect(restored.kind == event.kind)
+        #expect(restored.payload == event.payload)
         #expect(restored.children == [child])
         #expect(restored.archivedAt == Date(timeIntervalSince1970: 5))
 
@@ -86,7 +86,7 @@ struct BlockRecordTests {
     @Test func timestampsAreEpochMilliseconds() throws {
         let record = try BlockRecord(Block(
             ownerID: UUID(),
-            kind: .todo(TodoContent(text: "milk")),
+            payload: .todo(TodoContent(text: "milk")),
             updatedAt: Date(timeIntervalSince1970: 1.5)))
 
         #expect(record.updatedAt == 1500)
@@ -94,15 +94,15 @@ struct BlockRecordTests {
     }
 
     @Test(arguments: [
-        BlockKind.task(.unplaced(date: CalendarDate("2026-09-14")!), TaskContent(title: "t")),
+        BlockPayload.task(.unplaced(date: CalendarDate("2026-09-14")!), TaskContent(title: "t")),
         .note(NoteContent(title: "n")),
         .todo(TodoContent(text: "d", done: true)),
         .text(TextContent(text: "x")),
         .header2(Header2Content(text: "h")),
     ])
-    func everyKindRoundTrips(kind: BlockKind) throws {
-        let block = Block(ownerID: UUID(), kind: kind, updatedAt: Date(timeIntervalSince1970: 0))
-        #expect(try roundTrip(block).kind == kind)
+    func everyPayloadRoundTrips(payload: BlockPayload) throws {
+        let block = Block(ownerID: UUID(), payload: payload, updatedAt: Date(timeIntervalSince1970: 0))
+        #expect(try roundTrip(block).payload == payload)
     }
 
     /// A row as the schema alone would allow it — the schema cannot rule out

@@ -8,7 +8,7 @@ import SwiftUI
 /// The small popup over a block in the popup's calendar preview: its whole name,
 /// which the narrow rows cut short, and when it is.
 struct CalendarPreviewHoverCard: View {
-    let item: UpcomingSchedule.Item
+    let entry: PerDayTimelineEntry
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -25,18 +25,18 @@ struct CalendarPreviewHoverCard: View {
     }
 
     private var title: String {
-        switch item.block.kind {
+        switch entry.block.payload {
         case let .event(_, content): content.title
         case let .task(_, content): content.title
         case let .cloud(_, content): content.title
-        case .note, .todo, .text, .header2, .project: ""
+        default: ""
         }
     }
 
     /// "14:30 – 15:30 · 1h", with the dates when it crosses midnight;
     /// "Anytime · 30m" for an untimed event; "Due 14:30" for a task.
     private var timing: String {
-        switch item.block.kind {
+        switch entry.block.payload {
         case let .event(.placed(startDate, startTime, endDate, endTime, _), _):
             return span(startDate, startTime, endDate, endTime, approximate: false)
         case let .event(.unplaced(_, minutes), _):
@@ -47,7 +47,7 @@ struct CalendarPreviewHoverCard: View {
             return "Due \(time)"
         case .task(.unplaced, _):
             return "Due any time"
-        case .note, .todo, .text, .header2, .project:
+        default:
             return ""
         }
     }

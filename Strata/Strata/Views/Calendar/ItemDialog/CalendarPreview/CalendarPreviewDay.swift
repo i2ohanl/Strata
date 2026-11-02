@@ -39,10 +39,10 @@ struct CalendarPreviewDay: View {
             GroupHeader(title: UpcomingRail.format(layout.day, "EEE").uppercased(),
                         detail: UpcomingRail.format(layout.day, "MMMd"))
 
-            ForEach(layout.untimed) { item in
-                hoverable(row(item, height: nil), item)
+            ForEach(layout.untimed) { entry in
+                hoverable(row(entry, height: nil), entry)
                     .overlay {
-                        if item.id == draftID { draftOutline(for: item.block) }
+                        if entry.id == draftID { draftOutline(for: entry.block) }
                     }
             }
 
@@ -67,11 +67,11 @@ struct CalendarPreviewDay: View {
                 ForEach(layout.placed) { placed in
                     let columns = CGFloat(placed.columnCount)
                     let columnWidth = (width - Self.gap * (columns - 1)) / columns
-                    hoverable(row(placed.item, height: CGFloat(placed.minutes.count) * Self.minuteHeight),
-                              placed.item)
+                    hoverable(row(placed.entry, height: CGFloat(placed.minutes.count) * Self.minuteHeight),
+                              placed.entry)
                         .frame(width: columnWidth)
                         .overlay {
-                            if placed.id == draftID { draftOutline(for: placed.item.block) }
+                            if placed.id == draftID { draftOutline(for: placed.entry.block) }
                         }
                         .offset(x: Self.gutter + CGFloat(placed.column) * (columnWidth + Self.gap),
                                 y: CGFloat(placed.minutes.lowerBound) * Self.minuteHeight)
@@ -88,19 +88,19 @@ struct CalendarPreviewDay: View {
 
     /// `row` with a card beside it, while the pointer is over it, that gives
     /// the whole name and the times — the rows are too narrow to.
-    private func hoverable(_ row: some View, _ item: UpcomingSchedule.Item) -> some View {
+    private func hoverable(_ row: some View, _ entry: PerDayTimelineEntry) -> some View {
         row
             .onHover { isInside in
                 if isInside {
-                    hoveredID = item.id
-                } else if hoveredID == item.id {
+                    hoveredID = entry.id
+                } else if hoveredID == entry.id {
                     hoveredID = nil
                 }
             }
-            .popover(isPresented: Binding(get: { hoveredID == item.id },
-                                          set: { if !$0, hoveredID == item.id { hoveredID = nil } }),
+            .popover(isPresented: Binding(get: { hoveredID == entry.id },
+                                          set: { if !$0, hoveredID == entry.id { hoveredID = nil } }),
                      arrowEdge: .top) {
-                CalendarPreviewHoverCard(item: item)
+                CalendarPreviewHoverCard(entry: entry)
             }
     }
 
@@ -108,7 +108,7 @@ struct CalendarPreviewDay: View {
     /// its row: rounded ends for a cloud.
     @ViewBuilder
     private func draftOutline(for block: Block) -> some View {
-        if case .cloud = block.kind {
+        if case .cloud = block.payload {
             RoundedRectangle(cornerRadius: UpcomingRow.baseHeight / 2)
                 .strokeBorder(.draftBorder, lineWidth: 2)
         } else {
@@ -119,7 +119,7 @@ struct CalendarPreviewDay: View {
     /// Where you are in the day: a rule in the project's colour across the
     /// clock, with a dot at its left end, over anything it crosses.
     private func nowLine(_ now: ClockTime) -> some View {
-        let color = Color.project(stored: projectColor)
+        let color = Color(stored: projectColor)
         return HStack(spacing: 0) {
             Circle().fill(color).frame(width: 7, height: 7)
             Rectangle().fill(color).frame(height: 1.5)
@@ -150,12 +150,12 @@ struct CalendarPreviewDay: View {
         .frame(height: Self.hourHeight, alignment: .top)
     }
 
-    private func row(_ item: UpcomingSchedule.Item, height: CGFloat?) -> some View {
-        UpcomingRow(item: item, color: color(of: item.block), dayStyle: .none,
+    private func row(_ entry: PerDayTimelineEntry, height: CGFloat?) -> some View {
+        UpcomingRow(entry: entry, color: color(of: entry.block), dayStyle: .none,
                     scaledHeight: height, onToggle: {})
     }
 
     private func color(of block: Block) -> Color {
-        .project(stored: block.ownColor ?? projectColor)
+        Color(stored: block.ownColor ?? projectColor)
     }
 }

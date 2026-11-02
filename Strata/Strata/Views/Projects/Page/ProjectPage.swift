@@ -17,7 +17,7 @@ struct ProjectPage: View {
     /// is over it, so they reach the dialog's own fields instead.
     var allowsUndo = true
     /// Saves an edit made in the header: title, colour and description.
-    var onSave: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
+    var onSave: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
     var onAddItem: () -> Void
     /// A row of the rail was clicked.
     var onEditItem: (Block) -> Void
@@ -54,7 +54,7 @@ struct ProjectPage: View {
     }
 
     var body: some View {
-        if case let .project(content) = project.kind {
+        if case let .project(content) = project.payload {
             VStack(spacing: 0) {
                 ProjectHeader(content: content, updatedAt: project.updatedAt,
                               isEditing: $isEditingHeader, onSave: onSave, onDelete: { isConfirmingDelete = true })
@@ -183,10 +183,10 @@ struct ProjectPage: View {
     /// claims a state the database doesn't have.
     private func toggle(_ block: Block) {
         let done: Bool
-        switch block.kind {
+        switch block.payload {
         case let .todo(content): done = content.done
         case let .task(_, content): done = content.done
-        case .event, .cloud, .note, .text, .header2, .project: return
+        default: return
         }
         do {
             show(try blocks.setDone(id: block.id, done: !done))
@@ -234,9 +234,9 @@ struct ProjectPage: View {
         }
     }
 
-    private func insert(_ kind: BlockKind, after afterID: UUID?) -> UUID? {
+    private func insert(_ payload: BlockPayload, after afterID: UUID?) -> UUID? {
         do {
-            let (child, parent) = try blocks.insertChild(kind, inParent: project.id, after: afterID)
+            let (child, parent) = try blocks.insertChild(payload, inParent: project.id, after: afterID)
             contentBlocks = try blocks.contentChildren(of: parent)
             return child.id
         } catch {

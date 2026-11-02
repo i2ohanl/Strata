@@ -40,7 +40,7 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
     }
 
     /// Splits a block into its columns. The `time` and `content` blobs are
-    /// encoded per kind, so the JSON written is exactly the shape §4 gives
+    /// encoded per type, so the JSON written is exactly the shape §4 gives
     /// for that type and no other.
     init(_ block: Block) throws {
         let encoder = JSONEncoder()
@@ -58,7 +58,7 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
             String(decoding: try encoder.encode(value), as: UTF8.self)
         }
 
-        switch block.kind {
+        switch block.payload {
         case let .event(time, content):
             self.time = try json(time)
             self.content = try json(content)
@@ -101,7 +101,7 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
             return try decoder.decode(T.self, from: Data(column.utf8))
         }
 
-        let kind: BlockKind = switch blockType {
+        let payload: BlockPayload = switch blockType {
         case .event:
             .event(try blob(time, "time", as: EventTime.self),
                    try blob(content, "content", as: EventContent.self))
@@ -132,7 +132,7 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
             ownerID: try Self.uuid(ownerID),
             parentID: try parentID.map(Self.uuid),
             children: childIDs,
-            kind: kind,
+            payload: payload,
             updatedAt: Self.date(updatedAt),
             deletedAt: deletedAt.map(Self.date),
             archivedAt: archivedAt.map(Self.date))

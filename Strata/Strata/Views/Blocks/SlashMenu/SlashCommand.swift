@@ -31,7 +31,7 @@ enum SlashCommand: CaseIterable, Identifiable {
     }
 
     /// A fresh, empty block of this type.
-    var emptyKind: BlockKind {
+    var emptyPayload: BlockPayload {
         switch self {
         case .text: .text(TextContent(text: ""))
         case .header2: .header2(Header2Content(text: ""))

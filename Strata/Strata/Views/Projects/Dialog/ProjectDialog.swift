@@ -11,21 +11,21 @@ import SwiftUI
 /// place, in `ProjectHeader`.
 struct ProjectDialog: View {
     var onCancel: () -> Void
-    var onConfirm: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
+    var onConfirm: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
 
     @State private var title: String
     @State private var description: String
-    @State private var color: ProjectPalette
+    @State private var color: ColorPalette
     @State private var error: String?
 
     /// A blank dialog for a new project.
     init(onCancel: @escaping () -> Void,
-         onCreate: @escaping (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void) {
+         onCreate: @escaping (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void) {
         self.onCancel = onCancel
         self.onConfirm = onCreate
         _title = State(initialValue: "")
         _description = State(initialValue: "")
-        _color = State(initialValue: .defaultProject)
+        _color = State(initialValue: .defaultSwatch)
     }
 
     @FocusState private var isTitleFocused: Bool

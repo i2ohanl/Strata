@@ -21,7 +21,7 @@ struct ProjectHeader: View {
     /// Undo to the field instead of the block history.
     @Binding var isEditing: Bool
     /// Saves the title, colour and description as they now stand.
-    var onSave: (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void
+    var onSave: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
     /// Asks to delete the project. The page owns the confirmation.
     var onDelete: () -> Void
 
@@ -33,7 +33,7 @@ struct ProjectHeader: View {
     @FocusState private var focus: Field?
 
     init(content: ProjectContent, updatedAt: Date, isEditing: Binding<Bool>,
-         onSave: @escaping (_ title: String, _ color: ProjectPalette, _ description: String) throws -> Void,
+         onSave: @escaping (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void,
          onDelete: @escaping () -> Void) {
         self.content = content
         self.updatedAt = updatedAt
@@ -45,8 +45,8 @@ struct ProjectHeader: View {
     }
 
     /// A stored colour that is not one of the swatches shows as the default.
-    private var color: ProjectPalette {
-        content.color.flatMap(ProjectPalette.init(hex:)) ?? .defaultProject
+    private var color: ColorPalette {
+        content.color.flatMap(ColorPalette.init(hex:)) ?? .defaultSwatch
     }
 
     var body: some View {
@@ -113,7 +113,7 @@ struct ProjectHeader: View {
     }
 
     /// Saves the words, and reports a failure under the description.
-    private func save(color: ProjectPalette? = nil) {
+    private func save(color: ColorPalette? = nil) {
         do {
             try commit(color: color ?? self.color)
             saveError = nil
@@ -124,7 +124,7 @@ struct ProjectHeader: View {
 
     /// Writes only what differs from what's stored. A blank title is put
     /// back to the stored one rather than saved.
-    private func commit(color: ProjectPalette) throws {
+    private func commit(color: ColorPalette) throws {
         if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             title = content.title
         }

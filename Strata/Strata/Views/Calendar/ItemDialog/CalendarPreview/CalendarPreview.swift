@@ -66,8 +66,8 @@ struct CalendarPreview: View {
 
     /// The draft as a block among the others, once it makes sense to draw.
     private var preview: [Block] {
-        guard let kind = draft.previewKind(projectColor: projectColor) else { return [] }
-        return [Block(id: draftID, ownerID: draftID, kind: kind, updatedAt: Date())]
+        guard let payload = draft.previewPayload(projectColor: projectColor) else { return [] }
+        return [Block(id: draftID, ownerID: draftID, payload: payload, updatedAt: Date())]
     }
 
     /// What to bring to the top: just above where the item starts, or

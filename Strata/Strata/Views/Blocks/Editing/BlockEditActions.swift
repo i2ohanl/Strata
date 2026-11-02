@@ -26,7 +26,7 @@ struct BlockEditActions {
     /// Make a worded block another worded type, keeping its words.
     var changeType: (Block, BlockType) -> Void
     /// Add a block just after a sibling, or at the end for `nil`.
-    var insert: (_ kind: BlockKind, _ after: UUID?) -> UUID?
+    var insert: (_ payload: BlockPayload, _ after: UUID?) -> UUID?
     /// Put `text` — the first block's words, as typed — onto the end of the
     /// second block, and delete the first.
     var merge: (_ block: Block, _ text: String, _ into: Block) -> Bool

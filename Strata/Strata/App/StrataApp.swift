@@ -30,7 +30,7 @@ struct StrataApp: App {
     private static func startNotifications(database: AppDatabase) -> NotificationSync? {
         guard !RunEnvironment.isRunningTests else { return nil }
 
-        NotificationPresenter.install()
+        ForegroundNotificationPresenter.install()
         let scheduler = NotificationScheduler()
         let sync = NotificationSync(database: database, scheduler: scheduler)
         Task {

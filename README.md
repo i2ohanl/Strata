@@ -1,0 +1,83 @@
+# Strata
+
+A single-user, local-first desktop calendar and task manager for macOS, built natively in Swift and SwiftUI on a local SQLite database (via GRDB). It is made for one person's own use on Apple devices.
+
+## Why it exists
+
+Existing calendars — Google Calendar in particular — have 5 missing features:
+
+- Rigid grouping (one flat list of calendars, no real containment)
+- Poor view flexibility (you get what you're given)
+- No way to sketch out a day without creating real events
+- No priority visibility
+- No soft or elastic time blocks — everything is a hard-edged appointment
+
+Strata is a work in progress, and these problems are being actively worked on.
+
+Strata is a calendar shaped around how one person actually plans, rather than a general-purpose product.
+
+## Core concepts
+
+Two ideas are borrowed from Notion:
+
+1. **Everything is a block.** Events, tasks, notes, to-dos and projects are all the same kind of thing, told apart by their type.
+2. **Blocks contain other blocks.** A project holds its events and notes, a note holds its text and to-dos, and so on down.
+
+### Types of block
+
+Blocks fall into three groups:
+
+- **Calendar blocks** have a date, and usually a time — events (a span, like a meeting), tasks (a point in time you tick off) and clouds (a block of time set aside for an area of life, like study or self-care, which events can overlap).
+- **Content blocks** have no time and live inside another block — notes, to-dos, text and headings.
+- **Projects** are containers: something bounded with an end, like a course or a birthday, holding any kind of block.
+
+### How blocks behave
+
+- **One parent.** Every block sits inside exactly one other block, or at the top level. An event, task or cloud belongs to at most one project.
+- **Colour follows the project.** A block shows its own colour if it has one, otherwise its project's. Events usually take their project's colour; clouds usually have their own.
+- **Deleting is permanent.** Deleting a block removes it and everything inside it.
+- **Clouds can't overlap.** No two clouds may share any time, in any project. Events, tasks and clouds of different kinds can overlap freely, and are shown side by side.
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| UI | Swift and SwiftUI, native macOS |
+| Persistence | SQLite through [GRDB](https://github.com/groue/GRDB.swift) |
+
+**Why native.** This is a personal tool on the author's own Apple hardware, so native gives the best macOS experience (system look and feel, correct window and keyboard behaviour). The usual reason to accept cross-platform compromises does not apply.
+
+**Why GRDB rather than SwiftData.** The database schema is designed by hand. SwiftData wants to own the persistence model; GRDB leaves the schema exactly as written.
+
+## Getting started
+
+Requirements: macOS with a recent Xcode. The project targets macOS 26.0.
+
+```bash
+open Strata/Strata.xcodeproj
+```
+
+Build and run the `Strata` scheme. GRDB is fetched through Swift Package Manager on first build. The app is sandboxed, and its database lives at:
+
+```
+~/Library/Containers/com.rohan.Strata/Data/Library/Application Support/Strata/strata.sqlite
+```
+
+To run the unit tests, use Product ▸ Test in Xcode, or:
+
+```bash
+xcodebuild test -project Strata/Strata.xcodeproj -scheme Strata -destination 'platform=macOS'
+```
+
+## Project layout
+
+```
+Strata/Strata/
+  App/            Entry point, root view, Undo commands
+  Models/         Pure values and logic: blocks, time, schedule, notifications
+  Store/          SQLite and GRDB: database, BlockStore, ProjectStore, undo journal
+  Notifications/  System reminder scheduling
+  Views/          SwiftUI: Blocks, Calendar, Projects, Shared
+Strata/StrataTests/   Unit tests, mirroring the source folders
+CLAUDE.md             Context for AI coding agents
+```

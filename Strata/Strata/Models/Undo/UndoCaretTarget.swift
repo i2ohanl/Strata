@@ -27,14 +27,14 @@ nonisolated enum UndoCaretTarget {
     /// had the block never been added.
     static func choose(restored: [UUID], before: [Block], after: [Block]) -> Target? {
         let putBack = Set(restored)
-        if let block = after.last(where: { putBack.contains($0.id) && $0.words != nil }) {
-            let earlier = before.first { $0.id == block.id }?.words
-            return Target(id: block.id, offset: endOfChange(from: earlier, to: block.words))
+        if let block = after.last(where: { putBack.contains($0.id) && $0.editableText != nil }) {
+            let earlier = before.first { $0.id == block.id }?.editableText
+            return Target(id: block.id, offset: endOfChange(from: earlier, to: block.editableText))
         }
 
         let remaining = Set(after.map(\.id))
         guard let vanished = before.firstIndex(where: { !remaining.contains($0.id) }),
-              let above = before[..<vanished].last(where: { remaining.contains($0.id) && $0.words != nil })
+              let above = before[..<vanished].last(where: { remaining.contains($0.id) && $0.editableText != nil })
         else { return nil }
         return Target(id: above.id, offset: nil)
     }

@@ -17,14 +17,14 @@ struct CalendarPreviewLayoutTests {
 
     private func event(_ title: String, _ start: String, _ startTime: String,
                        _ end: String, _ endTime: String) -> Block {
-        Block(ownerID: owner, kind: .event(
+        Block(ownerID: owner, payload: .event(
             .placed(startDate: date(start), startTime: time(startTime),
                     endDate: date(end), endTime: time(endTime), timezone: zone),
             EventContent(title: title)), updatedAt: Date())
     }
 
     private func untimedEvent(_ title: String, _ start: String) -> Block {
-        Block(ownerID: owner, kind: .event(.unplaced(startDate: date(start), durationMinutes: 60),
+        Block(ownerID: owner, payload: .event(.unplaced(startDate: date(start), durationMinutes: 60),
                                            EventContent(title: title)), updatedAt: Date())
     }
 
@@ -34,11 +34,11 @@ struct CalendarPreviewLayoutTests {
         } else {
             .unplaced(date: date(on))
         }
-        return Block(ownerID: owner, kind: .task(taskTime, TaskContent(title: title)), updatedAt: Date())
+        return Block(ownerID: owner, payload: .task(taskTime, TaskContent(title: title)), updatedAt: Date())
     }
 
-    private func title(_ item: UpcomingSchedule.Item) -> String {
-        switch item.block.kind {
+    private func title(_ entry: PerDayTimelineEntry) -> String {
+        switch entry.block.payload {
         case let .event(_, content): content.title
         case let .task(_, content): content.title
         case let .cloud(_, content): content.title
@@ -48,7 +48,7 @@ struct CalendarPreviewLayoutTests {
 
     private func placed(_ blocks: [Block]) -> [String: CalendarPreviewLayout.Placed] {
         let layout = CalendarPreviewLayout(blocks: blocks, on: day)
-        return Dictionary(uniqueKeysWithValues: layout.placed.map { (title($0.item), $0) })
+        return Dictionary(uniqueKeysWithValues: layout.placed.map { (title($0.entry), $0) })
     }
 
     /// Two hours between a 2pm end and a 4pm start is two hours of clock.
@@ -107,7 +107,7 @@ struct CalendarPreviewLayoutTests {
             event("Timed", "2026-10-06", "09:00", "2026-10-06", "10:00"),
         ], on: day)
         #expect(layout.untimed.map(title) == ["Untimed", "Plain task"])
-        #expect(layout.placed.map { title($0.item) } == ["Timed"])
+        #expect(layout.placed.map { title($0.entry) } == ["Timed"])
     }
 
     @Test func leavesOutOtherDays() {
@@ -124,11 +124,11 @@ struct CalendarPreviewLayoutTests {
 
         let first = CalendarPreviewLayout(blocks: [span], on: date("2026-10-05"))
         #expect(first.placed[0].minutes == 1200..<1440)
-        #expect(first.placed[0].item.time == time("20:00"))
+        #expect(first.placed[0].entry.startTime == time("20:00"))
 
         let middle = CalendarPreviewLayout(blocks: [span], on: day)
         #expect(middle.placed[0].minutes == 0..<1440)
-        #expect(middle.placed[0].item.isContinuing)
+        #expect(middle.placed[0].entry.isCarriedOverFromEarlierDay)
 
         let last = CalendarPreviewLayout(blocks: [span], on: date("2026-10-07"))
         #expect(last.placed[0].minutes == 0..<480)

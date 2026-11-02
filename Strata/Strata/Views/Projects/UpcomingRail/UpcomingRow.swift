@@ -25,7 +25,7 @@ struct UpcomingRow: View {
         case weekdayAndDate
     }
 
-    let item: UpcomingSchedule.Item
+    let entry: PerDayTimelineEntry
     let color: Color
     let dayStyle: DayStyle
     /// Its height under Today and Tomorrow; `nil` further out, where it's
@@ -68,7 +68,7 @@ struct UpcomingRow: View {
     }
 
     private var hoverShape: some Shape {
-        switch item.block.kind {
+        switch entry.block.payload {
         case .cloud: RoundedRectangle(cornerRadius: Self.baseHeight / 2)
         case .task: RoundedRectangle(cornerRadius: 4)
         default: RoundedRectangle(cornerRadius: 0)
@@ -77,13 +77,13 @@ struct UpcomingRow: View {
 
     @ViewBuilder
     private var content: some View {
-        switch item.block.kind {
+        switch entry.block.payload {
         // An untimed event is a faint tint with its title in the project's
         // colour, so it reads as free of the clock — not as something
         // that's been and gone.
         case let .event(time, content):
             block(title: content.title, weight: .semibold, time: eventTime(time),
-                  duration: item.durationMinutes.map(Self.duration(minutes:)),
+                  duration: entry.durationMinutes.map(Self.duration(minutes:)),
                   location: content.location, description: content.description,
                   textColor: time.isPlaced ? nil : color)
                 .padding(.leading, 11)
@@ -97,7 +97,7 @@ struct UpcomingRow: View {
 
         case let .cloud(time, content):
             block(title: content.title, weight: .regular, time: cloudTime(time),
-                  duration: item.durationMinutes.map { "~" + Self.duration(minutes: $0) },
+                  duration: entry.durationMinutes.map { "~" + Self.duration(minutes: $0) },
                   location: content.location, description: content.description)
                 .padding(.horizontal, 12)
                 .frame(height: height, alignment: .top)
@@ -122,12 +122,12 @@ struct UpcomingRow: View {
                     .strikethrough(content.done)
                     .foregroundStyle(content.done ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                label(join(day, item.time?.description))
+                label(join(day, entry.startTime?.description))
             }
             .padding(.horizontal, 8)
             .frame(height: Self.baseHeight)
 
-        case .note, .todo, .text, .header2, .project:
+        default:
             EmptyView()
         }
     }
@@ -225,7 +225,7 @@ struct UpcomingRow: View {
     private func eventTime(_ time: EventTime) -> String? {
         switch time {
         case let .placed(startDate, startTime, _, _, _):
-            if item.isContinuing {
+            if entry.isCarriedOverFromEarlierDay {
                 return "since \(UpcomingRail.format(startDate, "EEEd"))"
             }
             return join(day, startTime.description)
@@ -235,7 +235,7 @@ struct UpcomingRow: View {
     }
 
     private func cloudTime(_ time: CloudTime) -> String {
-        if item.isContinuing {
+        if entry.isCarriedOverFromEarlierDay {
             return "since \(UpcomingRail.format(time.startDate, "EEEd"))"
         }
         return join(day, time.startTime.description)
@@ -245,8 +245,8 @@ struct UpcomingRow: View {
     private var day: String? {
         switch dayStyle {
         case .none: nil
-        case .weekday: UpcomingRail.format(item.day, "EEE")
-        case .weekdayAndDate: UpcomingRail.format(item.day, "EEEd")
+        case .weekday: UpcomingRail.format(entry.day, "EEE")
+        case .weekdayAndDate: UpcomingRail.format(entry.day, "EEEd")
         }
     }
 

@@ -55,21 +55,21 @@ struct UpcomingRail: View {
                     }
 
                     group("TODAY", detail: Self.format(today, "EEEd"),
-                          items: upcoming.todayItems, dayStyle: .none, clockDay: today,
+                          entries: upcoming.todayEntries, dayStyle: .none, clockDay: today,
                           now: now)
                     group("TOMORROW", detail: Self.format(upcoming.tomorrow, "EEEd"),
-                          items: upcoming.tomorrowItems, dayStyle: .none,
+                          entries: upcoming.tomorrowEntries, dayStyle: .none,
                           clockDay: upcoming.tomorrow)
-                    group("THIS WEEK", detail: "to \(Self.format(upcoming.weekEnd, "EEEd"))",
-                          items: upcoming.thisWeekItems, dayStyle: .weekday)
+                    group("THIS WEEK", detail: "to \(Self.format(upcoming.thisWeekLastDay, "EEEd"))",
+                          entries: upcoming.thisWeekEntries, dayStyle: .weekday)
 
                     if isShowingLater {
-                        later(upcoming.laterItems, today: today)
+                        later(upcoming.laterEntries, today: today)
                             .id(Self.laterID)
                     }
 
-                    if !upcoming.laterItems.isEmpty {
-                        LaterButton(count: upcoming.laterItems.count, isExpanded: isShowingLater) {
+                    if !upcoming.laterEntries.isEmpty {
+                        LaterButton(count: upcoming.laterEntries.count, isExpanded: isShowingLater) {
                             isShowingLater.toggle()
                         }
                     }
@@ -90,37 +90,37 @@ struct UpcomingRail: View {
     /// A group of rows. With a `clockDay`, its events and clouds are as
     /// tall as they are long, laid on that day's clock; without one each
     /// is two lines.
-    private func group(_ title: String, detail: String, items: [UpcomingSchedule.Item],
+    private func group(_ title: String, detail: String, entries: [PerDayTimelineEntry],
                        dayStyle: UpcomingRow.DayStyle, clockDay: CalendarDate? = nil,
                        now: ClockTime? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             GroupHeader(title: title, detail: detail)
 
-            if items.isEmpty {
+            if entries.isEmpty {
                 Text("Nothing scheduled")
                     .foregroundStyle(.tertiary)
                     .padding(.vertical, 4)
             } else {
-                ForEach(entries(items, clockDay: clockDay, now: now)) { entry in
-                    switch entry {
+                ForEach(lines(entries, clockDay: clockDay, now: now)) { line in
+                    switch line {
                     case let .now(time):
-                        NowLine(time: time, color: .project(stored: projectColor))
-                    case let .row(.single(item)):
-                        row(item, dayStyle: dayStyle, height: clockDay.map { _ in
-                            UpcomingRow.height(minutes: item.durationMinutes ?? 30)
+                        NowLine(time: time, color: Color(stored: projectColor))
+                    case let .row(.single(entry)):
+                        row(entry, dayStyle: dayStyle, height: clockDay.map { _ in
+                            UpcomingRow.height(minutes: entry.durationMinutes ?? 30)
                         })
-                    case let .row(.run(run)):
-                        RunRow(run: run, now: now, lineColor: .project(stored: projectColor),
-                               color: color(of:), onSelect: onSelect)
+                    case let .row(.overlapGroup(group)):
+                        OverlapGroupRow(group: group, now: now, lineColor: Color(stored: projectColor),
+                                        color: color(of:), onSelect: onSelect)
                     }
                 }
             }
         }
     }
 
-    private enum Entry: Identifiable {
+    private enum Line: Identifiable {
         case now(ClockTime)
-        case row(UpcomingSchedule.Row)
+        case row(RailDayRows.Row)
 
         var id: String {
             switch self {
@@ -130,51 +130,52 @@ struct UpcomingRail: View {
         }
     }
 
-    /// A group's rows, and the "now" line among them — unless a run is
+    /// A group's rows, and the "now" line among them — unless an overlap group is
     /// under way, which marks "now" itself.
-    private func entries(_ items: [UpcomingSchedule.Item], clockDay: CalendarDate?, now: ClockTime?) -> [Entry] {
-        let rows = clockDay.map { UpcomingSchedule.rows(items, on: $0) } ?? items.map { .single($0) }
-        var entries = rows.map(Entry.row)
-        if let now, !rows.contains(where: { row in
-            guard case let .run(run) = row else { return false }
-            return run.minutes.contains(now.minutesSinceMidnight)
+    private func lines(_ entries: [PerDayTimelineEntry], clockDay: CalendarDate?, now: ClockTime?) -> [Line] {
+        guard let clockDay else { return entries.map { .row(.single($0)) } }
+        let dayRows = RailDayRows(entries: entries, day: clockDay)
+        var lines = dayRows.rows.map(Line.row)
+        if let now, !dayRows.rows.contains(where: { row in
+            guard case let .overlapGroup(group) = row else { return false }
+            return group.minuteRange.contains(now.minutesSinceMidnight)
         }) {
-            entries.insert(.now(now), at: UpcomingSchedule.nowIndex(in: rows, at: now))
+            lines.insert(.now(now), at: dayRows.nowLineIndex(at: now))
         }
-        return entries
+        return lines
     }
 
     /// Everything after this week, split by month.
-    private func later(_ items: [UpcomingSchedule.Item], today: CalendarDate) -> some View {
-        let months = Dictionary(grouping: items) { MonthKey(year: $0.day.year, month: $0.day.month) }
+    private func later(_ entries: [PerDayTimelineEntry], today: CalendarDate) -> some View {
+        let months = Dictionary(grouping: entries) { MonthKey(year: $0.day.year, month: $0.day.month) }
             .sorted { $0.key < $1.key }
 
         return VStack(alignment: .leading, spacing: 4) {
             GroupHeader(title: "LATER", detail: "")
 
-            ForEach(months, id: \.key) { entry in
-                SubLabel(text: monthLabel(entry.key, today: today))
-                rows(entry.value, dayStyle: .weekdayAndDate)
+            ForEach(months, id: \.key) { month in
+                SubLabel(text: monthLabel(month.key, today: today))
+                rows(month.value, dayStyle: .weekdayAndDate)
             }
         }
     }
 
-    private func rows(_ items: [UpcomingSchedule.Item], dayStyle: UpcomingRow.DayStyle) -> some View {
-        ForEach(items) { item in
-            row(item, dayStyle: dayStyle)
+    private func rows(_ entries: [PerDayTimelineEntry], dayStyle: UpcomingRow.DayStyle) -> some View {
+        ForEach(entries) { entry in
+            row(entry, dayStyle: dayStyle)
         }
     }
 
-    private func row(_ item: UpcomingSchedule.Item, dayStyle: UpcomingRow.DayStyle,
+    private func row(_ entry: PerDayTimelineEntry, dayStyle: UpcomingRow.DayStyle,
                      height: CGFloat? = nil) -> some View {
-        UpcomingRow(item: item, color: color(of: item.block), dayStyle: dayStyle,
-                    scaledHeight: height, onToggle: { onToggleTask(item.block) },
-                    onSelect: { onSelect(item.block) })
+        UpcomingRow(entry: entry, color: color(of: entry.block), dayStyle: dayStyle,
+                    scaledHeight: height, onToggle: { onToggleTask(entry.block) },
+                    onSelect: { onSelect(entry.block) })
     }
 
     /// §4: the block's own colour if set, else the project's, else neutral.
     private func color(of block: Block) -> Color {
-        .project(stored: block.ownColor ?? projectColor)
+        Color(stored: block.ownColor ?? projectColor)
     }
 
     /// "OCT", with the year added when it isn't this one.

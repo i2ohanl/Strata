@@ -7,12 +7,12 @@ import SwiftUI
 
 /// The swatch row shown in the colour popover.
 struct PalettePicker: View {
-    @Binding var selection: ProjectPalette
+    @Binding var selection: ColorPalette
     var onPick: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            ForEach(ProjectPalette.allCases, id: \.self) { swatch in
+            ForEach(ColorPalette.allCases, id: \.self) { swatch in
                 Button {
                     selection = swatch
                     onPick()

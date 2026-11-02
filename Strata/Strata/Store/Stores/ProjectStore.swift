@@ -68,12 +68,12 @@ final class ProjectStore {
     /// means the key is absent, matching how the `time` blob treats unset
     /// fields (§4).
     @discardableResult
-    func createProject(title: String, color: ProjectPalette, description: String) throws -> Block {
+    func createProject(title: String, color: ColorPalette, description: String) throws -> Block {
         let trimmedDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
 
         let project = Block(
             ownerID: ownerID,
-            kind: .project(ProjectContent(
+            payload: .project(ProjectContent(
                 title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                 color: color.hex,
                 description: trimmedDescription.isEmpty ? nil : trimmedDescription)),
@@ -91,14 +91,14 @@ final class ProjectStore {
     /// Rewrites a project's title, colour and description, with the same
     /// trimming and blank-means-absent rule as `createProject`.
     @discardableResult
-    func updateProject(id: UUID, title: String, color: ProjectPalette, description: String) throws -> Block {
+    func updateProject(id: UUID, title: String, color: ColorPalette, description: String) throws -> Block {
         guard let index = projects.firstIndex(where: { $0.id == id }) else {
             throw ProjectStoreError.notFound(id)
         }
         let trimmedDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
 
         var project = projects[index]
-        project.kind = .project(ProjectContent(
+        project.payload = .project(ProjectContent(
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             color: color.hex,
             description: trimmedDescription.isEmpty ? nil : trimmedDescription))

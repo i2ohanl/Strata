@@ -20,7 +20,7 @@ extension ProjectStore {
         var project = try! store.createProject(title: "Thesis", color: .peach, description: "")
         let ownerID = try! database.ownerID()
 
-        let kinds: [BlockKind] = [
+        let payloads: [BlockPayload] = [
             .header2(Header2Content(text: "Research question")),
             .text(TextContent(text: "How does sleep regularity, rather than total sleep time, relate to next-day working memory in students during exam periods?")),
             .note(NoteContent(title: "Sample size questions")),
@@ -30,8 +30,8 @@ extension ProjectStore {
             .header2(Header2Content(text: "Method")),
             .text(TextContent(text: "A two-week diary study with wrist-worn trackers, followed by an n-back task each morning.")),
         ]
-        let children = kinds.map {
-            Block(ownerID: ownerID, parentID: project.id, kind: $0, updatedAt: .nowForStorage)
+        let children = payloads.map {
+            Block(ownerID: ownerID, parentID: project.id, payload: $0, updatedAt: .nowForStorage)
         }
         project.children = children.map(\.id)
 

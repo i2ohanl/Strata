@@ -14,15 +14,15 @@ struct ProjectMenuField: View {
     var body: some View {
         Menu {
             ForEach(projects) { project in
-                if case let .project(content) = project.kind {
+                if case let .project(content) = project.payload {
                     Button(content.title) { selection = project.id }
                 }
             }
         } label: {
             HStack(spacing: 6) {
-                if case let .project(content)? = projects.first(where: { $0.id == selection })?.kind {
+                if case let .project(content)? = projects.first(where: { $0.id == selection })?.payload {
                     Circle()
-                        .fill(Color.project(stored: content.color))
+                        .fill(Color(stored: content.color))
                         .frame(width: 10, height: 10)
                     Text(content.title)
                         .lineLimit(1)

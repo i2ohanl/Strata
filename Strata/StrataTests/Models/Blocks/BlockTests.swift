@@ -12,15 +12,15 @@ struct BlockTests {
     private func makeEvent() throws -> Block {
         Block(
             ownerID: UUID(),
-            kind: .event(
+            payload: .event(
                 .unplaced(startDate: try #require(CalendarDate("2026-09-14")), durationMinutes: 30),
                 EventContent(title: "Standup")),
             updatedAt: Date(timeIntervalSince1970: 0))
     }
 
-    @Test func reportsItsTypeFromItsKind() throws {
+    @Test func reportsItsTypeFromItsPayload() throws {
         #expect(try makeEvent().type == .event)
-        #expect(Block(ownerID: UUID(), kind: .todo(TodoContent(text: "milk")),
+        #expect(Block(ownerID: UUID(), payload: .todo(TodoContent(text: "milk")),
                       updatedAt: Date()).type == .todo)
     }
 
@@ -33,12 +33,12 @@ struct BlockTests {
         #expect(block.archivedAt == nil)
     }
 
-    @Test func everyKindMapsToADistinctType() throws {
+    @Test func everyPayloadMapsToADistinctType() throws {
         let date = try #require(CalendarDate("2026-09-14"))
         let time = try #require(ClockTime("10:00"))
         let zone = try #require(TimeZoneID("Australia/Melbourne"))
 
-        let kinds: [BlockKind] = [
+        let payloads: [BlockPayload] = [
             .event(.unplaced(startDate: date, durationMinutes: 30), EventContent(title: "e")),
             .task(.unplaced(date: date), TaskContent(title: "t")),
             .cloud(CloudTime(startDate: date, startTime: time, endDate: date,
@@ -50,6 +50,6 @@ struct BlockTests {
             .project(ProjectContent(title: "p")),
         ]
 
-        #expect(Set(kinds.map(\.type)) == Set(BlockType.allCases))
+        #expect(Set(payloads.map(\.type)) == Set(BlockType.allCases))
     }
 }

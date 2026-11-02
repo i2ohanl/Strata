@@ -21,9 +21,9 @@ struct SlashCommandTests {
         #expect(SlashCommand.matching("xyz") == [])
     }
 
-    @Test func emptyKindsAreTheirTypes() {
-        #expect(SlashCommand.text.emptyKind == .text(TextContent(text: "")))
-        #expect(SlashCommand.header2.emptyKind == .header2(Header2Content(text: "")))
-        #expect(SlashCommand.todo.emptyKind == .todo(TodoContent(text: "")))
+    @Test func emptyPayloadsAreTheirTypes() {
+        #expect(SlashCommand.text.emptyPayload == .text(TextContent(text: "")))
+        #expect(SlashCommand.header2.emptyPayload == .header2(Header2Content(text: "")))
+        #expect(SlashCommand.todo.emptyPayload == .todo(TodoContent(text: "")))
     }
 }
