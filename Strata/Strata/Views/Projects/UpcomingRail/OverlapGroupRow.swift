@@ -5,27 +5,16 @@
 
 import SwiftUI
 
-/// An overlap group of events and clouds, side by side on one clock that runs down
-/// the row at a task row per half hour: each block starts at the height
-/// of its start time, so "now" is one height across all of them. Blocks
-/// are hatched down to it — all of one that's over — and while the group is
-/// under way, the "now" line carries on either side of it — ──|group|── —
-/// out in the rail's margins so it never crosses a block.
-///
-/// Each block takes the first column it fits in below what's already
-/// there — so one that has ended sits above one still to come — and the
-/// columns share the width evenly. None is shorter than a task row, even
-/// if that runs it past its end.
+/// While the group is under way, the "now" line carries on either side of it, out in the rail's margins, so it never crosses a block.
 struct OverlapGroupRow: View {
     let group: RailDayRows.OverlapGroup
-    /// Only under Today.
     let now: ClockTime?
     let lineColor: Color
     let color: (Block) -> Color
     var onSelect: (Block) -> Void
 
     private struct Placed: Identifiable {
-        let entry: PerDayTimelineEntry
+        let entry: BlockOnDay
         let minutes: Range<Int>
         let y: CGFloat
         let height: CGFloat
@@ -33,7 +22,6 @@ struct OverlapGroupRow: View {
         var id: UUID { entry.id }
     }
 
-    /// The gap between blocks stacked in one column, as between rows.
     private static let gap: CGFloat = 4
     /// Fits inside the rail's 16pt side margins.
     private static let stubLength: CGFloat = 12
@@ -48,8 +36,8 @@ struct OverlapGroupRow: View {
                 ZStack(alignment: .topLeading) {
                     ForEach(columns[column]) { placed in
                         UpcomingRow(entry: placed.entry, color: color(placed.entry.block), dayStyle: .none,
-                                    scaledHeight: placed.height,
-                                    hatchHeight: nowMinute.flatMap { hatchHeight(placed, now: $0) },
+                                    clockHeight: placed.height,
+                                    elapsedHatchHeight: nowMinute.flatMap { elapsedHatchHeight(placed, now: $0) },
                                     onToggle: {}, onSelect: { onSelect(placed.entry.block) })
                             .padding(.top, placed.y)
                     }
@@ -80,10 +68,7 @@ struct OverlapGroupRow: View {
         }
     }
 
-    /// The stretches of the "now" line, in x from the left end of the
-    /// canvas — a stub's length wider than the row on each side: the whole
-    /// width, less each column with a block across "now". Where every
-    /// column has one, that's just the two stubs.
+    /// The "now" line's stretches: the whole width less each column with a block across "now".
     private static func lineSegments(covered: [Bool], width: CGFloat) -> [Range<CGFloat>] {
         let columnWidth = (width - 2 * stubLength - gap * CGFloat(covered.count - 1)) / CGFloat(covered.count)
         var segments: [Range<CGFloat>] = []
@@ -98,13 +83,11 @@ struct OverlapGroupRow: View {
         return segments
     }
 
-    /// How far down the row `minute` of the day is.
     private func y(minute: Int) -> CGFloat {
-        UpcomingRow.baseHeight * Double(minute - group.minuteRange.lowerBound) / 30
+        UpcomingRow.baseHeight * Double(minute - group.minuteRange.lowerBound) / Double(RailScale.minutesPerTaskRow)
     }
 
-    /// Down to "now" while it's running, all of it once it's over.
-    private func hatchHeight(_ placed: Placed, now: Int) -> CGFloat? {
+    private func elapsedHatchHeight(_ placed: Placed, now: Int) -> CGFloat? {
         if now < placed.minutes.lowerBound { return nil }
         if now >= placed.minutes.upperBound { return placed.height }
         return y(minute: now) - placed.y

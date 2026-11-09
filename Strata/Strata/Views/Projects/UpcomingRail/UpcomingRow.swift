@@ -6,42 +6,26 @@
 import AppKit
 import SwiftUI
 
-/// One event, task or cloud. An event is a tinted block with a bar down its
-/// edge; a cloud is a paler band with rounded ends; a task is a bare line
-/// with a box, the way a todo is.
-///
-/// Events and clouds carry their length under the title. Under Today and
-/// Tomorrow they're as tall as they are long, and the room that makes
-/// holds the length, then the location, then the description, for as many
-/// lines as fit — the rest is left off. Further out every one
-/// is two lines: title, then length. The column on the right is only ever
-/// a day or a time.
 struct UpcomingRow: View {
-    /// How much of the day the time label repeats: nothing under Today or
-    /// Tomorrow, the weekday under This week, weekday and date under Later.
     enum DayStyle {
         case none
         case weekday
         case weekdayAndDate
     }
 
-    let entry: PerDayTimelineEntry
+    let entry: BlockOnDay
     let color: Color
     let dayStyle: DayStyle
-    /// Its height under Today and Tomorrow; `nil` further out, where it's
-    /// two lines.
-    var scaledHeight: CGFloat?
-    /// How far down it's hatched as gone by.
-    var hatchHeight: CGFloat?
+    /// `nil` further out, where the row is two lines.
+    var clockHeight: CGFloat?
+    var elapsedHatchHeight: CGFloat?
     var onToggle: () -> Void
-    /// The row was clicked, anywhere but a task's box.
     var onSelect: () -> Void = {}
 
     @State private var isBoxHovered = false
     @State private var isHovered = false
 
-    // Measured from the fonts the rows use, so the line count is what
-    // actually fits.
+    // Measured from the fonts the rows use, so the line count is what actually fits.
     private static let titleLine = NSLayoutManager().defaultLineHeight(
         for: .systemFont(ofSize: NSFont.systemFontSize))
     private static let detailLine = NSLayoutManager().defaultLineHeight(
@@ -50,13 +34,11 @@ struct UpcomingRow: View {
     /// Details may run closer to the bottom edge than the title does.
     private static let bottomPadding: CGFloat = 4
 
-    /// One task row — and half an hour, the least an event or cloud gets.
+    /// One task row, and half an hour: the least an event or cloud gets.
     static let baseHeight = (topPadding + titleLine + topPadding).rounded(.up)
 
     var body: some View {
         content
-            // Lightens under the pointer, in the row's own shape, so it
-            // reads as something to click.
             .overlay(hoverShape.fill(isHovered ? .hoverHighlight : .clear))
             .contentShape(Rectangle())
             .onHover { hovering in
@@ -78,9 +60,8 @@ struct UpcomingRow: View {
     @ViewBuilder
     private var content: some View {
         switch entry.block.payload {
-        // An untimed event is a faint tint with its title in the project's
-        // colour, so it reads as free of the clock — not as something
-        // that's been and gone.
+        // An untimed event is a faint tint with its title in the project's colour,
+        // so it reads as free of the clock, not as something that's been and gone.
         case let .event(time, content):
             block(title: content.title, weight: .semibold, time: eventTime(time),
                   duration: entry.durationMinutes.map(Self.duration(minutes:)),
@@ -108,7 +89,6 @@ struct UpcomingRow: View {
         case let .task(_, content):
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Button(action: onToggle) {
-                    // Brightens under the pointer, as a todo's box does.
                     Image(systemName: content.done ? "checkmark.square.fill" : "square")
                         .foregroundStyle(color.opacity(isBoxHovered ? nil : .firm))
                         .contentShape(Rectangle())
@@ -122,7 +102,7 @@ struct UpcomingRow: View {
                     .strikethrough(content.done)
                     .foregroundStyle(content.done ? .secondary : .primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                label(join(day, entry.startTime?.description))
+                label(join(day, entry.shownStartTime?.description))
             }
             .padding(.horizontal, 8)
             .frame(height: Self.baseHeight)
@@ -132,7 +112,6 @@ struct UpcomingRow: View {
         }
     }
 
-    /// The title line, with the time at its right, then the detail lines.
     private func block(title: String, weight: Font.Weight, time: String?,
                        duration: String?, location: String?, description: String?,
                        textColor: Color? = nil) -> some View {
@@ -167,10 +146,9 @@ struct UpcomingRow: View {
         var lineLimit = 1
     }
 
-    /// Duration, location, description, in that order, cut to the lines
-    /// the row has room for. The description gets every line left over.
+    /// The description gets every line left over.
     private func detailLines(duration: String?, location: String?, description: String?) -> [DetailLine] {
-        var room = scaledHeight.map { height in
+        var room = clockHeight.map { height in
             Int(((height - Self.topPadding - Self.titleLine - Self.bottomPadding)
                  / Self.detailLine).rounded(.down))
         } ?? 1
@@ -179,7 +157,7 @@ struct UpcomingRow: View {
             lines.append(DetailLine(text: duration))
             room -= 1
         }
-        guard scaledHeight != nil else { return lines }
+        guard clockHeight != nil else { return lines }
         if let location, !location.isEmpty, room > 0 {
             lines.append(DetailLine(text: location))
             room -= 1
@@ -191,21 +169,18 @@ struct UpcomingRow: View {
     }
 
     private var height: CGFloat {
-        scaledHeight ?? (Self.topPadding + Self.titleLine + Self.detailLine + Self.bottomPadding).rounded(.up)
+        clockHeight ?? (Self.topPadding + Self.titleLine + Self.detailLine + Self.bottomPadding).rounded(.up)
     }
 
-    /// Half an hour to a task row — the least anything gets.
     static func height(minutes: Int) -> CGFloat {
-        (baseHeight * Double(max(minutes, 30)) / 30).rounded()
+        (baseHeight * Double(max(minutes, RailScale.minutesPerTaskRow)) / Double(RailScale.minutesPerTaskRow)).rounded()
     }
 
-    /// The part that has gone by, hatched over the tint and under the
-    /// words.
     @ViewBuilder
     private var hatch: some View {
-        if let hatchHeight, hatchHeight > 0 {
+        if let elapsedHatchHeight, elapsedHatchHeight > 0 {
             Hatching(color: color.opacity(.medium))
-                .frame(height: hatchHeight)
+                .frame(height: elapsedHatchHeight)
         }
     }
 
@@ -219,14 +194,12 @@ struct UpcomingRow: View {
         }
     }
 
-    /// An event's start, or — when it began on an earlier day — when it
-    /// began, since there's no start today to show. An untimed event says
-    /// "Anytime" where the time would be.
+    /// An event that began on an earlier day shows when it began; an untimed one says "Anytime".
     private func eventTime(_ time: EventTime) -> String? {
         switch time {
         case let .placed(startDate, startTime, _, _, _):
             if entry.isCarriedOverFromEarlierDay {
-                return "since \(UpcomingRail.format(startDate, "EEEd"))"
+                return "since \(startDate.formatted("EEEd"))"
             }
             return join(day, startTime.description)
         case .unplaced:
@@ -236,17 +209,16 @@ struct UpcomingRow: View {
 
     private func cloudTime(_ time: CloudTime) -> String {
         if entry.isCarriedOverFromEarlierDay {
-            return "since \(UpcomingRail.format(time.startDate, "EEEd"))"
+            return "since \(time.startDate.formatted("EEEd"))"
         }
         return join(day, time.startTime.description)
     }
 
-    /// The day part of the label, as `dayStyle` asks.
     private var day: String? {
         switch dayStyle {
         case .none: nil
-        case .weekday: UpcomingRail.format(entry.day, "EEE")
-        case .weekdayAndDate: UpcomingRail.format(entry.day, "EEEd")
+        case .weekday: entry.day.formatted("EEE")
+        case .weekdayAndDate: entry.day.formatted("EEEd")
         }
     }
 
@@ -254,10 +226,9 @@ struct UpcomingRow: View {
         parts.compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// A length: "4h", "1h 30m", "45m". A cloud's is shown with a "~" —
-    /// clouds are elastic — and an event's without.
+    /// A cloud's length is shown with a "~", since clouds are elastic.
     static func duration(minutes: Int) -> String {
-        let (hours, rest) = (minutes / 60, minutes % 60)
+        let (hours, rest) = (minutes / ClockTime.minutesPerHour, minutes % ClockTime.minutesPerHour)
         switch (hours, rest) {
         case (0, _): return "\(rest)m"
         case (_, 0): return "\(hours)h"

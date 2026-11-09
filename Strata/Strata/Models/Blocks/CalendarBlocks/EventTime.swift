@@ -5,9 +5,7 @@
 
 import Foundation
 
-/// A span, either pinned to the clock or floating on a day. On the wire,
-/// unplaced means the time keys are absent, so decoding picks its case by
-/// which keys are present.
+/// Unplaced means the time keys are absent on the wire, so decoding picks its case by which keys exist.
 nonisolated enum EventTime: Hashable, Sendable, Codable {
     case placed(
         startDate: CalendarDate,
@@ -31,8 +29,6 @@ nonisolated enum EventTime: Hashable, Sendable, Codable {
         if case .placed = self { true } else { false }
     }
 
-    /// The day the event begins, whether or not it is placed. The one field
-    /// both cases share, and what the untimed strip groups by.
     var startDate: CalendarDate {
         switch self {
         case let .placed(startDate, _, _, _, _): startDate

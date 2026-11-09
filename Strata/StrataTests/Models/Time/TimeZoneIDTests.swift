@@ -8,7 +8,6 @@ import Testing
 @testable import Strata
 
 struct TimeZoneIDTests {
-
     @Test func acceptsAKnownIANAName() throws {
         let zone = try #require(TimeZoneID("Australia/Melbourne"))
 
@@ -21,8 +20,6 @@ struct TimeZoneIDTests {
         #expect(TimeZoneID("") == nil)
     }
 
-    /// Asymmetric on purpose: zones get retired from the IANA database, and a
-    /// strict decode would make old rows unreadable.
     @Test func decodingAcceptsAnUnknownNameButCannotResolveIt() throws {
         let data = Data(#""Mars/Olympus_Mons""#.utf8)
 

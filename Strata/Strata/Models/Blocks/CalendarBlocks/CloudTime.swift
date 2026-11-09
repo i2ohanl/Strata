@@ -5,7 +5,6 @@
 
 import Foundation
 
-/// Always placed, so a struct rather than an enum.
 nonisolated struct CloudTime: Hashable, Sendable, Codable {
     var startDate: CalendarDate
     var startTime: ClockTime
@@ -21,18 +20,11 @@ nonisolated struct CloudTime: Hashable, Sendable, Codable {
         case timezone
     }
 
-    /// Bands that merely touch don't overlap. Instants are compared as
-    /// written, which is right while every block is authored in one zone (v1).
+    /// Touching bands don't overlap. Instants compare as written, which holds while every block is authored in one zone (v1).
     func overlaps(_ other: CloudTime) -> Bool {
-        start < other.end && end > other.start
+        startMinutesSinceEpoch < other.endMinutesSinceEpoch && endMinutesSinceEpoch > other.startMinutesSinceEpoch
     }
 
-    private static let epoch = CalendarDate(year: 2000, month: 1, day: 1)!
-
-    private var start: Int { Self.instant(startDate, startTime) }
-    private var end: Int { Self.instant(endDate, endTime) }
-
-    private static func instant(_ date: CalendarDate, _ time: ClockTime) -> Int {
-        date.days(since: epoch) * 1440 + time.minutesSinceMidnight
-    }
+    private var startMinutesSinceEpoch: Int { startDate.minutesSinceEpoch(at: startTime) }
+    private var endMinutesSinceEpoch: Int { endDate.minutesSinceEpoch(at: endTime) }
 }

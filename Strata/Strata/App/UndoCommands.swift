@@ -5,13 +5,8 @@
 
 import SwiftUI
 
-/// Edit ▸ Undo and Redo, in place of the system's. The system's would go to
-/// whichever text field has focus and undo its typing alone; these go to the
-/// open project page, whose undo covers every edit in order — typing
-/// included — so there is one history, not one per field.
-///
-/// With no page taking them (a dialog is open, say), they hand the key to
-/// the system as before, so the dialog's own fields still undo.
+/// Replaces the system's Undo and Redo, which would undo one text field's typing alone.
+/// With no page taking them (a dialog is open), they fall through to the system's.
 struct UndoCommands: Commands {
     @FocusedValue(\.pageUndo) private var pageUndo
 

@@ -25,8 +25,6 @@ struct RailDayRowsTests {
         }
     }
 
-    /// The line goes above the first thing starting after now — below
-    /// untimed items, and below anything already under way.
     @Test func placesNowAboveTheFirstThingStillToStart() {
         let dayRows = todayRows([
             taskBlock("Untimed", "2026-09-28"),
@@ -40,9 +38,6 @@ struct RailDayRowsTests {
         #expect(dayRows.nowLineIndex(at: time("18:00")) == 3)
     }
 
-    /// Overlapping events and clouds share an overlap group, chained through ones in
-    /// between, where the first of them was. Touching isn't overlapping,
-    /// and tasks stay on their own.
     @Test func gathersOverlappingSpansIntoOneOverlapGroup() {
         let dayRows = todayRows([
             cloudBlock("Cloud", "2026-09-28", "01:00", "05:00"),
@@ -60,12 +55,9 @@ struct RailDayRowsTests {
         } else {
             Issue.record("expected an overlap group")
         }
-        // Anything started sits above the line, the overlap group included.
         #expect(dayRows.nowLineIndex(at: time("02:55")) == 1)
     }
 
-    /// A span carried over from yesterday is cut to today, and gathers
-    /// with what it overlaps there.
     @Test func cutsCarriedOverSpansToTheDay() {
         let entries = RailTimelineGroups(blocks: [
             eventBlock("Overnight", "2026-09-27", "22:00", "2026-09-28", "02:00"),
@@ -75,7 +67,7 @@ struct RailDayRowsTests {
 
         #expect(rowTitles(dayRows.rows) == [["Overnight", "Early"]])
         #expect(entries[0].minuteRange(clippedTo: today) == 0..<120)
-        #expect(dayRows.rows[0].startTime == nil)
+        #expect(dayRows.rows[0].shownStartTime == nil)
     }
 }
 

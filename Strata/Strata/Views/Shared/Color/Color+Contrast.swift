@@ -6,9 +6,7 @@
 import SwiftUI
 
 extension Color {
-    /// The colour to draw text in on top of this one: near-black on a light
-    /// fill, white on a dark one. The project swatches are all pastels, so
-    /// white on them is hard to read.
+    /// The project swatches are pastels, so white on them is hard to read.
     var onFill: Color {
         guard let rgb = NSColor(self).usingColorSpace(.sRGB) else { return .onDarkFill }
         // WCAG relative luminance.

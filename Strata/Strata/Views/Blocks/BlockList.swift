@@ -5,56 +5,24 @@
 
 import SwiftUI
 
-/// A parent's content blocks, top to bottom in `children` order, each in a
-/// `BlockRow` so it can be dragged by its handle to a new place.
-///
-/// The drag is drawn here, not by the system: a full-width copy of the
-/// block follows the pointer, the original dims in place, and a line shows
-/// where it would land. (System drag-and-drop crops its preview to the view
-/// the drag starts from — here the 14pt handle — and would also let the
-/// block wander out to other apps as text.)
-///
-/// Releasing hands the move to `actions.move` as "put this block before that one"
-/// (or at the end, for `nil`); the list itself never reorders anything, so
-/// what's on screen only changes once the parent has written it.
-///
-/// It also owns focus as it moves between blocks from the keyboard. Return
-/// splits a block at the caret into two of the same type, so a list of
-/// todos keeps growing as todos; on an empty heading or todo it instead
-/// turns that block into text, which is how a run of them ends. Backspace
-/// at the start of a block joins it onto the one above. The arrow keys
-/// carry the caret from block to block, skipping notes, which have no
-/// words to put it in. A slash-menu choice turns an empty block into the
-/// chosen type, or adds one below a block with words. Clicking the space
-/// below the last block starts typing at the end.
-///
-/// Knows nothing about projects, so a note's page can use it too.
+/// The drag is drawn here, not by the system, which would crop the preview to the 14pt handle
+/// and let the block be dropped into other apps. Knows nothing of projects, so a note page can use it.
 struct BlockList: View {
     let blocks: [Block]
     var actions: BlockEditActions
-    /// A block the caret should move into, once its field is on screen. The
-    /// list asks for it itself as the keyboard moves between blocks; the
-    /// owner can too, for a change it made — an undo putting a block back.
     @Binding var caretRequest: CaretRequest?
-    /// Changing this takes focus off whichever block has it, so its field
-    /// follows what's stored again — for when the blocks are about to be
-    /// changed behind the fields' backs, as an undo does.
+    /// Changing it takes focus off the current block, for when blocks change behind the fields' backs (undo).
     var releaseFocusToken = 0
 
-    /// Each row's frame in the list's own space: where the floating copy
-    /// starts, and how a pointer position becomes a place in the list.
     @State private var rowFrames: [UUID: CGRect] = [:]
-    /// The drag in progress, if any. Gesture state resets itself when the
-    /// drag ends or is cancelled, so nothing can be left half-dragged.
+    /// Gesture state resets itself when the drag ends or is cancelled, so nothing is left half-dragged.
     @GestureState private var drag: BlockDrag?
 
-    /// The block whose field has the caret.
     @FocusState private var focusedID: UUID?
-    /// The floating copy's focus, kept apart so the copy of a block never
-    /// competes with the block itself for it.
+    /// Kept apart so the floating copy never competes with the block itself for focus.
     @FocusState private var copyFocusedID: UUID?
 
-    private static let space = "BlockList"
+    private static let coordinateSpaceName = "BlockList"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -63,28 +31,26 @@ struct BlockList: View {
                     ContentBlockView(
                         block: block, actions: actions, focus: focus,
                         onReturn: { pressReturn(in: block, head: $0, tail: $1) },
-                        // From the block with focus, which isn't always this
-                        // one: a held arrow key's repeats all arrive here.
+                        // From the block with focus, which isn't always this one: a held arrow key's repeats all arrive here.
                         onExit: { moveCaret(from: focusedID ?? block.id, $0) },
                         onBackspaceAtStart: { pressBackspace(in: focusedID ?? block.id, text: $0) },
-                        onSlashCommand: { run($0, in: block, remaining: $1) })
+                        onSlashCommand: { applySlashCommand($0, in: block, remaining: $1) })
                 }
                 .opacity(drag?.id == block.id ? .soft : nil)
                 .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .named(Self.space))
+                    $0.frame(in: .named(Self.coordinateSpaceName))
                 } action: {
                     rowFrames[block.id] = $0
                 }
                 .padding(.top, index == 0 ? 0 : spacing(above: block, after: blocks[index - 1]))
             }
 
-            tail
+            clickToWriteArea
         }
-        .coordinateSpace(.named(Self.space))
+        .coordinateSpace(.named(Self.coordinateSpaceName))
         .onChange(of: releaseFocusToken) { focusedID = nil }
         .slashMenuHost()
-        // The line goes over the copy: the copy sits under the pointer,
-        // which is exactly where the line is, and would hide it.
+        // The line goes over the copy, which sits under the pointer and would hide it.
         .overlay(alignment: .topLeading) { floatingCopy }
         .overlay(alignment: .topLeading) { insertionLine }
     }
@@ -95,9 +61,6 @@ struct BlockList: View {
 
     // MARK: - Writing
 
-    /// Return with the caret in `block`. An empty heading or todo becomes
-    /// text in place — the end of a run of them. Otherwise the block splits
-    /// at the caret, and the caret moves to the start of the new block.
     private func pressReturn(in block: Block, head: String, tail: String) {
         if head.isEmpty, tail.isEmpty, block.type != .text {
             actions.changeType(block, .text)
@@ -107,11 +70,7 @@ struct BlockList: View {
         }
     }
 
-    /// A slash-menu choice in `block`, whose words without the "/…" are
-    /// `remaining`. With nothing left, the block itself becomes the chosen
-    /// type; with words left, they stay, and a new block of that type goes
-    /// directly below. Either way the caret goes to the chosen block.
-    private func run(_ command: SlashCommand, in block: Block, remaining: String) {
+    private func applySlashCommand(_ command: SlashCommand, in block: Block, remaining: String) {
         actions.setText(block, remaining)
         if remaining.isEmpty {
             if block.type != command.emptyPayload.type {
@@ -123,11 +82,6 @@ struct BlockList: View {
         }
     }
 
-    /// Backspace at the start of block `id`, whose words are `text`. With a
-    /// worded block directly above, the two join, the caret at the seam.
-    /// With a note or nothing directly above there's nothing to join onto:
-    /// an empty block is still deleted, and the caret goes to the nearest
-    /// worded block above; a block with words stays as it is.
     private func pressBackspace(in id: UUID, text: String) -> Bool {
         guard let index = blocks.firstIndex(where: { $0.id == id }) else { return false }
         let block = blocks[index]
@@ -139,30 +93,28 @@ struct BlockList: View {
             return true
         }
         guard text.isEmpty, actions.delete(block) else { return false }
-        if let target = worded(before: index) {
+        if let target = previousBlockWithWords(before: index) {
             caretRequest = CaretRequest(id: target.id, place: .end)
         }
         return true
     }
 
-    /// An arrow key leaving block `id`: to the nearest worded block that way,
-    /// if there is one — otherwise the key is the field's to handle.
     private func moveCaret(from id: UUID, _ exit: CaretExit) -> Bool {
         guard let index = blocks.firstIndex(where: { $0.id == id }) else { return false }
         let target: Block?
         let place: CaretRequest.Place
         switch exit {
         case let .up(x):
-            target = worded(before: index)
+            target = previousBlockWithWords(before: index)
             place = .lastLine(x: x)
         case let .down(x):
-            target = worded(after: index)
+            target = nextBlockWithWords(after: index)
             place = .firstLine(x: x)
         case .left:
-            target = worded(before: index)
+            target = previousBlockWithWords(before: index)
             place = .end
         case .right:
-            target = worded(after: index)
+            target = nextBlockWithWords(after: index)
             place = .offset(0)
         }
         guard let target else { return false }
@@ -170,19 +122,15 @@ struct BlockList: View {
         return true
     }
 
-    private func worded(before index: Int) -> Block? {
+    private func previousBlockWithWords(before index: Int) -> Block? {
         blocks[..<index].last { $0.editableText != nil }
     }
 
-    private func worded(after index: Int) -> Block? {
+    private func nextBlockWithWords(after index: Int) -> Block? {
         blocks[(index + 1)...].first { $0.editableText != nil }
     }
 
-    /// The space below the last block. A click there puts the caret at the
-    /// end of the page: into the last block if it's empty text already,
-    /// else into a new, empty text block — so clicking twice doesn't leave
-    /// a trail of empty blocks behind.
-    private var tail: some View {
+    private var clickToWriteArea: some View {
         Color.clear
             .frame(maxWidth: .infinity, minHeight: 120)
             .contentShape(Rectangle())
@@ -206,8 +154,7 @@ struct BlockList: View {
         }
     }
 
-    /// A run of todos reads as one checklist, so consecutive todos sit
-    /// closer together than any other pair of blocks.
+    /// Consecutive todos read as one checklist, so they sit closer together.
     private func spacing(above block: Block, after previous: Block) -> CGFloat {
         block.type == .todo && previous.type == .todo ? 4 : 12
     }
@@ -215,21 +162,18 @@ struct BlockList: View {
     // MARK: - Dragging
 
     private func dragGesture(for block: Block) -> some Gesture {
-        DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.space))
+        DragGesture(minimumDistance: 3, coordinateSpace: .named(Self.coordinateSpaceName))
             .updating($drag) { value, state, _ in
                 state = BlockDrag(id: block.id, location: value.location, translation: value.translation)
             }
             .onEnded { value in
-                guard let index = insertion(for: block.id, at: value.location.y) else { return }
+                guard let index = dropIndex(for: block.id, atY: value.location.y) else { return }
                 let before = index < blocks.count ? blocks[index].id : nil
                 withAnimation(.snappy) { actions.move(block.id, before) }
             }
     }
 
-    /// The gap a release at `y` would fill — before the first row whose
-    /// middle is below the pointer, else the end — or `nil` when that would
-    /// leave the block where it is, directly above or below itself.
-    private func insertion(for id: UUID, at y: CGFloat) -> Int? {
+    private func dropIndex(for id: UUID, atY y: CGFloat) -> Int? {
         guard let from = blocks.firstIndex(where: { $0.id == id }) else { return nil }
         let index = blocks.firstIndex { block in
             guard let frame = rowFrames[block.id] else { return false }
@@ -238,11 +182,10 @@ struct BlockList: View {
         return index == from || index == from + 1 ? nil : index
     }
 
-    /// A 2pt accent line in the gap the drop would fill.
     @ViewBuilder
     private var insertionLine: some View {
-        if let drag, let index = insertion(for: drag.id, at: drag.location.y),
-           let y = lineY(for: index) {
+        if let drag, let index = dropIndex(for: drag.id, atY: drag.location.y),
+           let y = insertionLineY(forIndex: index) {
             Capsule()
                 .fill(.tint)
                 .frame(height: 2)
@@ -252,7 +195,7 @@ struct BlockList: View {
         }
     }
 
-    private func lineY(for index: Int) -> CGFloat? {
+    private func insertionLineY(forIndex index: Int) -> CGFloat? {
         let frames = blocks.compactMap { rowFrames[$0.id] }
         guard frames.count == blocks.count, let first = frames.first, let last = frames.last else {
             return nil
@@ -262,10 +205,6 @@ struct BlockList: View {
         return (frames[index - 1].maxY + frames[index].minY) / 2
     }
 
-    /// The block being dragged, at full width, moved up or down by however
-    /// far the pointer has travelled since it picked the block up. It stays
-    /// in its column — order is only vertical, and following the pointer
-    /// sideways would crop it at the pane's edge.
     @ViewBuilder
     private var floatingCopy: some View {
         if let drag, let frame = rowFrames[drag.id],
@@ -290,8 +229,6 @@ struct BlockList: View {
 
 private struct BlockDrag: Equatable {
     let id: UUID
-    /// The pointer, in the list's space.
     let location: CGPoint
-    /// How far the pointer has moved since the drag began.
     let translation: CGSize
 }

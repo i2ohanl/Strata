@@ -5,8 +5,6 @@
 
 import SwiftUI
 
-/// A checklist line. A done todo is struck through and dimmed. The box
-/// toggles; the words beside it are a field from the list, edited in place.
 struct TodoBlockView<Field: View>: View {
     let content: TodoContent
     var onToggle: () -> Void

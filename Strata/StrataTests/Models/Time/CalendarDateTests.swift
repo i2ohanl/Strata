@@ -8,7 +8,6 @@ import Testing
 @testable import Strata
 
 struct CalendarDateTests {
-
     @Test func parsesAndRendersTheStorageForm() throws {
         let date = try #require(CalendarDate("2026-09-14"))
 
@@ -23,8 +22,6 @@ struct CalendarDateTests {
         #expect(date.description == "2026-01-05")
     }
 
-    /// Zero-padding is the reason the string form sorts correctly, so an
-    /// unpadded input is rejected rather than normalised.
     @Test(arguments: ["2026-9-14", "2026-09-4", "26-09-14", "2026/09/14", "", "hello"])
     func rejectsMalformedStrings(string: String) {
         #expect(CalendarDate(string) == nil)

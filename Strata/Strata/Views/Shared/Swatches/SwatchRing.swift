@@ -5,8 +5,6 @@
 
 import SwiftUI
 
-/// The ring drawn just outside a colour swatch. `.selected` is always on;
-/// `.hover` is the same ring, fainter, and only while the pointer is over it.
 enum SwatchRing { case selected, hover }
 
 struct SwatchRingModifier: ViewModifier {

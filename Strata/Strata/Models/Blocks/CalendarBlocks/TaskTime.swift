@@ -5,7 +5,6 @@
 
 import Foundation
 
-/// A point in time, not a span.
 nonisolated enum TaskTime: Hashable, Sendable, Codable {
     case placed(date: CalendarDate, time: ClockTime, timezone: TimeZoneID)
     case unplaced(date: CalendarDate)

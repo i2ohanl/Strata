@@ -5,13 +5,6 @@
 
 import SwiftUI
 
-/// The project list (§4, "Project surface"). Visibility toggles come later;
-/// for now a row is a coloured dot and a name, and selecting one opens its
-/// page in the detail column.
-///
-/// Two parts, stacked: the list, which scrolls, and beneath it a pinned
-/// "New Project" button that is not a row. The list ends where the button
-/// begins, so however long the list gets the button stays put.
 struct ProjectSidebar: View {
     @Environment(ProjectStore.self) private var store
 

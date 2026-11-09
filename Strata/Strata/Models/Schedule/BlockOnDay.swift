@@ -1,14 +1,14 @@
 //
-//  PerDayTimelineEntry.swift
+//  BlockOnDay.swift
 //  Strata
 //
 
 import Foundation
 
-nonisolated struct PerDayTimelineEntry: Identifiable, Equatable {
+nonisolated struct BlockOnDay: Identifiable, Equatable {
     let block: Block
     let day: CalendarDate
-    let startTime: ClockTime?
+    let shownStartTime: ClockTime?
 
     var id: UUID { block.id }
 

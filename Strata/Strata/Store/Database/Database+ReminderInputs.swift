@@ -7,8 +7,7 @@ import Foundation
 import GRDB
 
 nonisolated extension Database {
-    /// Events and tasks starting on or after `date` that aren't archived
-    /// themselves or through any ancestor.
+    /// Skips blocks archived directly or through any ancestor.
     func reminderInputs(startingFrom date: CalendarDate) throws -> ReminderInputs {
         let rows = try BlockRecord.fetchAll(self, sql: """
             WITH RECURSIVE

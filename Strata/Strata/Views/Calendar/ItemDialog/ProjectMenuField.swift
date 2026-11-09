@@ -5,8 +5,6 @@
 
 import SwiftUI
 
-/// The item dialog's project menu: a field-style box showing a dot in the
-/// project's colour and its name.
 struct ProjectMenuField: View {
     let projects: [Block]
     @Binding var selection: UUID

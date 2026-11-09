@@ -8,8 +8,7 @@ import Foundation
 import GRDB
 import os
 
-/// Replans whenever the stored events and tasks change, and whenever the app
-/// comes to the front, since the passing of time changes the plan too.
+/// Replans whenever the stored events and tasks change and whenever the app comes to the front, since time passing changes the plan.
 final class NotificationSync {
     private let database: AppDatabase
     private let scheduler: NotificationScheduler

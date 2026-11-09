@@ -21,8 +21,7 @@ nonisolated struct SystemNotificationQueue: PendingNotificationQueue {
         content.body = reminder.body
         content.sound = .default
 
-        // In GMT so it names one instant; local components would shift if
-        // the device changes zone before it fires.
+        // In GMT so it names one instant; local components would shift if the device changes zone before it fires.
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         var components = calendar.dateComponents(

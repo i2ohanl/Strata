@@ -5,28 +5,17 @@
 
 import SwiftUI
 
-/// The right half of a project page: its events, tasks and clouds in three
-/// fixed groups — Today, Tomorrow, This week — with everything after that
-/// behind a button at the end. The rail scrolls on its own; the page beside
-/// it stays put.
-///
-/// Apart from a task's box and the "+" that asks for a new item to be
-/// created, it only reports a click on a row; opening the item to edit or
-/// delete it is the page's.
 struct UpcomingRail: View {
     let blocks: [Block]
-    /// The project's stored colour, for anything without its own (§4).
     let projectColor: String?
     var onToggleTask: (Block) -> Void
-    /// A row was clicked, to open the item.
     var onSelect: (Block) -> Void
     var onAdd: () -> Void
 
     @State private var isShowingLater = false
 
-    // Redrawn each minute, and "today" and "now" both read from that one
-    // tick, so the "now" line keeps moving and "today" moves at midnight
-    // with it — the two can't disagree.
+    // Redrawn each minute; "today" and "now" read from one tick, so the "now" line
+    // can't disagree with which day is today.
     var body: some View {
         TimelineView(.everyMinute) { context in
             rail(today: CalendarDate(context.date), now: ClockTime(context.date))
@@ -54,13 +43,13 @@ struct UpcomingRail: View {
                         .accessibilityLabel("New calendar item")
                     }
 
-                    group("TODAY", detail: Self.format(today, "EEEd"),
+                    group("TODAY", detail: today.formatted("EEEd"),
                           entries: groups.todayEntries, dayStyle: .none, clockDay: today,
                           now: now)
-                    group("TOMORROW", detail: Self.format(groups.tomorrow, "EEEd"),
+                    group("TOMORROW", detail: groups.tomorrow.formatted("EEEd"),
                           entries: groups.tomorrowEntries, dayStyle: .none,
                           clockDay: groups.tomorrow)
-                    group("THIS WEEK", detail: "to \(Self.format(groups.thisWeekLastDay, "EEEd"))",
+                    group("THIS WEEK", detail: "to \(groups.thisWeekLastDay.formatted("EEEd"))",
                           entries: groups.thisWeekEntries, dayStyle: .weekday)
 
                     if isShowingLater {
@@ -87,10 +76,7 @@ struct UpcomingRail: View {
 
     private static let laterID = "later"
 
-    /// A group of rows. With a `clockDay`, its events and clouds are as
-    /// tall as they are long, laid on that day's clock; without one each
-    /// is two lines.
-    private func group(_ title: String, detail: String, entries: [PerDayTimelineEntry],
+    private func group(_ title: String, detail: String, entries: [BlockOnDay],
                        dayStyle: UpcomingRow.DayStyle, clockDay: CalendarDate? = nil,
                        now: ClockTime? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -107,11 +93,11 @@ struct UpcomingRail: View {
                         NowLine(time: time, color: Color(stored: projectColor))
                     case let .row(.single(entry)):
                         row(entry, dayStyle: dayStyle, height: clockDay.map { _ in
-                            UpcomingRow.height(minutes: entry.durationMinutes ?? 30)
+                            UpcomingRow.height(minutes: entry.durationMinutes ?? RailScale.minutesPerTaskRow)
                         })
                     case let .row(.overlapGroup(group)):
                         OverlapGroupRow(group: group, now: now, lineColor: Color(stored: projectColor),
-                                        color: color(of:), onSelect: onSelect)
+                                        color: { $0.displayColor(projectColor: projectColor) }, onSelect: onSelect)
                     }
                 }
             }
@@ -130,9 +116,8 @@ struct UpcomingRail: View {
         }
     }
 
-    /// A group's rows, and the "now" line among them — unless an overlap group is
-    /// under way, which marks "now" itself.
-    private func lines(_ entries: [PerDayTimelineEntry], clockDay: CalendarDate?, now: ClockTime?) -> [Line] {
+    /// An overlap group that is under way marks "now" itself, so no separate line is added.
+    private func lines(_ entries: [BlockOnDay], clockDay: CalendarDate?, now: ClockTime?) -> [Line] {
         guard let clockDay else { return entries.map { .row(.single($0)) } }
         let dayRows = RailDayRows(entries: entries, day: clockDay)
         var lines = dayRows.rows.map(Line.row)
@@ -145,8 +130,7 @@ struct UpcomingRail: View {
         return lines
     }
 
-    /// Everything after this week, split by month.
-    private func later(_ entries: [PerDayTimelineEntry], today: CalendarDate) -> some View {
+    private func later(_ entries: [BlockOnDay], today: CalendarDate) -> some View {
         let months = Dictionary(grouping: entries) { MonthKey(year: $0.day.year, month: $0.day.month) }
             .sorted { $0.key < $1.key }
 
@@ -160,36 +144,23 @@ struct UpcomingRail: View {
         }
     }
 
-    private func rows(_ entries: [PerDayTimelineEntry], dayStyle: UpcomingRow.DayStyle) -> some View {
+    private func rows(_ entries: [BlockOnDay], dayStyle: UpcomingRow.DayStyle) -> some View {
         ForEach(entries) { entry in
             row(entry, dayStyle: dayStyle)
         }
     }
 
-    private func row(_ entry: PerDayTimelineEntry, dayStyle: UpcomingRow.DayStyle,
+    private func row(_ entry: BlockOnDay, dayStyle: UpcomingRow.DayStyle,
                      height: CGFloat? = nil) -> some View {
-        UpcomingRow(entry: entry, color: color(of: entry.block), dayStyle: dayStyle,
-                    scaledHeight: height, onToggle: { onToggleTask(entry.block) },
+        UpcomingRow(entry: entry, color: entry.block.displayColor(projectColor: projectColor), dayStyle: dayStyle,
+                    clockHeight: height, onToggle: { onToggleTask(entry.block) },
                     onSelect: { onSelect(entry.block) })
     }
 
-    /// §4: the block's own colour if set, else the project's, else neutral.
-    private func color(of block: Block) -> Color {
-        Color(stored: block.ownColor ?? projectColor)
-    }
-
-    /// "OCT", with the year added when it isn't this one.
     private func monthLabel(_ month: MonthKey, today: CalendarDate) -> String {
         let first = CalendarDate(year: month.year, month: month.month, day: 1)!
         let template = month.year == today.year ? "MMM" : "MMMyyyy"
-        return Self.format(first, template).uppercased()
-    }
-
-    /// A date written with a localized template — `"EEEd"` is "Mon 28".
-    static func format(_ date: CalendarDate, _ template: String) -> String {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate(template)
-        return formatter.string(from: date.startOfDay())
+        return first.formatted(template).uppercased()
     }
 }
 

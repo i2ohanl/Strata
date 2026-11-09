@@ -16,7 +16,6 @@ struct ReminderPlannerTests {
     private func date(_ string: String) -> CalendarDate { CalendarDate(string)! }
     private func time(_ string: String) -> ClockTime { ClockTime(string)! }
 
-    /// The moment `at` on `day` happens in `zone`.
     private func instant(_ day: String, _ at: String, in zone: String = "Australia/Melbourne") -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: zone)!
@@ -81,8 +80,8 @@ struct ReminderPlannerTests {
         #expect(planned.map(\.body) == ["Today", "Due today"])
     }
 
+    // Now is 14:00, so the 13:50 reminder for a 14:20 start is already past.
     @Test func pastReminderTimesAreSkipped() {
-        // Now is 14:00. 14:20 starts in 20 min, so its 13:50 reminder is past.
         let tooLate = event("Too late", "2026-09-28", "14:20")
         let todayUntimed = task("Untimed today", "2026-09-28", nil)
         let yesterday = event("Yesterday", "2026-09-27", "17:00")
@@ -137,10 +136,9 @@ struct ReminderPlannerTests {
         #expect(planned.first?.fireDate == instant("2026-09-30", "08:00", in: "Australia/Perth"))
     }
 
+    // Melbourne clocks go forward at 02:00 on 2026-10-04, so 02:45 doesn't exist:
+    // the reminder is 30 real minutes before the 03:15 start, not a wall-clock 02:45.
     @Test func leadTimeAcrossADaylightSavingChangeFollowsTheClock() {
-        // Melbourne clocks go forward at 02:00 on 2026-10-04, so 02:45 that day
-        // doesn't exist. The reminder is 30 real minutes before the 03:15 start
-        // (01:45 on the old clock), not a wall-clock 02:45.
         let planned = plan([event("Early", "2026-10-04", "03:15")])
 
         #expect(planned.first?.fireDate == instant("2026-10-04", "03:15").addingTimeInterval(-30 * 60))

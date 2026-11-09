@@ -6,35 +6,18 @@
 import Foundation
 import GRDB
 
-/// The app's SQLite database: one file, one connection, one migration.
-///
-/// v1 is local-only and single-user (CLAUDE.md §3). The schema in `migrator`
-/// is the §5 schema pasted verbatim and is treated as locked — it is the
-/// source of truth, and this file must stay diffable against it.
+/// The schema in `migrator` is the §5 schema verbatim and is treated as locked.
 nonisolated struct AppDatabase {
-
-    /// Serialized access to the database.
-    ///
-    /// `DatabaseQueue` runs every read and write on a single connection. At
-    /// solo scale §5 establishes that queries "scan in well under a
-    /// millisecond", so there is no read contention worth a `DatabasePool`.
-    ///
-    /// GRDB sets `PRAGMA foreign_keys = ON` on every connection it opens
-    /// (`Configuration.foreignKeysEnabled` defaults to `true`), which is what
-    /// satisfies §5 invariant 5. `AppDatabaseTests` asserts it rather than
-    /// trusting the default, because the archive and delete cascades rely on it.
+    /// One serialized connection is enough at solo scale. GRDB enables foreign keys on every connection (§5 invariant 5);
+    /// `AppDatabaseTests` asserts it, since the cascades rely on it.
     let dbQueue: DatabaseQueue
 
-    /// Wraps a connection and brings it up to the current schema version.
     init(_ dbQueue: DatabaseQueue) throws {
         self.dbQueue = dbQueue
         try Self.migrator.migrate(dbQueue)
     }
 
-    /// Opens the on-disk database, creating the file on first launch.
-    ///
-    /// Application Support resolves inside the app's sandbox container, which
-    /// is the only location a sandboxed app may freely write.
+    /// Application Support resolves inside the sandbox container, the only place a sandboxed app may write freely.
     static func onDisk() throws -> AppDatabase {
         let fileManager = FileManager.default
         let folder = try fileManager
@@ -50,15 +33,12 @@ nonisolated struct AppDatabase {
         return try AppDatabase(DatabaseQueue(path: url.path))
     }
 
-    /// A fresh, empty database held in memory. Used by tests so they never
-    /// touch the real file.
     static func inMemory() throws -> AppDatabase {
         try AppDatabase(DatabaseQueue())
     }
 
     // MARK: - Settings
 
-    /// The constant local owner seeded by the v1 migration (§3).
     func ownerID() throws -> UUID {
         try dbQueue.read { db in
             let value = try String.fetchOne(
@@ -76,11 +56,8 @@ nonisolated struct AppDatabase {
         var migrator = DatabaseMigrator()
 
         migrator.registerMigration("v1") { db in
-            // CLAUDE.md §5, verbatim. The `PRAGMA foreign_keys = ON` that heads
-            // the schema there is deliberately omitted: it is a per-connection
-            // setting, not schema, and GRDB already applies it on every
-            // connection. Putting it in a migration would set it once and prove
-            // nothing.
+            // §5 verbatim, minus `PRAGMA foreign_keys`: it is per-connection, not schema, and GRDB already applies it.
+            // Seed rows; home_zone is copied into each placed block's time blob at creation (§5).
             try db.execute(sql: """
                 CREATE TABLE blocks (
                     id          TEXT    PRIMARY KEY,          -- UUID
@@ -113,12 +90,6 @@ nonisolated struct AppDatabase {
                 );
                 """)
 
-            // Seed rows. A migration runs exactly once, which is precisely §3's
-            // "a single constant owner_id is generated once and stored in
-            // settings, so it becomes the real first user when sync arrives".
-            //
-            // home_zone is the default authoring/viewing zone, copied into each
-            // placed block's time blob at creation (§5).
             try db.execute(
                 sql: "INSERT INTO settings (key, value) VALUES (?, ?), (?, ?)",
                 arguments: [

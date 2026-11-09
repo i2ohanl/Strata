@@ -5,15 +5,7 @@
 
 import SwiftUI
 
-/// The list under a block while a "/" command is being typed. The field
-/// owns the state — what's typed and which row is highlighted — and the
-/// keys; this only draws it, and turns a click into a choice.
-///
-/// It isn't drawn by the field. It hangs below the block, over the blocks
-/// after it, and anything drawn inside one row sits under the rows that
-/// follow — they'd cover it and take its clicks. So the field publishes a
-/// `SlashMenuRequest` saying where it is, and the list draws the menu over
-/// everything with `slashMenuHost()`.
+/// Drawn by `slashMenuHost()`, not the field: inside a row, the rows after it would cover it and take its clicks.
 struct SlashMenu: View {
     let commands: [SlashCommand]
     let highlighted: SlashCommand
@@ -32,8 +24,7 @@ struct SlashMenu: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
         .shadow(color: .dropShadow, radius: 10, y: 4)
-        // Fixed to the body font, whatever the block it opens from — a
-        // heading's menu is the same size as a paragraph's.
+        // Fixed to the body font, so a heading's menu matches a paragraph's.
         .font(.body)
         .fontWeight(.regular)
     }

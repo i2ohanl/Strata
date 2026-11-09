@@ -5,24 +5,16 @@
 
 import SwiftUI
 
-/// A project opened from the sidebar (§4, "Project surface"). The header —
-/// title and description on the left, last-updated and delete on the right —
-/// sits over a split body: the project's content blocks on the left, and on
-/// the right its events, tasks and clouds in the upcoming rail.
 struct ProjectPage: View {
     @Environment(BlockStore.self) private var blocks
 
     let project: Block
-    /// Whether Edit ▸ Undo and Redo belong to this page. Off while a dialog
-    /// is over it, so they reach the dialog's own fields instead.
+    /// Off while a dialog is over the page, so Edit ▸ Undo and Redo reach the dialog's own fields.
     var allowsUndo = true
-    /// Saves an edit made in the header: title, colour and description.
     var onSave: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
     var onAddItem: () -> Void
-    /// A row of the rail was clicked.
     var onEditItem: (Block) -> Void
-    /// Bumped by the root when it changed an event, task or cloud, which
-    /// leaves the project's `children` as they were.
+    /// Bumped when an event, task or cloud changed, which leaves the project's `children` as they were.
     var itemsRevision = 0
     var onDelete: () throws -> Void
 
@@ -33,23 +25,17 @@ struct ProjectPage: View {
     @State private var calendarBlocks: [Block] = []
     @State private var loadError: String?
     @State private var editError: String?
-    /// A block for the caret to move into, set by the page after an undo.
     @State private var caretRequest: CaretRequest?
     @State private var saveFlusher = TextSaveFlusher()
-    /// Bumped by each undo or redo, to take focus off the block fields first.
     @State private var releaseFocusToken = 0
 
-    /// The rail's width as last dragged, shared by every project's page and
-    /// kept across launches. What's drawn is clamped to the room there is.
+    /// Shared by every project's page and kept across launches; what is drawn is clamped to the room there is.
     @AppStorage("upcomingRailWidth") private var railWidth: Double = 320
 
     private static let railMinWidth: Double = 260
     private static let contentMinWidth: Double = 360
 
-    /// How wide the rail may be when the body is `total` points across: never
-    /// narrower than its rows can take, and never squeezing the content side
-    /// below its own minimum.
-    private static func railWidths(in total: Double) -> ClosedRange<Double> {
+    private static func allowedRailWidths(in total: Double) -> ClosedRange<Double> {
         railMinWidth...max(railMinWidth, total - contentMinWidth)
     }
 
@@ -60,15 +46,14 @@ struct ProjectPage: View {
                               isEditing: $isEditingHeader, onSave: onSave, onDelete: { isConfirmingDelete = true })
                 Divider()
                 GeometryReader { geometry in
-                    let widths = Self.railWidths(in: geometry.size.width)
+                    let widths = Self.allowedRailWidths(in: geometry.size.width)
                     HStack(spacing: 0) {
                         contentSide
                         RailDivider(width: $railWidth, range: widths)
-                            // Above the rail, so the right half of the
-                            // grab area isn't under it.
+                            // Above the rail, so the right half of the grab area isn't under it.
                             .zIndex(1)
                         UpcomingRail(blocks: calendarBlocks, projectColor: content.color,
-                                     onToggleTask: toggle, onSelect: onEditItem, onAdd: onAddItem)
+                                     onToggleTask: toggleDone, onSelect: onEditItem, onAdd: onAddItem)
                             .frame(width: min(max(railWidth, widths.lowerBound), widths.upperBound))
                     }
                 }
@@ -78,9 +63,8 @@ struct ProjectPage: View {
             .onChange(of: itemsRevision) { loadContent() }
             .environment(\.textSaveFlusher, saveFlusher)
             .focusedSceneValue(\.pageUndo, allowsUndo && !isEditingHeader ? pageUndo : nil)
-            // The history is of this page's edits, and a page is only ever
-            // undone from itself. Typing still waiting to be saved is
-            // stored first, so it doesn't land in the next page's history.
+            // A page is only undone from itself. Typing still waiting to be saved is stored first,
+            // so it doesn't land in the next page's history.
             .onDisappear {
                 saveFlusher.flush()
                 blocks.journal.clear()
@@ -107,10 +91,10 @@ struct ProjectPage: View {
     }
 
     // TODO: When the `note` page is built, move the block-editing actions
-    // (`toggle` … `deleteBlock`, `move`, `insert`), their state
+    // (`toggleDone` … `deleteBlock`, `move`, `insert`), their state
     // (`contentBlocks`, `editError`, `caretRequest`, `saveFlusher`,
-    // `releaseFocusToken`) and the undo flow (`pageUndo`, `reverse`,
-    // `apply`) out of this view into a model shared with `NotePage`. See
+    // `releaseFocusToken`) and the undo flow (`pageUndo`, `undoOrRedo`,
+    // `performUndoStep`) out of this view into a model shared with `NotePage`. See
     // CLAUDE.md §6, "Planned refactor: shared page model".
     @ViewBuilder
     private var contentSide: some View {
@@ -124,7 +108,7 @@ struct ProjectPage: View {
             ProjectBlocksPane(
                 blocks: contentBlocks,
                 actions: BlockEditActions(
-                    toggleTodo: toggle, setText: setText, move: move,
+                    toggleTodo: toggleDone, setText: setText, move: move,
                     split: split, changeType: changeType, insert: insert,
                     merge: merge, delete: deleteBlock),
                 caretRequest: $caretRequest, releaseFocusToken: releaseFocusToken)
@@ -135,32 +119,26 @@ struct ProjectPage: View {
 
     private var pageUndo: PageUndo {
         PageUndo(canUndo: blocks.journal.canUndo, canRedo: blocks.journal.canRedo,
-                 undo: { reverse { try blocks.undo() } },
-                 redo: { reverse { try blocks.redo() } })
+                 undo: { undoOrRedo { try blocks.undo() } },
+                 redo: { undoOrRedo { try blocks.redo() } })
     }
 
-    /// Undoes or redoes one edit and shows the result.
-    ///
-    /// Words still waiting on a pause are stored first, so they are the edit
-    /// that gets undone, not lost under it. Focus is taken off the blocks, so
-    /// their fields follow what's stored — a field with the caret doesn't —
-    /// and on the next turn the undo is made, the page is laid out again
-    /// from the parent as the undo wrote it, and the caret goes where the
-    /// edit was.
-    private func reverse(_ step: @escaping () throws -> UndoOutcome?) {
+    /// Pending typing is stored first so it is the edit that gets undone; focus is released so fields follow storage,
+    /// then the undo runs on the next turn.
+    private func undoOrRedo(_ step: @escaping () throws -> UndoOutcome?) {
         saveFlusher.flush()
         releaseFocusToken += 1
-        DispatchQueue.main.async { apply(step) }
+        DispatchQueue.main.async { performUndoStep(step) }
     }
 
-    private func apply(_ step: () throws -> UndoOutcome?) {
+    private func performUndoStep(_ step: () throws -> UndoOutcome?) {
         let shown = contentBlocks
         do {
             guard let outcome = try step() else { return }
-            let current = outcome.parents.first { $0.id == project.id } ?? project
+            let current = outcome.rewrittenParents.first { $0.id == project.id } ?? project
             contentBlocks = try blocks.contentChildren(of: current)
             calendarBlocks = try blocks.calendarChildren(of: current)
-            if let target = UndoCaretTarget.choose(restored: outcome.restored, before: shown, after: contentBlocks) {
+            if let target = UndoCaretTarget.target(restoredIDs: outcome.restoredIDs, pageBefore: shown, pageAfter: contentBlocks) {
                 caretRequest = CaretRequest(id: target.id, place: target.offset.map { .offset($0) } ?? .end)
             }
         } catch {
@@ -178,10 +156,8 @@ struct ProjectPage: View {
         }
     }
 
-    /// Checks or unchecks a todo on the page or a task on the rail. Writes
-    /// first, then shows what was written — so the box on screen never
-    /// claims a state the database doesn't have.
-    private func toggle(_ block: Block) {
+    /// Writes first, then shows what was written, so the box never claims a state the database doesn't have.
+    private func toggleDone(_ block: Block) {
         let done: Bool
         switch block.payload {
         case let .todo(content): done = content.done
@@ -189,23 +165,17 @@ struct ProjectPage: View {
         default: return
         }
         do {
-            show(try blocks.setDone(id: block.id, done: !done))
+            replaceOnPage(try blocks.setDone(id: block.id, done: !done))
         } catch {
             editError = error.localizedDescription
         }
     }
 
-    /// Saves a block's words and swaps in the row as written. The field
-    /// keeps its own draft while it has focus, so this doesn't disturb the
-    /// caret.
-    ///
-    /// A save can arrive after its block is gone — a field's last words
-    /// flushed as it leaves, when Backspace has just joined it onto the
-    /// block above. Those words are already in that block, so there's
-    /// nothing to report.
+    /// A save can arrive after its block is gone (a field's last words flushed as Backspace joined it upward);
+    /// those words are already in the other block, so there is nothing to report.
     private func setText(_ block: Block, _ text: String) {
         do {
-            show(try blocks.setText(id: block.id, text: text))
+            replaceOnPage(try blocks.setText(id: block.id, text: text))
         } catch BlockStoreError.notFound(block.id) where !contentBlocks.contains(where: { $0.id == block.id }) {
             return
         } catch {
@@ -215,14 +185,12 @@ struct ProjectPage: View {
 
     private func changeType(_ block: Block, to type: BlockType) {
         do {
-            show(try blocks.changeType(id: block.id, to: type))
+            replaceOnPage(try blocks.changeType(id: block.id, to: type))
         } catch {
             editError = error.localizedDescription
         }
     }
 
-    /// Splits, then lays the page out again from the parent as written,
-    /// the same way `move` does. Returns the new block for the caret.
     private func split(_ block: Block, head: String, tail: String) -> UUID? {
         do {
             let (new, parent) = try blocks.split(block.id, head: head, tail: tail)
@@ -245,14 +213,11 @@ struct ProjectPage: View {
         }
     }
 
-    /// A held Backspace's repeats can outrun the list: one can arrive
-    /// carrying the blocks as they were a join or two ago, naming a block
-    /// that's already gone. That press is dropped rather than reported —
-    /// the block it meant has already been joined or deleted.
+    /// A held Backspace's repeats can name a block that is already gone; that press is dropped, not reported.
     private func merge(_ block: Block, text: String, into target: Block) -> Bool {
-        guard isShown(block), isShown(target) else { return false }
+        guard isOnPage(block), isOnPage(target) else { return false }
         do {
-            let (_, parent) = try blocks.merge(block.id, text: text, into: target.id)
+            let (_, parent) = try blocks.merge(block.id, typedText: text, into: target.id)
             contentBlocks = try blocks.contentChildren(of: parent)
             return true
         } catch {
@@ -261,9 +226,9 @@ struct ProjectPage: View {
         }
     }
 
-    /// Dropped for a block that's already gone, as with `merge`.
+    /// Dropped for a block that is already gone, as with `merge`.
     private func deleteBlock(_ block: Block) -> Bool {
-        guard isShown(block) else { return false }
+        guard isOnPage(block) else { return false }
         do {
             let parent = try blocks.deleteChild(block.id)
             contentBlocks = try blocks.contentChildren(of: parent)
@@ -274,14 +239,11 @@ struct ProjectPage: View {
         }
     }
 
-    /// Whether a block is still on the page as last loaded. `contentBlocks`
-    /// is state, so this is current even from an action a stale view holds.
-    private func isShown(_ block: Block) -> Bool {
+    private func isOnPage(_ block: Block) -> Bool {
         contentBlocks.contains { $0.id == block.id }
     }
 
-    /// Swaps in one block as written, where it already is.
-    private func show(_ block: Block) {
+    private func replaceOnPage(_ block: Block) {
         if let index = contentBlocks.firstIndex(where: { $0.id == block.id }) {
             contentBlocks[index] = block
         }
@@ -290,9 +252,7 @@ struct ProjectPage: View {
         }
     }
 
-    /// Reorders, then reloads from what was written. The reload happens
-    /// here rather than waiting for the `.task` on `children`, so the rows
-    /// move inside the drop's animation.
+    /// Reloads here rather than waiting for the `.task` on `children`, so rows move inside the drop's animation.
     private func move(_ id: UUID, before beforeID: UUID?) {
         do {
             let updated = try blocks.moveChild(id, before: beforeID, inParent: project.id)
@@ -311,14 +271,10 @@ struct ProjectPage: View {
     }
 }
 
-/// The line between the content side and the rail, draggable to resize the
-/// rail. The grab area is wider than the line so it's easy to catch.
 private struct RailDivider: View {
     @Binding var width: Double
     let range: ClosedRange<Double>
 
-    /// The rail's width when the drag began; the drag's translation is
-    /// measured from there.
     @State private var startWidth: Double?
 
     var body: some View {

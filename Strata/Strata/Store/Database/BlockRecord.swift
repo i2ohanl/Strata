@@ -6,12 +6,7 @@
 import Foundation
 import GRDB
 
-/// One row of `blocks`, column for column. This is the translation layer
-/// `Block` refuses to be: a `Block` is assembled from these columns plus the
-/// two JSON blobs, and disassembled back into them, here and nowhere else.
-///
-/// Nothing in this file decides *which* rows to read or write — that is the
-/// store's job. This type only knows how a row and a `Block` correspond.
+/// The one place a `Block` is split into columns and JSON blobs and put back together.
 nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "blocks"
 
@@ -39,9 +34,6 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
         case archivedAt = "archived_at"
     }
 
-    /// Splits a block into its columns. The `time` and `content` blobs are
-    /// encoded per type, so the JSON written is exactly the shape §4 gives
-    /// for that type and no other.
     init(_ block: Block) throws {
         let encoder = JSONEncoder()
 
@@ -86,9 +78,7 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
         }
     }
 
-    /// Reassembles the block. Throws on anything the schema cannot rule out
-    /// but the model does: a `type` outside the registry (§5), a malformed
-    /// UUID, or a blob that is valid JSON but not that type's shape.
+    /// Throws on what the schema can't rule out: an unknown type, a malformed UUID, or a blob of the wrong shape.
     func block() throws -> Block {
         guard let blockType = BlockType(rawValue: type) else {
             throw BlockRecordError.unknownType(type)
@@ -147,7 +137,6 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
         return uuid
     }
 
-    /// §5: metadata timestamps are epoch milliseconds.
     static func epochMilliseconds(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
@@ -158,10 +147,7 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
 }
 
 extension Date {
-    /// `Date()` with the precision the `blocks` table keeps (§5). A block
-    /// stamped with this reads back from disk equal to itself, so an
-    /// in-memory copy and its row never disagree by a fraction of a
-    /// millisecond.
+    /// `Date()` at the precision the table keeps, so a stamped block reads back equal to itself.
     nonisolated static var nowForStorage: Date {
         Date(timeIntervalSince1970: (Date().timeIntervalSince1970 * 1000).rounded() / 1000)
     }

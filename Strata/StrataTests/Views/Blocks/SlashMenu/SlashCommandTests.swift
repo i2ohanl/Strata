@@ -8,9 +8,6 @@ import Testing
 
 @MainActor
 struct SlashCommandTests {
-
-    /// A bare "/" offers everything; what follows filters by the start of
-    /// a name — the title or a short one — ignoring case.
     @Test func matchesByNamePrefix() {
         #expect(SlashCommand.matching("") == [.text, .header2, .todo])
         #expect(SlashCommand.matching("to") == [.todo])

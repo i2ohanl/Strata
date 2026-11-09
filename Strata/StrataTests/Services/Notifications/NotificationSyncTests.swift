@@ -45,7 +45,6 @@ struct NotificationSyncTests {
             EventContent(title: title)))
     }
 
-    /// Expects `condition` to come true within two seconds.
     private func expectEventually(
         _ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
         for _ in 0..<200 {
@@ -108,14 +107,13 @@ struct NotificationSyncTests {
         defer { sync.stop() }
         await expectEventually { queue.removeAllCount == 1 }
 
-        // Typing in a note, then a sentinel change we do expect to be seen.
         let note = try insert(.note(NoteContent(title: "n")))
         try await db.dbQueue.write { try $0.execute(sql: "UPDATE blocks SET content = ? WHERE id = ?",
                                               arguments: [#"{"title":"typed"}"#, note.id.uuidString]) }
         let sentinel = try event("Sentinel", at: "19:00")
         await expectEventually { queue.pending[sentinel.id] != nil }
 
-        // One initial plan, one for the sentinel — none for the note.
+        // One initial plan and one for the sentinel; the note edit triggers none.
         #expect(queue.removeAllCount == 2)
     }
 

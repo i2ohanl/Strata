@@ -5,8 +5,7 @@
 
 import Foundation
 
-/// What the slash menu offers: the block types with words. Notes aren't
-/// here until the note page exists.
+/// Notes aren't offered until the note page exists.
 enum SlashCommand: CaseIterable, Identifiable {
     case text
     case header2
@@ -30,7 +29,6 @@ enum SlashCommand: CaseIterable, Identifiable {
         }
     }
 
-    /// A fresh, empty block of this type.
     var emptyPayload: BlockPayload {
         switch self {
         case .text: .text(TextContent(text: ""))
@@ -39,9 +37,8 @@ enum SlashCommand: CaseIterable, Identifiable {
         }
     }
 
-    /// The words a query can start — the title's, and the short names
-    /// people type, so "/h2" and "/todo" both land.
-    private var names: [String] {
+    /// Includes the short names people type, so "/h2" and "/todo" both land.
+    private var searchableNames: [String] {
         switch self {
         case .text: ["text", "plain", "paragraph"]
         case .header2: ["heading 2", "h2", "header 2"]
@@ -49,12 +46,10 @@ enum SlashCommand: CaseIterable, Identifiable {
         }
     }
 
-    /// The commands whose names begin with `query`, in menu order. An empty
-    /// query — just "/" — matches them all.
     static func matching(_ query: String) -> [SlashCommand] {
         let query = query.lowercased()
         return allCases.filter { command in
-            command.names.contains { $0.hasPrefix(query) }
+            command.searchableNames.contains { $0.hasPrefix(query) }
         }
     }
 }

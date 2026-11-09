@@ -5,7 +5,6 @@
 
 import SwiftUI
 
-/// The swatch row shown in the colour popover.
 struct PalettePicker: View {
     @Binding var selection: ColorPalette
     var onPick: () -> Void

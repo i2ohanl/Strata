@@ -38,7 +38,7 @@ func cloudBlock(_ title: String, _ day: String, _ start: String, _ end: String) 
         CloudContent(title: title)), updatedAt: Date())
 }
 
-func titles(of entries: [PerDayTimelineEntry]) -> [String] {
+func titles(of entries: [BlockOnDay]) -> [String] {
     entries.map { entry in
         switch entry.block.payload {
         case let .event(_, content): content.title

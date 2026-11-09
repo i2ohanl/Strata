@@ -5,27 +5,16 @@
 
 import Foundation
 
-/// An IANA timezone name, e.g. `"Australia/Melbourne"`.
-///
-/// Stored on every placed block's `time` blob in v1 and read in v2 (§3), which
-/// is why it is carried now even though nothing consumes it yet.
-///
-/// Validation is deliberately asymmetric. Creating one requires an identifier
-/// the system recognises, so a typo cannot be written. Decoding accepts any
-/// non-empty string, because the IANA database changes and zones do get
-/// renamed or retired — a strict decode would make previously valid rows
-/// unreadable. Use `timeZone` to resolve, and handle `nil`.
+/// Creating one requires a recognised identifier; decoding accepts any non-empty string,
+/// so a zone retired from the IANA database does not make old rows unreadable.
 nonisolated struct TimeZoneID: Hashable, Sendable, Codable, CustomStringConvertible {
     let identifier: String
 
-    /// Fails when the system does not recognise the identifier.
     init?(_ identifier: String) {
         guard TimeZone(identifier: identifier) != nil else { return nil }
         self.identifier = identifier
     }
 
-    /// The zone this device is currently in. Seeded into `home_zone` and
-    /// copied onto placed blocks at creation (§5).
     static var current: TimeZoneID {
         TimeZoneID(unchecked: TimeZone.current.identifier)
     }
@@ -34,7 +23,6 @@ nonisolated struct TimeZoneID: Hashable, Sendable, Codable, CustomStringConverti
         self.identifier = identifier
     }
 
-    /// `nil` when the identifier is not in this system's timezone database.
     var timeZone: TimeZone? {
         TimeZone(identifier: identifier)
     }

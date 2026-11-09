@@ -37,7 +37,7 @@ struct CalendarPreviewLayoutTests {
         return Block(ownerID: owner, payload: .task(taskTime, TaskContent(title: title)), updatedAt: Date())
     }
 
-    private func title(_ entry: PerDayTimelineEntry) -> String {
+    private func title(_ entry: BlockOnDay) -> String {
         switch entry.block.payload {
         case let .event(_, content): content.title
         case let .task(_, content): content.title
@@ -51,15 +51,14 @@ struct CalendarPreviewLayoutTests {
         return Dictionary(uniqueKeysWithValues: layout.placed.map { (title($0.entry), $0) })
     }
 
-    /// Two hours between a 2pm end and a 4pm start is two hours of clock.
     @Test func keepsTheGapBetweenThings() {
         let byTitle = placed([
             event("A", "2026-10-06", "13:00", "2026-10-06", "14:00"),
             event("B", "2026-10-06", "16:00", "2026-10-06", "17:00"),
         ])
-        #expect(byTitle["A"]!.minutes == 780..<840)
-        #expect(byTitle["B"]!.minutes == 960..<1020)
-        #expect(byTitle["B"]!.minutes.lowerBound - byTitle["A"]!.minutes.upperBound == 120)
+        #expect(byTitle["A"]!.drawnMinutes == 780..<840)
+        #expect(byTitle["B"]!.drawnMinutes == 960..<1020)
+        #expect(byTitle["B"]!.drawnMinutes.lowerBound - byTitle["A"]!.drawnMinutes.upperBound == 120)
         #expect(byTitle["A"]!.columnCount == 1 && byTitle["B"]!.columnCount == 1)
     }
 
@@ -71,7 +70,6 @@ struct CalendarPreviewLayoutTests {
         ])
         #expect(byTitle["A"]!.column == 0)
         #expect(byTitle["B"]!.column == 1)
-        // C starts as A ends, so it takes A's column.
         #expect(byTitle["C"]!.column == 0)
         #expect(byTitle.values.allSatisfy { $0.columnCount == 2 })
     }
@@ -86,18 +84,18 @@ struct CalendarPreviewLayoutTests {
 
     @Test func drawsATaskAsAHalfHourFromItsTime() {
         let byTitle = placed([task("Call", "2026-10-06", "09:15")])
-        #expect(byTitle["Call"]!.minutes == 555..<585)
+        #expect(byTitle["Call"]!.drawnMinutes == 555..<585)
     }
 
     @Test func drawsAShortEventAtHalfAnHour() {
         let byTitle = placed([event("Quick", "2026-10-06", "09:00", "2026-10-06", "09:10")])
-        #expect(byTitle["Quick"]!.minutes == 540..<570)
+        #expect(byTitle["Quick"]!.drawnMinutes == 540..<570)
     }
 
     @Test func keepsALateStartInsideTheDay() {
         let byTitle = placed([task("Late", "2026-10-06", "23:50")])
-        #expect(byTitle["Late"]!.minutes.upperBound == 1440)
-        #expect(byTitle["Late"]!.minutes.lowerBound < 1440)
+        #expect(byTitle["Late"]!.drawnMinutes.upperBound == 1440)
+        #expect(byTitle["Late"]!.drawnMinutes.lowerBound < 1440)
     }
 
     @Test func keepsUntimedThingsInTheStrip() {
@@ -123,15 +121,15 @@ struct CalendarPreviewLayoutTests {
         let span = event("Trip", "2026-10-05", "20:00", "2026-10-07", "08:00")
 
         let first = CalendarPreviewLayout(blocks: [span], on: date("2026-10-05"))
-        #expect(first.placed[0].minutes == 1200..<1440)
-        #expect(first.placed[0].entry.startTime == time("20:00"))
+        #expect(first.placed[0].drawnMinutes == 1200..<1440)
+        #expect(first.placed[0].entry.shownStartTime == time("20:00"))
 
         let middle = CalendarPreviewLayout(blocks: [span], on: day)
-        #expect(middle.placed[0].minutes == 0..<1440)
+        #expect(middle.placed[0].drawnMinutes == 0..<1440)
         #expect(middle.placed[0].entry.isCarriedOverFromEarlierDay)
 
         let last = CalendarPreviewLayout(blocks: [span], on: date("2026-10-07"))
-        #expect(last.placed[0].minutes == 0..<480)
+        #expect(last.placed[0].drawnMinutes == 0..<480)
     }
 
     @Test func listsEachDayFromStartToEnd() {

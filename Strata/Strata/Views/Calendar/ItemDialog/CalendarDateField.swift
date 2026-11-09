@@ -5,10 +5,7 @@
 
 import SwiftUI
 
-/// A date shown as "Sat 26 Sep" in a field-style box. Clicking it opens a
-/// month calendar; picking a day closes it. The system picker speaks
-/// `Date`, an instant, so it is handed midnight on the day and the day is
-/// read back.
+/// The system picker speaks `Date`, so it is handed midnight on the day and the day is read back.
 struct CalendarDateField: View {
     @Binding var date: CalendarDate
 
@@ -19,7 +16,7 @@ struct CalendarDateField: View {
             isPicking = true
         } label: {
             HStack(spacing: 6) {
-                Text(UpcomingRail.format(date, "EEEdMMM"))
+                Text(date.formatted("EEEdMMM"))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "calendar")
                     .font(.caption)
@@ -32,14 +29,14 @@ struct CalendarDateField: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Date")
         .popover(isPresented: $isPicking, arrowEdge: .bottom) {
-            DatePicker("", selection: instant, displayedComponents: .date)
+            DatePicker("", selection: midnightDate, displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
                 .padding(12)
         }
     }
 
-    private var instant: Binding<Date> {
+    private var midnightDate: Binding<Date> {
         Binding(get: { date.startOfDay() },
                 set: { date = CalendarDate($0); isPicking = false })
     }

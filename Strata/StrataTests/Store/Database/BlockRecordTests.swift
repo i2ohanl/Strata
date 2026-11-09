@@ -8,10 +8,7 @@ import GRDB
 import Testing
 @testable import Strata
 
-/// The row <-> `Block` translation, exercised through a real in-memory table
-/// so the JSON it writes has also passed the schema's `json_valid` checks.
 struct BlockRecordTests {
-
     private func roundTrip(_ block: Block) throws -> Block {
         let appDatabase = try AppDatabase.inMemory()
         try appDatabase.dbQueue.write { db in
@@ -40,7 +37,6 @@ struct BlockRecordTests {
         #expect(restored.archivedAt == nil)
     }
 
-    /// Content blocks store SQL NULL in `time`, not an empty object (§5).
     @Test func projectWritesNullTime() throws {
         let record = try BlockRecord(Block(
             ownerID: UUID(),
@@ -69,8 +65,7 @@ struct BlockRecordTests {
             updatedAt: Date(timeIntervalSince1970: 0),
             archivedAt: Date(timeIntervalSince1970: 5))
 
-        // parent_id must reference a real row, so only children is exercised
-        // through the table; parent_id is checked on the record alone.
+        // parent_id must reference a real row, so only `children` goes through the table.
         let restored = try roundTrip(event)
         #expect(restored.payload == event.payload)
         #expect(restored.children == [child])
@@ -81,8 +76,6 @@ struct BlockRecordTests {
         #expect(try BlockRecord(withParent).parentID == parent.uuidString)
     }
 
-    /// §5: epoch milliseconds, so sub-millisecond precision is dropped on the
-    /// way through and the restored date is the millisecond-rounded one.
     @Test func timestampsAreEpochMilliseconds() throws {
         let record = try BlockRecord(Block(
             ownerID: UUID(),
@@ -105,8 +98,6 @@ struct BlockRecordTests {
         #expect(try roundTrip(block).payload == payload)
     }
 
-    /// A row as the schema alone would allow it — the schema cannot rule out
-    /// an unknown type or a missing blob (§5), so the record must.
     private func rawRecord(type: String, content: String?) throws -> BlockRecord {
         try BlockRecord(row: Row([
             "id": UUID().uuidString, "owner_id": UUID().uuidString, "type": type,
@@ -115,7 +106,6 @@ struct BlockRecordTests {
         ]))
     }
 
-    /// The registry, not a CHECK, is what rejects an unknown type (§5).
     @Test func rejectsAnUnknownType() throws {
         let record = try rawRecord(type: "sketch", content: "{}")
 

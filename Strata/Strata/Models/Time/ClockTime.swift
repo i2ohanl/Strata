@@ -5,11 +5,11 @@
 
 import Foundation
 
-/// A time on the clock face with no date and no zone: "half past ten".
-///
-/// The companion to `CalendarDate` — see that type for why the two are kept
-/// apart. Encodes as the zero-padded string `"10:30"`.
 nonisolated struct ClockTime: Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
+    static let minutesPerHour = 60
+    static let hoursPerDay = 24
+    static let minutesPerDay = hoursPerDay * minutesPerHour
+
     let hour: Int
     let minute: Int
 
@@ -20,7 +20,6 @@ nonisolated struct ClockTime: Hashable, Comparable, Sendable, Codable, CustomStr
         self.minute = minute
     }
 
-    /// Parses the storage form. Strict: exactly `HH:MM`, zero-padded.
     init?(_ string: String) {
         let parts = string.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 2,
@@ -36,8 +35,6 @@ nonisolated struct ClockTime: Hashable, Comparable, Sendable, Codable, CustomStr
         String(format: "%02d:%02d", hour, minute)
     }
 
-    /// The time on the clock at `date` in `timeZone`, to the minute —
-    /// "what time is it" for this device.
     init(_ date: Date, in timeZone: TimeZone = .current) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -45,9 +42,8 @@ nonisolated struct ClockTime: Hashable, Comparable, Sendable, Codable, CustomStr
         self.init(hour: parts.hour!, minute: parts.minute!)!
     }
 
-    /// Minutes since midnight. The unit unplaced events measure duration in.
     var minutesSinceMidnight: Int {
-        hour * 60 + minute
+        hour * Self.minutesPerHour + minute
     }
 
     static func < (lhs: Self, rhs: Self) -> Bool {

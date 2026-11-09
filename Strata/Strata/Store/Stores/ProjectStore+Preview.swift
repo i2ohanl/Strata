@@ -8,12 +8,6 @@ import Foundation
 import GRDB
 
 extension ProjectStore {
-    /// An in-memory store holding the wireframe's "Thesis" project and its
-    /// page, for previews.
-    ///
-    /// The sample blocks are written straight to the database — `children`
-    /// and `parent_id` together in one transaction (§5 invariant 1) — since
-    /// the store has no way to add content blocks until editing exists.
     static func previewThesis() -> ProjectStore {
         let database = try! AppDatabase.inMemory()
         let store = try! ProjectStore(database: database)

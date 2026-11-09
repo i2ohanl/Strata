@@ -5,8 +5,7 @@
 
 import Foundation
 
-/// Everything is a block. Not `Codable`: a block is assembled from table
-/// columns plus two JSON blobs, and that translation belongs to the store layer.
+/// Not `Codable`: the store layer translates between a block and its columns plus two JSON blobs.
 nonisolated struct Block: Hashable, Sendable, Identifiable {
     let id: UUID
     var ownerID: UUID
@@ -19,7 +18,7 @@ nonisolated struct Block: Hashable, Sendable, Identifiable {
     var updatedAt: Date
     var deletedAt: Date?
 
-    /// Set only on the block that was archived; descendants are resolved by walking parents.
+    /// Set only on the archived block; descendants are resolved by walking parents.
     var archivedAt: Date?
 
     var type: BlockType { payload.type }

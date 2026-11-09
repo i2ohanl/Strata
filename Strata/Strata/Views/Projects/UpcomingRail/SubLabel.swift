@@ -5,7 +5,6 @@
 
 import SwiftUI
 
-/// A small caption inside a group: a month under Later.
 struct SubLabel: View {
     let text: String
 

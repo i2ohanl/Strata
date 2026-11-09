@@ -8,8 +8,6 @@ import Testing
 @testable import Strata
 
 struct EventTimeTests {
-
-    /// The exact blob shape §5 specifies.
     @Test func decodesThePlacedStorageForm() throws {
         let json = """
             {
@@ -35,7 +33,6 @@ struct EventTimeTests {
         #expect(timezone.identifier == "Australia/Melbourne")
     }
 
-    /// §4: unplaced means the time keys are *absent*, not null.
     @Test func decodesTheUnplacedStorageForm() throws {
         let json = #"{ "start_date": "2026-09-14", "duration": 90 }"#
 

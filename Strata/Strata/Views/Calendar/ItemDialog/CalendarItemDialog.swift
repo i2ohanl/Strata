@@ -5,31 +5,13 @@
 
 import SwiftUI
 
-/// The centred popup for creating a task, event or cloud (§4), or — given
-/// `editing` — for changing or deleting one that exists. Drawn the way
-/// `ProjectDialog` is — over the whole window with a dimming layer beneath,
-/// on a rounded material card — with the wireframe's layout: a tab per type,
-/// a title and colour, then labelled rows that change with the type.
-///
-/// A calendar preview down the right shows the chosen project's things on a real
-/// clock, with the new item among them.
-///
-/// Editing shows the same form filled in. The type and the project are
-/// fixed (converting a block and moving it between projects are both
-/// deferred), and a Delete button joins the footer.
-///
-/// It knows nothing of the page it was opened from: it is given the
-/// projects to choose between and the one to start on, a way to read a
-/// project's events, tasks and clouds, and hands back the block to save
-/// and the project to put it in. The project page's "+" and
-/// the calendar page both open it the same way.
+/// Knows nothing of the page it was opened from: it is handed projects and a way to read their blocks,
+/// and hands back the block to save and the project to put it in.
 struct CalendarItemDialog: View {
     let projects: [Block]
-    /// The events, tasks and clouds in a project, for the calendar preview.
     let calendarBlocks: (_ projectID: UUID) -> [Block]
     var onCancel: () -> Void
     var onSave: (_ payload: BlockPayload, _ projectID: UUID) throws -> Void
-    /// The item being edited, or `nil` when creating.
     let editing: Block?
     var onDelete: () throws -> Void
 
@@ -42,8 +24,7 @@ struct CalendarItemDialog: View {
     @FocusState private var isLocationFocused: Bool
     @FocusState private var isDurationFocused: Bool
 
-    /// Every type has the same height — the tallest one's — so switching
-    /// tabs never moves the tab bar or the buttons.
+    /// Every type uses the tallest height, so switching tabs never moves the tab bar or the buttons.
     private static let fieldsHeight: CGFloat = 300
     private static let formWidth: CGFloat = 520
     private static let previewWidth: CGFloat = 260
@@ -64,15 +45,13 @@ struct CalendarItemDialog: View {
             ?? CalendarItemDraft(type: type, projectID: initialProjectID))
     }
 
-    /// The project's blocks without the one being edited, which the draft
-    /// stands in for in the preview.
     private func shownBlocks(_ projectID: UUID) -> [Block] {
         calendarBlocks(projectID).filter { $0.id != editing?.id }
     }
 
     var body: some View {
         ZStack {
-            // Swallows clicks as well as dimming — nothing beneath is reachable.
+            // Also swallows clicks, so nothing beneath is reachable.
             Color.scrim
                 .ignoresSafeArea()
 
@@ -87,9 +66,7 @@ struct CalendarItemDialog: View {
         }
     }
 
-    /// The form, with the calendar preview laid over a strip kept free beside it —
-    /// so the preview is as tall as the form without being able to make
-    /// it taller.
+    /// The preview sits in a strip kept free beside the form, so it matches the form's height without making it taller.
     private var dialog: some View {
         form
             .padding(.trailing, Self.previewWidth)
@@ -144,9 +121,6 @@ struct CalendarItemDialog: View {
         }
     }
 
-    /// What the selected tab, the Timed switch and the Create button are
-    /// filled with: the chosen project's colour, so they change with the
-    /// Project menu.
     private var accent: Color {
         Color(stored: projectColor)
     }
@@ -155,15 +129,12 @@ struct CalendarItemDialog: View {
         projects.first { $0.id == draft.projectID }
     }
 
-    /// The chosen project's stored colour — what the circle shows until a
-    /// colour is picked for this item.
     private var projectColor: String? {
         guard case let .project(content)? = chosenProject?.payload else { return nil }
         return content.color
     }
 
-    /// The circle's swatch. Picking the project's own colour clears the
-    /// override, so the item keeps following the project (§4).
+    /// Picking the project's own colour clears the override, so the item keeps following the project (§4).
     private var colorSelection: Binding<ColorPalette> {
         let inherited = projectColor.flatMap(ColorPalette.init(hex:)) ?? .defaultSwatch
         return Binding(
@@ -196,13 +167,10 @@ struct CalendarItemDialog: View {
         }
     }
 
-    /// A label at the left and its controls beside it.
     private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .top, spacing: 8) {
             ItemFieldLabel(label)
-            // Fills the rest of the row, so a wide field (notes, location)
-            // ends at the same right edge as the tabs and the title row
-            // above it, rather than a spacer's gap short of it.
+            // Fills the rest of the row, so wide fields end at the same right edge as the tabs and title row.
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -257,8 +225,6 @@ struct CalendarItemDialog: View {
         }
     }
 
-    /// Starts, ends and location: an event's rows when timed, and all of a
-    /// cloud's.
     @ViewBuilder
     private var spanRows: some View {
         row("Starts") {

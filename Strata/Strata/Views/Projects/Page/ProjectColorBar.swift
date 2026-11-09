@@ -5,8 +5,6 @@
 
 import SwiftUI
 
-/// The project's colour as a thin bar beside its title. Clicking it opens the
-/// same swatch popover the colour circle does.
 struct ProjectColorBar: View {
     let color: ColorPalette
     var onPick: (ColorPalette) -> Void

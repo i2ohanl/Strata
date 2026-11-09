@@ -8,8 +8,6 @@ import Testing
 @testable import Strata
 
 struct CloudTimeTests {
-
-    /// §4: clouds are always placed, so there is no unplaced form to decode.
     @Test func roundTripsThePlacedStorageForm() throws {
         let json = """
             {

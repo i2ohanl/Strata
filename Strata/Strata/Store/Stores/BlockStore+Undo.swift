@@ -6,45 +6,30 @@
 import Foundation
 import GRDB
 
-/// Making the database match an entry of the journal, either way round.
 extension BlockStore {
-    /// Reverses the newest edit in the journal and returns what it touched,
-    /// or `nil` when there is nothing to undo.
-    ///
-    /// All in one transaction. If anything in it can't be done — the parent
-    /// an edit's `children` belonged to is gone — nothing is written and the
-    /// edit stays in the journal.
+    /// If a parent is missing, nothing is written and the edit stays in the journal.
     @discardableResult
     func undo() throws -> UndoOutcome? {
         guard let entry = journal.nextUndo else { return nil }
         let outcome = try apply(entry, restoring: .before)
         journal.didUndo()
-        outcome.parents.forEach { onParentWritten?($0) }
+        outcome.rewrittenParents.forEach { onParentWritten?($0) }
         return outcome
     }
 
-    /// Repeats the newest undone edit and returns what it touched, or `nil`
-    /// when there is nothing to redo.
     @discardableResult
     func redo() throws -> UndoOutcome? {
         guard let entry = journal.nextRedo else { return nil }
         let outcome = try apply(entry, restoring: .after)
         journal.didRedo()
-        outcome.parents.forEach { onParentWritten?($0) }
+        outcome.rewrittenParents.forEach { onParentWritten?($0) }
         return outcome
     }
 
     private enum Side { case before, after }
 
-    /// Puts every row of the entry, and each parent's `children`, into
-    /// their `side` shape.
-    ///
-    /// Restored rows and parents get a fresh `updated_at` rather than the
-    /// old one: an undo is a new change, and v2's last-write-wins would
-    /// otherwise see it as older than the edit it reverses.
-    ///
-    /// Foreign keys are checked at commit, not row by row, so rows can go
-    /// back in any order — a deleted note's children needn't wait for it.
+    /// Restored rows get a fresh `updated_at`: an undo is a new change, so v2's last-write-wins mustn't rank it older.
+    /// Foreign keys are checked at commit, so rows can go back in any order.
     private func apply(_ entry: UndoEntry, restoring side: Side) throws -> UndoOutcome {
         try database.dbQueue.write { db in
             try db.execute(sql: "PRAGMA defer_foreign_keys = ON")
@@ -62,7 +47,7 @@ extension BlockStore {
             }
 
             var parents: [Block] = []
-            for parent in entry.parents {
+            for parent in entry.childrenChanges {
                 guard var record = try BlockRecord.fetchOne(db, key: parent.id.uuidString) else {
                     throw BlockStoreError.notFound(parent.id)
                 }
@@ -72,7 +57,7 @@ extension BlockStore {
                 parents.append(try record.block())
             }
 
-            return UndoOutcome(parents: parents, restored: restored)
+            return UndoOutcome(rewrittenParents: parents, restoredIDs: restored)
         }
     }
 }

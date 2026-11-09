@@ -7,10 +7,10 @@ import Foundation
 
 nonisolated struct RailTimelineGroups: Equatable {
     let today: CalendarDate
-    private(set) var todayEntries: [PerDayTimelineEntry] = []
-    private(set) var tomorrowEntries: [PerDayTimelineEntry] = []
-    private(set) var thisWeekEntries: [PerDayTimelineEntry] = []
-    private(set) var laterEntries: [PerDayTimelineEntry] = []
+    private(set) var todayEntries: [BlockOnDay] = []
+    private(set) var tomorrowEntries: [BlockOnDay] = []
+    private(set) var thisWeekEntries: [BlockOnDay] = []
+    private(set) var laterEntries: [BlockOnDay] = []
 
     var tomorrow: CalendarDate { today.adding(days: 1) }
     var thisWeekLastDay: CalendarDate { tomorrow.adding(days: 7) }
@@ -28,7 +28,7 @@ nonisolated struct RailTimelineGroups: Equatable {
         }
     }
 
-    private static func sortedStably(_ entries: [PerDayTimelineEntry]) -> [PerDayTimelineEntry] {
+    private static func sortedStably(_ entries: [BlockOnDay]) -> [BlockOnDay] {
         entries.enumerated()
             .sorted { a, b in
                 a.element.sortKey == b.element.sortKey ? a.offset < b.offset : a.element.sortKey < b.element.sortKey
@@ -36,41 +36,41 @@ nonisolated struct RailTimelineGroups: Equatable {
             .map(\.element)
     }
 
-    private static func upcomingEntry(for block: Block, today: CalendarDate) -> PerDayTimelineEntry? {
+    private static func upcomingEntry(for block: Block, today: CalendarDate) -> BlockOnDay? {
         if let span = block.timedSpan { return spanEntry(block, span, today: today) }
         return switch block.payload {
         case let .event(.unplaced(startDate, _), _):
-            startDate < today ? nil : PerDayTimelineEntry(block: block, day: startDate, startTime: nil)
+            startDate < today ? nil : BlockOnDay(block: block, day: startDate, shownStartTime: nil)
         case let .task(.placed(date, time, _), _):
-            date < today ? nil : PerDayTimelineEntry(block: block, day: date, startTime: time)
+            date < today ? nil : BlockOnDay(block: block, day: date, shownStartTime: time)
         case let .task(.unplaced(date), _):
-            date < today ? nil : PerDayTimelineEntry(block: block, day: date, startTime: nil)
+            date < today ? nil : BlockOnDay(block: block, day: date, shownStartTime: nil)
         default:
             nil
         }
     }
 
-    private static func spanEntry(_ block: Block, _ span: TimedSpan, today: CalendarDate) -> PerDayTimelineEntry? {
+    private static func spanEntry(_ block: Block, _ span: TimedSpan, today: CalendarDate) -> BlockOnDay? {
         if span.hasEnded(before: today) { return nil }
         if span.startDate >= today {
-            return PerDayTimelineEntry(block: block, day: span.startDate, startTime: span.startTime)
+            return BlockOnDay(block: block, day: span.startDate, shownStartTime: span.startTime)
         }
-        return PerDayTimelineEntry(block: block, day: today, startTime: nil)
+        return BlockOnDay(block: block, day: today, shownStartTime: nil)
     }
 }
 
-private nonisolated extension PerDayTimelineEntry {
+private nonisolated extension BlockOnDay {
     enum PositionInDay: Comparable {
         case carriedOver, untimedEvent, untimedTask, timed
     }
 
     var positionInDay: PositionInDay {
-        if startTime != nil { return .timed }
+        if shownStartTime != nil { return .timed }
         if isCarriedOverFromEarlierDay { return .carriedOver }
         return isTask ? .untimedTask : .untimedEvent
     }
 
     var sortKey: (CalendarDate, PositionInDay, Int) {
-        (day, positionInDay, startTime?.minutesSinceMidnight ?? 0)
+        (day, positionInDay, shownStartTime?.minutesSinceMidnight ?? 0)
     }
 }

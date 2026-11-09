@@ -8,14 +8,10 @@ import GRDB
 import Testing
 @testable import Strata
 
-/// Undo and redo through `BlockStore`, against blocks inside a project. Each
-/// edit kind is undone and redone and the rows compared; nothing here
-/// depends on what type a block is beyond how the edit was made.
 @MainActor
 struct BlockStoreUndoTests {
     private func text(_ words: String) -> BlockPayload { .text(TextContent(text: words)) }
 
-    /// The project's content blocks as stored right now, in order.
     private func page(_ database: AppDatabase, _ projectID: UUID, _ store: ProjectStore) throws -> [Block] {
         let record = try database.dbQueue.read { db in
             try BlockRecord.fetchOne(db, key: projectID.uuidString)
@@ -47,12 +43,12 @@ struct BlockStoreUndoTests {
         let (second, _) = try store.blocks.insertChild(text("B"), inParent: project.id, after: first.id)
 
         let undone = try #require(try store.blocks.undo())
-        #expect(undone.restored.isEmpty)
+        #expect(undone.restoredIDs.isEmpty)
         #expect(try page(database, project.id, store).map(\.id) == [first.id])
-        #expect(store.projects == undone.parents)
+        #expect(store.projects == undone.rewrittenParents)
 
         let redone = try #require(try store.blocks.redo())
-        #expect(redone.restored == [second.id])
+        #expect(redone.restoredIDs == [second.id])
         let blocks = try page(database, project.id, store)
         #expect(blocks.map(\.id) == [first.id, second.id])
         #expect(words(blocks) == ["A", "B"])
@@ -66,7 +62,7 @@ struct BlockStoreUndoTests {
         let edited = try store.blocks.setText(id: block.id, text: "After")
 
         let undone = try #require(try store.blocks.undo())
-        #expect(undone.restored == [block.id])
+        #expect(undone.restoredIDs == [block.id])
         let restored = try #require(try page(database, project.id, store).first)
         #expect(words([restored]) == ["Before"])
         #expect(restored.updatedAt >= edited.updatedAt)
@@ -75,7 +71,6 @@ struct BlockStoreUndoTests {
         #expect(words(try page(database, project.id, store)) == ["After"])
     }
 
-    /// Todo ticks and type changes are rows going back like any other edit.
     @Test func undoingATickAndATypeChange() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -97,8 +92,6 @@ struct BlockStoreUndoTests {
         #expect(try page(database, project.id, store).first?.payload == .header2(Header2Content(text: "Read")))
     }
 
-    /// A deleted note comes back with everything inside it, in its old place
-    /// among its siblings — and redo deletes it all again.
     @Test func undoingADeleteRestoresTheWholeSubtreeInPlace() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -115,7 +108,7 @@ struct BlockStoreUndoTests {
         #expect(try page(database, project.id, store).map(\.id) == [before.id, after.id])
 
         let undone = try #require(try store.blocks.undo())
-        #expect(Set(undone.restored) == [note.id, inside.id, deeper.id, deepest.id])
+        #expect(Set(undone.restoredIDs) == [note.id, inside.id, deeper.id, deepest.id])
         #expect(try page(database, project.id, store).map(\.id) == [before.id, note.id, after.id])
         let restoredNote = try page(database, project.id, store)[1]
         #expect(try store.blocks.contentChildren(of: restoredNote).map(\.id) == [inside.id, deeper.id])
@@ -134,7 +127,7 @@ struct BlockStoreUndoTests {
         let project = try store.createProject(title: "Thesis", color: .mint, description: "")
         let (heading, _) = try store.blocks.insertChild(.header2(Header2Content(text: "Meth")), inParent: project.id, after: nil)
         let (todo, _) = try store.blocks.insertChild(.todo(TodoContent(text: "od")), inParent: project.id, after: heading.id)
-        try store.blocks.merge(todo.id, text: "od", into: heading.id)
+        try store.blocks.merge(todo.id, typedText: "od", into: heading.id)
         #expect(words(try page(database, project.id, store)) == ["Method"])
 
         try store.blocks.undo()
@@ -163,7 +156,7 @@ struct BlockStoreUndoTests {
         #expect(words(blocks) == ["Hello world"])
 
         let redone = try #require(try store.blocks.redo())
-        #expect(Set(redone.restored) == [block.id, tail.id])
+        #expect(Set(redone.restoredIDs) == [block.id, tail.id])
         #expect(words(try page(database, project.id, store)) == ["Hello", " world"])
     }
 
@@ -178,14 +171,13 @@ struct BlockStoreUndoTests {
         #expect(try page(database, project.id, store).map(\.id) == [c.id, a.id, b.id])
 
         let undone = try #require(try store.blocks.undo())
-        #expect(undone.restored.isEmpty)
+        #expect(undone.restoredIDs.isEmpty)
         #expect(try page(database, project.id, store).map(\.id) == [a.id, b.id, c.id])
 
         try store.blocks.redo()
         #expect(try page(database, project.id, store).map(\.id) == [c.id, a.id, b.id])
     }
 
-    /// Edits are undone newest first, whatever kinds they were.
     @Test func mixedEditsUndoInReverseOrder() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -232,7 +224,6 @@ struct BlockStoreUndoTests {
         #expect(words(try page(database, project.id, store)) == ["B"])
     }
 
-    /// An edit that ended up changing nothing leaves nothing to undo.
     @Test func editsThatChangeNothingAreNotJournaled() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -252,8 +243,6 @@ struct BlockStoreUndoTests {
         #expect(!store.blocks.journal.canUndo)
     }
 
-    /// Only the parent's `children` is put back. A project renamed after the
-    /// edit keeps its new name through the undo.
     @Test func undoLeavesTheParentsOtherFieldsAlone() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -263,7 +252,7 @@ struct BlockStoreUndoTests {
 
         let undone = try #require(try store.blocks.undo())
 
-        let parent = try #require(undone.parents.first)
+        let parent = try #require(undone.rewrittenParents.first)
         #expect(parent.children.isEmpty)
         guard case let .project(content) = parent.payload else {
             Issue.record("the parent should still be a project")
@@ -274,8 +263,6 @@ struct BlockStoreUndoTests {
         #expect(store.projects == [parent])
     }
 
-    /// If the parent has gone, the undo is refused whole: nothing changes
-    /// and the edit stays in the journal.
     @Test func undoWithAMissingParentWritesNothing() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)

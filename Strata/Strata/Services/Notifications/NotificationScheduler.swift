@@ -15,7 +15,6 @@ actor NotificationScheduler {
         self.queue = queue
     }
 
-    // App's one-time notification permission
     func requestAuthorization() async -> Bool {
         do {
             return try await queue.requestAuthorization()

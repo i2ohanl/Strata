@@ -6,10 +6,6 @@
 import Foundation
 
 nonisolated extension ClockTime {
-    /// A time as someone types it into a field: `17:00`, `9:30`, `0930`,
-    /// `930`, or a bare hour such as `9` or `17`. Twenty-four-hour only.
-    /// Anything else is `nil` — this is for reading input, and `init(_:)`
-    /// stays the strict storage form.
     init?(typed text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty, trimmed.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ":") }) else {

@@ -10,7 +10,6 @@ import Testing
 struct RailTimelineGroupsTests {
     private let today = CalendarDate("2026-09-28")!
 
-    /// Today, tomorrow, the seven days after (through today + 8), then later.
     @Test func sortsIntoTheFourGroups() {
         let groups = RailTimelineGroups(blocks: [
             taskBlock("Later", "2026-10-07"),
@@ -27,7 +26,6 @@ struct RailTimelineGroupsTests {
         #expect(groups.thisWeekLastDay == CalendarDate("2026-10-06"))
     }
 
-    /// By time within a day, untimed tasks first.
     @Test func ordersByDayThenTimeWithUntimedFirst() {
         let groups = RailTimelineGroups(blocks: [
             taskBlock("Five", "2026-09-28", "17:00"),
@@ -38,8 +36,6 @@ struct RailTimelineGroupsTests {
         #expect(titles(of: groups.todayEntries) == ["Untimed", "Ten", "Five"])
     }
 
-    /// A span that started earlier and runs into today is today's, with no
-    /// time; one that ended by midnight is gone, as is a past task.
     @Test func overlapDecidesWhatIsStillUpcoming() {
         let groups = RailTimelineGroups(blocks: [
             eventBlock("Running", "2026-09-26", "10:00", "2026-09-29", "12:00"),
@@ -48,13 +44,11 @@ struct RailTimelineGroupsTests {
         ], today: today)
 
         #expect(titles(of: groups.todayEntries) == ["Running"])
-        #expect(groups.todayEntries.first?.startTime == nil)
+        #expect(groups.todayEntries.first?.shownStartTime == nil)
         #expect(groups.todayEntries.first?.isCarriedOverFromEarlierDay == true)
         #expect(groups.tomorrowEntries.isEmpty && groups.thisWeekEntries.isEmpty)
     }
 
-    /// An untimed event heads its day — above untimed tasks, above
-    /// everything timed — and one dated before today is gone.
     @Test func putsUntimedEventsAtTheTopOfTheirDay() {
         let groups = RailTimelineGroups(blocks: [
             eventBlock("Timed", "2026-09-28", "09:00", "2026-09-28", "10:00"),
@@ -69,8 +63,6 @@ struct RailTimelineGroupsTests {
         #expect(titles(of: groups.thisWeekEntries) == ["Thursday task", "Friday"])
     }
 
-    /// A span carried over from yesterday comes before today's untimed
-    /// items.
     @Test func putsCarriedOverSpansBeforeUntimedItems() {
         let entries = RailTimelineGroups(blocks: [
             taskBlock("Untimed task", "2026-09-28"),
@@ -80,8 +72,6 @@ struct RailTimelineGroupsTests {
         #expect(titles(of: entries) == ["Running", "Untimed task"])
     }
 
-    /// Length runs start to end across days; an untimed event has its
-    /// stored duration; a task has none.
     @Test func measuresEachBlocksLength() throws {
         let groups = RailTimelineGroups(blocks: [
             eventBlock("Hour", "2026-09-28", "10:00", "2026-09-28", "11:00"),

@@ -8,9 +8,9 @@ import Foundation
 nonisolated enum ReminderPlanner {
     /// macOS holds at most 64 pending notifications.
     static let maxPending = 60
+    private static let secondsPerMinute: TimeInterval = 60
 
-    /// `homeZone` is where an untimed block's reminder time is read, and the
-    /// fallback for a placed block whose stored zone isn't known here.
+    /// `homeZone` is where an untimed block's reminder time is read, and the fallback for a placed block whose stored zone is unknown.
     static func plan(
         blocks: [Block],
         now: Date,
@@ -57,7 +57,7 @@ nonisolated enum ReminderPlanner {
         let fireDate: Date, body: String
         if let placed {
             let start = wallClockInstant(day, placed.time, in: placed.zone.timeZone ?? homeZone)
-            fireDate = start.addingTimeInterval(-Double(rule.minutesBeforeStart) * 60)
+            fireDate = start.addingTimeInterval(-Double(rule.minutesBeforeStart) * secondsPerMinute)
             body = rule.minutesBeforeStart == 0
                 ? "\(verb) now"
                 : "\(verb) in \(leadTimeText(rule.minutesBeforeStart))"
@@ -70,8 +70,7 @@ nonisolated enum ReminderPlanner {
         return PlannedReminder(id: block.id, fireDate: fireDate, title: title, body: body)
     }
 
-    /// Built from calendar parts rather than midnight plus minutes, so a
-    /// daylight-saving change that day doesn't shift it.
+    /// Built from calendar parts, so a daylight-saving change that day doesn't shift it.
     private static func wallClockInstant(_ date: CalendarDate, _ time: ClockTime, in zone: TimeZone) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
@@ -81,6 +80,7 @@ nonisolated enum ReminderPlanner {
     }
 
     private static func leadTimeText(_ minutes: Int) -> String {
-        minutes % 60 == 0 && minutes >= 60 ? "\(minutes / 60) h" : "\(minutes) min"
+        minutes % ClockTime.minutesPerHour == 0 && minutes >= ClockTime.minutesPerHour
+            ? "\(minutes / ClockTime.minutesPerHour) h" : "\(minutes) min"
     }
 }

@@ -5,8 +5,7 @@
 
 import Foundation
 
-/// The `type` column's values. The column is free text, so `BlockType(rawValue:)`
-/// returning `nil` is how an unknown type is caught.
+/// The column is free text, so `init(rawValue:)` returning `nil` is how an unknown type is caught.
 nonisolated enum BlockType: String, CaseIterable, Sendable, Codable {
     case event
     case task

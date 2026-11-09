@@ -1,9 +1,4 @@
 //
-//  RootView.swift
-//  Strata
-//
-//  Created by Rohan Lingeri on 07/09/26.
-//
 
 import SwiftUI
 
@@ -13,7 +8,6 @@ struct RootView: View {
     @State private var selectedProjectID: UUID?
     @State private var isCreatingProject = false
     @State private var isCreatingItem = false
-    /// The event, task or cloud open in the edit popup.
     @State private var editingItem: Block?
     @State private var itemsRevision = 0
 
@@ -39,8 +33,7 @@ struct RootView: View {
                     onEditItem: { editingItem = $0 },
                     itemsRevision: itemsRevision,
                     onDelete: { try deleteProject(project.id) })
-                // A fresh page per project, so alert state never leaks
-                // from one project to the next.
+                // A fresh page per project, so alert state never leaks between projects.
                 .id(project.id)
             } else {
                 // The calendar grid lives here; nothing is designed for it yet.
@@ -83,13 +76,11 @@ struct RootView: View {
         return (try? store.blocks.calendarChildren(of: project)) ?? []
     }
 
-    /// Closes the edit popup and has the page show what was written.
     private func finishEditing() {
         editingItem = nil
         itemsRevision += 1
     }
 
-    /// A new project opens straight away: it is selected, and its page shows.
     private func createProject(title: String, color: ColorPalette, description: String) throws {
         let project = try store.createProject(title: title, color: color, description: description)
         isCreatingProject = false

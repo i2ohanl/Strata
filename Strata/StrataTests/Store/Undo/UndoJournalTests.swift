@@ -7,12 +7,10 @@ import Foundation
 import Testing
 @testable import Strata
 
-/// The stack of edits on its own, with no database behind it. Entries are
-/// told apart by a parent id each, since that is all an empty one carries.
 @MainActor
 struct UndoJournalTests {
     private func entry() -> UndoEntry {
-        UndoEntry(rows: [], parents: [UndoEntry.Parent(id: UUID(), before: nil, after: nil)])
+        UndoEntry(rows: [], childrenChanges: [UndoEntry.ChildrenChange(id: UUID(), before: nil, after: nil)])
     }
 
     @Test func startsEmpty() {
@@ -24,8 +22,6 @@ struct UndoJournalTests {
         #expect(journal.nextRedo == nil)
     }
 
-    /// The newest edit is the first to undo, and undoing moves it across to
-    /// the redo side; redoing moves it back.
     @Test func undoAndRedoWalkTheEditsNewestFirst() {
         let journal = UndoJournal()
         let first = entry(), second = entry()
@@ -53,7 +49,6 @@ struct UndoJournalTests {
         #expect(!journal.canRedo)
     }
 
-    /// Past the limit the oldest edits fall out; the newest ones stay.
     @Test func dropsTheOldestEditsPastTheLimit() {
         let journal = UndoJournal(limit: 3)
         let entries = (0..<5).map { _ in entry() }

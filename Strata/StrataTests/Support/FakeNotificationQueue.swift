@@ -19,7 +19,6 @@ final class FakeNotificationQueue: PendingNotificationQueue, @unchecked Sendable
     private var _failingIDs: Set<UUID> = []
 
     var pending: [UUID: PlannedReminder] { lock.withLock { _pending } }
-    /// How many times everything was cleared — once per `replacePending`.
     var removeAllCount: Int { lock.withLock { _removeAllCount } }
     var authorizationRequests: Int { lock.withLock { _authorizationRequests } }
 

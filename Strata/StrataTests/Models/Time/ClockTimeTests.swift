@@ -8,7 +8,6 @@ import Testing
 @testable import Strata
 
 struct ClockTimeTests {
-
     @Test func parsesAndRendersTheStorageForm() throws {
         let time = try #require(ClockTime("10:00"))
 
@@ -37,7 +36,6 @@ struct ClockTimeTests {
         #expect(times.sorted().map(\.description) == ["09:05", "09:30", "14:00"])
     }
 
-    /// The time an instant shows depends on the zone asked about.
     @Test func readsTheTimeOfAnInstantInAZone() {
         let instant = Date(timeIntervalSince1970: 1_790_517_600)  // 2026-09-27 14:00 UTC
         #expect(ClockTime(instant, in: .gmt) == ClockTime("14:00"))

@@ -5,8 +5,6 @@
 
 import SwiftUI
 
-/// Where you are in the day: a rule in the project's colour, broken near
-/// its left end by the time — the right-hand column is already all times.
 struct NowLine: View {
     let time: ClockTime
     let color: Color

@@ -5,8 +5,6 @@
 
 import Foundation
 
-/// What distinguishes one type of block from another: the `time` and
-/// `content` blobs, as a case per type. Calendar blocks carry both.
 nonisolated enum BlockPayload: Hashable, Sendable {
     case event(EventTime, EventContent)
     case task(TaskTime, TaskContent)

@@ -8,15 +8,8 @@ import GRDB
 import Testing
 @testable import Strata
 
-/// Block operations, run against blocks inside a project — the project is
-/// just a convenient parent, and the project list shows the parent-row
-/// announcements landing.
 @MainActor
 struct BlockStoreTests {
-
-    /// The page lists a project's direct content children in `children`
-    /// order, not row order — and nothing that isn't a live, unarchived
-    /// content block, nor anything nested deeper.
     @Test func contentChildrenFollowChildrenOrderAndSkipTheRest() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -38,7 +31,6 @@ struct BlockStoreTests {
         let nested = Block(ownerID: ownerID, parentID: note.id,
                            payload: .text(TextContent(text: "Inside the note")), updatedAt: Date())
 
-        // Inserted in one order, listed in another.
         project.children = [todo, heading, event, archived, note, text].map(\.id)
         try database.dbQueue.write { db in
             for block in [heading, text, note, todo, event, archived, nested] {
@@ -50,8 +42,6 @@ struct BlockStoreTests {
         #expect(try store.blocks.contentChildren(of: project).map(\.id) == [todo, heading, note, text].map(\.id))
     }
 
-    /// Toggling writes `done` and a fresh `updated_at` to the todo's row,
-    /// and leaves the project's row alone.
     @Test func setDoneTogglesATodoAndPersists() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -82,7 +72,6 @@ struct BlockStoreTests {
         #expect(projectUpdatedAt == project.updatedAt)
     }
 
-    /// A task's box writes `done` the same way, keeping its time.
     @Test func setDoneTogglesATask() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -104,8 +93,6 @@ struct BlockStoreTests {
         #expect(try store.blocks.calendarChildren(of: project) == [checked])
     }
 
-    /// The rail's read: live, unarchived events, tasks and clouds directly
-    /// inside the parent, in `children` order — no content blocks.
     @Test func calendarChildrenListOnlyLiveCalendarBlocks() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -150,9 +137,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// Text, headings and todos all take new words, stored untrimmed — an
-    /// empty string included — with a todo keeping its `done`. The
-    /// project's row is left alone.
     @Test func setTextRewritesEachTextBearingTypeAndPersists() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -202,9 +186,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// Moving is by sibling id, so blocks the page doesn't show (here an
-    /// event) keep their place; the parent's row and the project list's copy of it both update,
-    /// and nothing else's row is touched.
     @Test func moveChildReordersChildrenAroundHiddenSiblings() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -228,18 +209,15 @@ struct BlockStoreTests {
         }
         try store.load()
 
-        // C to the top.
         var moved = try store.blocks.moveChild(c.id, before: a.id, inParent: project.id)
         #expect(moved.children == [c.id, a.id, event.id, b.id])
         #expect(moved.updatedAt > Date(timeIntervalSince1970: 1))
         #expect(store.projects == [moved])
         #expect(try store.blocks.contentChildren(of: moved).map(\.id) == [c.id, a.id, b.id])
 
-        // A to the end.
         moved = try store.blocks.moveChild(a.id, before: nil, inParent: project.id)
         #expect(moved.children == [c.id, event.id, b.id, a.id])
 
-        // Before itself: nothing to do.
         #expect(try store.blocks.moveChild(b.id, before: b.id, inParent: project.id).children == moved.children)
 
         let reloaded = try ProjectStore(database: database)
@@ -279,8 +257,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// A new block goes in after the sibling asked for, or at the end, with
-    /// its `parent_id` and the parent's `children` written together.
     @Test func insertChildPlacesTheBlockAndLinksBothWays() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -306,9 +282,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// Return mid-line: the block keeps the head, a new block of the same
-    /// type gets the tail, directly after it. A todo split from a done one
-    /// starts unchecked.
     @Test func splitKeepsTheTypeAndPutsTheTailNext() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -334,8 +307,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// Return in a header: the header keeps the head, and the block after it
-    /// is a text, not another header.
     @Test func splitOfAHeaderMakesText() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -351,7 +322,6 @@ struct BlockStoreTests {
         ])
     }
 
-    /// Worded blocks change type in place, keeping words, id and position.
     @Test func changeTypeKeepsWordsAndPlace() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -377,9 +347,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// Backspace at the start: the words as typed go onto the target, the
-    /// block's row is deleted, and it leaves the parent's `children` — all
-    /// visible in one read.
     @Test func mergeJoinsWordsAndDeletes() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -390,7 +357,7 @@ struct BlockStoreTests {
         let (todo, _) = try store.blocks.insertChild(.todo(TodoContent(text: "stale")),
                                                      inParent: project.id, after: nil)
 
-        let (target, parent) = try store.blocks.merge(todo.id, text: "od", into: heading.id)
+        let (target, parent) = try store.blocks.merge(todo.id, typedText: "od", into: heading.id)
 
         #expect(target.payload == .header2(Header2Content(text: "Method")))
         #expect(parent.children == [heading.id])
@@ -403,12 +370,10 @@ struct BlockStoreTests {
         #expect(row == nil)
 
         #expect(throws: BlockStoreError.notFound(todo.id)) {
-            try store.blocks.merge(todo.id, text: "", into: heading.id)
+            try store.blocks.merge(todo.id, typedText: "", into: heading.id)
         }
     }
 
-    /// Deleting takes the block out of `children` and removes its row along
-    /// with everything inside it, at any depth — and nothing else.
     @Test func deleteChildRemovesTheSubtree() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -435,8 +400,6 @@ struct BlockStoreTests {
         }
     }
 
-    /// A row tombstoned back when deletes were soft would otherwise block
-    /// its parent's removal through the foreign key; it goes with the rest.
     @Test func deleteChildAlsoRemovesOldTombstonesInside() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -457,9 +420,6 @@ struct BlockStoreTests {
         #expect(remaining == [project.id.uuidString])
     }
 
-    /// A calendar block made from the create-item popup is a child like any
-    /// other: appended to the project's `children`, found by the rail's
-    /// query, and taken back out by undo.
     @Test func aCreatedCalendarBlockIsAChildAndUndoRemovesIt() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let project = try store.createProject(title: "Thesis", color: .mint, description: "")
@@ -474,7 +434,7 @@ struct BlockStoreTests {
         #expect(try store.blocks.contentChildren(of: parent).isEmpty)
 
         let outcome = try store.blocks.undo()
-        let reverted = try #require(outcome?.parents.first)
+        let reverted = try #require(outcome?.rewrittenParents.first)
         #expect(reverted.children.isEmpty)
         #expect(try store.blocks.calendarChildren(of: reverted).isEmpty)
     }
@@ -487,8 +447,6 @@ struct BlockStoreTests {
         return .cloud(time, CloudContent(title: title))
     }
 
-    /// §4: no two clouds may overlap — even across projects — but touching
-    /// bands and other days are fine, and a refused cloud writes nothing.
     @Test func aCloudOverlappingAnotherCloudIsRefused() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let one = try store.createProject(title: "One", color: .mint, description: "")
@@ -506,8 +464,6 @@ struct BlockStoreTests {
 
     // MARK: - Updating calendar items
 
-    /// A project's events, tasks and clouds, read through the project as the
-    /// store now holds it — its `children` change as items are added.
     private func stored(_ store: ProjectStore, _ project: Block) throws -> [Block] {
         let current = try #require(store.projects.first { $0.id == project.id })
         return try store.blocks.calendarChildren(of: current)
@@ -518,8 +474,6 @@ struct BlockStoreTests {
               TaskContent(title: title, done: done))
     }
 
-    /// An edit replaces the item's time and content in place: same id, same
-    /// place in the parent, and a task stays ticked.
     @Test func updatingACalendarItemRewritesItInPlace() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let project = try store.createProject(title: "One", color: .mint, description: "")
@@ -553,15 +507,14 @@ struct BlockStoreTests {
         let block = try store.blocks.insertChild(task("Email"), inParent: project.id, after: nil).child
         let text = try store.blocks.insertChild(.text(TextContent(text: "Hi")), inParent: project.id, after: nil).child
 
-        #expect(throws: BlockStoreError.notEditable(block.id)) {
+        #expect(throws: BlockStoreError.notACalendarItem(block.id)) {
             try store.blocks.updateCalendarItem(id: block.id, to: cloud("Study", 6, 9, 12))
         }
-        #expect(throws: BlockStoreError.notEditable(text.id)) {
+        #expect(throws: BlockStoreError.notACalendarItem(text.id)) {
             try store.blocks.updateCalendarItem(id: text.id, to: .text(TextContent(text: "Bye")))
         }
     }
 
-    /// A cloud may be resized over its own old span, but not over another cloud.
     @Test func editingACloudIgnoresItselfButNotOtherClouds() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let project = try store.createProject(title: "One", color: .mint, description: "")

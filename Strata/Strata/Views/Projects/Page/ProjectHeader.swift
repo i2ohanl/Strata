@@ -5,24 +5,13 @@
 
 import SwiftUI
 
-/// The top of a project page: colour bar, title and description on the left,
-/// the last-updated date and delete on the right.
-///
-/// The title and description are edited in place. Words are saved on Return
-/// and when the field loses focus; a colour is saved as soon as it is picked.
-/// A blank title isn't saved — the field goes back to the stored one.
-///
-/// There is no "created" date: §5 dropped `created_at`, and nothing else
-/// stored can recover it.
+/// No "created" date: §5 dropped `created_at`, and nothing else stored can recover it.
 struct ProjectHeader: View {
     let content: ProjectContent
     let updatedAt: Date
-    /// True while either field has the caret, so the page can leave Edit ▸
-    /// Undo to the field instead of the block history.
+    /// True while a field has the caret, so Edit ▸ Undo goes to the field instead of the block history.
     @Binding var isEditing: Bool
-    /// Saves the title, colour and description as they now stand.
     var onSave: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
-    /// Asks to delete the project. The page owns the confirmation.
     var onDelete: () -> Void
 
     private enum Field { case title, description }
@@ -70,8 +59,8 @@ struct ProjectHeader: View {
                     .lineLimit(1...3)
                     .focused($focus, equals: .description)
                     .onSubmit { save() }
-                    // Typing or pasting past the limit is cut back to it, and
-                    // a line break is a Return that submitted, not a character.
+                    // Typing or pasting past the limit is cut back to it,
+                    // and a line break is a Return that submitted, not a character.
                     .onChange(of: description) { _, text in
                         let cleaned = String(text.replacingOccurrences(of: "\n", with: "")
                             .prefix(ProjectDialog.descriptionLimit))
@@ -107,12 +96,11 @@ struct ProjectHeader: View {
             isEditing = new != nil
             if old != nil && old != new { save() }
         }
-        // Leaving the page mid-edit: store what was typed. A failure here has
-        // nowhere to show, and the page may be gone because it was deleted.
+        // Leaving the page mid-edit stores what was typed. A failure has nowhere to show,
+        // and the page may be gone because it was deleted.
         .onDisappear { try? commit(color: color) }
     }
 
-    /// Saves the words, and reports a failure under the description.
     private func save(color: ColorPalette? = nil) {
         do {
             try commit(color: color ?? self.color)
@@ -122,14 +110,13 @@ struct ProjectHeader: View {
         }
     }
 
-    /// Writes only what differs from what's stored. A blank title is put
-    /// back to the stored one rather than saved.
+    /// A blank title is put back to the stored one rather than saved.
     private func commit(color: ColorPalette) throws {
-        if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if title.trimmed.isEmpty {
             title = content.title
         }
-        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedDescription = description.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedTitle = title.trimmed
+        let trimmedDescription = description.trimmed
 
         guard trimmedTitle != content.title
                 || trimmedDescription != (content.description ?? "")

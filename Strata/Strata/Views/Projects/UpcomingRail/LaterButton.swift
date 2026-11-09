@@ -5,7 +5,6 @@
 
 import SwiftUI
 
-/// "Show later · 3" while collapsed; filled in, "Hide later", once open.
 struct LaterButton: View {
     let count: Int
     let isExpanded: Bool

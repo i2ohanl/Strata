@@ -5,9 +5,7 @@
 
 import SwiftUI
 
-/// The colour circle that opens the swatch popover. `shown` is what the
-/// circle is filled with, which can differ from `selection` where the colour
-/// is inherited and not chosen.
+/// `shown` can differ from `selection` where the colour is inherited, not chosen.
 struct ColorCircleButton: View {
     let shown: Color
     @Binding var selection: ColorPalette

@@ -35,8 +35,6 @@ struct CalendarItemDraftTests {
         #expect(draft.spanLabel == "1h")
     }
 
-    /// Exactly on the half hour is already past it, so the next one is a
-    /// half hour on.
     @Test func onTheHalfHourTheNextOneIsLater() {
         #expect(draft(at: "10:30").startTime == time("11:00"))
     }
@@ -153,7 +151,6 @@ struct CalendarItemDraftTests {
         draft.title = "Draft figures"
         draft.isTimed = false
 
-        // Blank duration means the default.
         #expect(draft.payload(projectColor: nil, timeZone: zone) == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 30),
             EventContent(title: "Draft figures")))
@@ -164,9 +161,6 @@ struct CalendarItemDraftTests {
             EventContent(title: "Draft figures")))
     }
 
-    /// §4: an event or task follows its project unless overridden, but a
-    /// cloud normally carries its own colour — the project's, when none was
-    /// picked.
     @Test func aCloudTakesTheProjectColourWhenNoneWasPicked() {
         var draft = draft(.cloud)
         draft.title = "Writing time"
@@ -189,8 +183,6 @@ struct CalendarItemDraftTests {
         #expect(draft(.event).payload(projectColor: nil) == nil)
     }
 
-    /// Switching type keeps the shared fields, and what was typed for the
-    /// type left behind is still there on coming back.
     @Test func switchingTypeKeepsTheSharedFieldsAndTheOthersWait() {
         var draft = draft(.event)
         draft.title = "Writing"
@@ -255,8 +247,6 @@ struct CalendarItemDraftTests {
         Block(ownerID: UUID(), parentID: project, payload: payload, updatedAt: Date())
     }
 
-    /// Filling a draft from a block and building the block again gives back
-    /// the same thing — whatever the type, and including its own zone.
     @Test func editingADraftRoundTripsEveryPayload() throws {
         let day = date("2026-10-06")
         let payloads: [BlockPayload] = [

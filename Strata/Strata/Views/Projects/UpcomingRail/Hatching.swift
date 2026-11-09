@@ -5,7 +5,6 @@
 
 import SwiftUI
 
-/// Diagonal lines, ////, filling whatever space they're given.
 struct Hatching: View {
     let color: Color
 

@@ -6,19 +6,13 @@
 import SwiftUI
 
 extension Color {
-    /// A stored hex string as a colour: a palette swatch resolves through the
-    /// asset catalog, any other well-formed hex renders as itself, and `nil`
-    /// or malformed gives the neutral default.
     init(stored hex: String?) {
         guard let hex else { self = .neutralDefault; return }
         self = ColorPalette(hex: hex).map { Color($0.assetName) } ?? Color(hex: hex) ?? .neutralDefault
     }
 
-    /// The colour of a block that has none of its own and no project to
-    /// borrow from.
     static let neutralDefault: Color = .gray
 
-    /// Parses `#rrggbb`. Anything else is `nil` rather than a guess.
     init?(hex: String) {
         var digits = Substring(hex)
         if digits.hasPrefix("#") { digits = digits.dropFirst() }

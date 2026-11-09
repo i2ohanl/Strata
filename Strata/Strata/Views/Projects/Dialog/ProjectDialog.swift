@@ -5,24 +5,19 @@
 
 import SwiftUI
 
-/// The centred modal for creating a project. It is drawn over the whole
-/// window with a dimming layer beneath, so the sidebar is visibly and
-/// actually disabled while it is up. Editing an existing project is done in
-/// place, in `ProjectHeader`.
 struct ProjectDialog: View {
     var onCancel: () -> Void
-    var onConfirm: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
+    var onCreate: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
 
     @State private var title: String
     @State private var description: String
     @State private var color: ColorPalette
     @State private var error: String?
 
-    /// A blank dialog for a new project.
     init(onCancel: @escaping () -> Void,
          onCreate: @escaping (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void) {
         self.onCancel = onCancel
-        self.onConfirm = onCreate
+        self.onCreate = onCreate
         _title = State(initialValue: "")
         _description = State(initialValue: "")
         _color = State(initialValue: .defaultSwatch)
@@ -31,17 +26,16 @@ struct ProjectDialog: View {
     @FocusState private var isTitleFocused: Bool
     @FocusState private var isDescriptionFocused: Bool
 
-    /// Keeps the description short enough to read as a subtitle on the
-    /// project page rather than a body of text.
+    /// Keeps the description short enough to read as a subtitle.
     static let descriptionLimit = 200
 
-    private var canConfirm: Bool {
-        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private var canCreate: Bool {
+        !title.trimmed.isEmpty
     }
 
     var body: some View {
         ZStack {
-            // Swallows clicks as well as dimming — nothing beneath is reachable.
+            // Also swallows clicks, so nothing beneath is reachable.
             Color.scrim
                 .ignoresSafeArea()
 
@@ -78,7 +72,6 @@ struct ProjectDialog: View {
                         .lineLimit(3...6)
                         .focused($isDescriptionFocused)
                         .dialogField(focused: isDescriptionFocused)
-                        // Typing or pasting past the limit is cut back to it.
                         .onChange(of: description) { _, text in
                             if text.count > Self.descriptionLimit {
                                 description = String(text.prefix(Self.descriptionLimit))
@@ -104,10 +97,10 @@ struct ProjectDialog: View {
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(HoverButtonStyle())
-                Button("Create", action: confirm)
+                Button("Create", action: create)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(HoverButtonStyle(prominent: true))
-                    .disabled(!canConfirm)
+                    .disabled(!canCreate)
             }
         }
         .padding(20)
@@ -123,10 +116,10 @@ struct ProjectDialog: View {
             .foregroundStyle(.secondary)
     }
 
-    private func confirm() {
-        guard canConfirm else { return }
+    private func create() {
+        guard canCreate else { return }
         do {
-            try onConfirm(title, color, description)
+            try onCreate(title, color, description)
         } catch {
             self.error = "Couldn't create project: \(error.localizedDescription)"
         }

@@ -5,10 +5,7 @@
 
 import SwiftUI
 
-/// A 24-hour time typed into a field: "17:00". What's typed is read when
-/// the field is left or Return is pressed; text that isn't a time goes back
-/// to the last good one. An optional field may also be cleared, which sets
-/// `nil`.
+/// Read on leaving the field or Return; text that is not a time goes back to the last good one.
 struct ClockTimeField: View {
     @Binding var time: ClockTime?
     var placeholder = "--:--"
@@ -24,10 +21,8 @@ struct ClockTimeField: View {
             .dialogField(focused: isFocused)
             .frame(width: 72)
             .onAppear { text = time?.description ?? "" }
-            // Typing doesn't touch `time` until it is committed, so a change
-            // seen here is either this field's own commit or one from
-            // elsewhere (the start moving the end) — and it shows at once,
-            // even if focus has already moved into this field.
+            // Typing doesn't touch `time` until committed, so a change seen here is this field's own commit
+            // or one from elsewhere (the start moving the end), and shows at once.
             .onChange(of: time) { _, new in
                 text = new?.description ?? ""
             }

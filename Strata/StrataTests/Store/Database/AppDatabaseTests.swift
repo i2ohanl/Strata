@@ -8,10 +8,7 @@ import GRDB
 import Testing
 @testable import Strata
 
-/// Proves the CLAUDE.md §5 schema reaches SQLite as written, and that the
-/// constraints it relies on are actually live.
 struct AppDatabaseTests {
-
     // MARK: - Schema
 
     @Test func migrationCreatesBothTables() throws {
@@ -38,7 +35,6 @@ struct AppDatabaseTests {
         ])
     }
 
-    /// §5: the one index that exists, because tree walks are the hot query.
     @Test func parentIndexExists() throws {
         let appDatabase = try AppDatabase.inMemory()
 
@@ -52,8 +48,6 @@ struct AppDatabaseTests {
 
     // MARK: - Invariants
 
-    /// §5 invariant 5. SQLite defaults this off per-connection; GRDB turns it
-    /// on. The cascades depend on it, so it is asserted rather than assumed.
     @Test func foreignKeysAreEnabled() throws {
         let appDatabase = try AppDatabase.inMemory()
 
@@ -79,8 +73,6 @@ struct AppDatabaseTests {
         }
     }
 
-    /// The nullable FK is only checked when non-null, so a top-level block is
-    /// allowed to have no parent at all.
     @Test func allowsNullParentForTopLevelBlocks() throws {
         let appDatabase = try AppDatabase.inMemory()
 
@@ -153,8 +145,6 @@ struct AppDatabaseTests {
         #expect(TimeZone(identifier: homeZone) != nil)
     }
 
-    /// The migration runs once, so re-migrating an existing database must not
-    /// insert a second owner_id — §3 depends on it being a single constant.
     @Test func migratingTwiceDoesNotReseed() throws {
         let appDatabase = try AppDatabase.inMemory()
         try AppDatabase.migrator.migrate(appDatabase.dbQueue)

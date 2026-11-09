@@ -5,8 +5,7 @@
 
 import SwiftUI
 
-/// A note is a page, so it shows as a link to one: document icon, title,
-/// chevron. The note page isn't built yet, so the tap does nothing.
+/// The note page isn't built yet, so the tap does nothing.
 struct NoteBlockView: View {
     let content: NoteContent
 
@@ -14,7 +13,6 @@ struct NoteBlockView: View {
 
     var body: some View {
         Button {
-            // Opens the note page once it exists.
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "doc.text")

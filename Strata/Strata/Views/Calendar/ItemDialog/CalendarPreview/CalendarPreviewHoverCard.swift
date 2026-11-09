@@ -5,10 +5,8 @@
 
 import SwiftUI
 
-/// The small popup over a block in the popup's calendar preview: its whole name,
-/// which the narrow rows cut short, and when it is.
 struct CalendarPreviewHoverCard: View {
-    let entry: PerDayTimelineEntry
+    let entry: BlockOnDay
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -33,8 +31,8 @@ struct CalendarPreviewHoverCard: View {
         }
     }
 
-    /// "14:30 – 15:30 · 1h", with the dates when it crosses midnight;
-    /// "Anytime · 30m" for an untimed event; "Due 14:30" for a task.
+    /// "14:30 – 15:30 · 1h" (with dates when it crosses midnight), "Anytime · 30m" for an untimed event,
+    /// "Due 14:30" for a task.
     private var timing: String {
         switch entry.block.payload {
         case let .event(.placed(startDate, startTime, endDate, endTime, _), _):
@@ -54,8 +52,8 @@ struct CalendarPreviewHoverCard: View {
 
     private func span(_ startDate: CalendarDate, _ startTime: ClockTime,
                       _ endDate: CalendarDate, _ endTime: ClockTime, approximate: Bool) -> String {
-        let minutes = endDate.days(since: startDate) * 24 * 60
-            + endTime.minutesSinceMidnight - startTime.minutesSinceMidnight
+        let minutes = TimedSpan(startDate: startDate, startTime: startTime, endDate: endDate, endTime: endTime)
+            .durationMinutes
         let length = (approximate ? "~" : "") + UpcomingRow.duration(minutes: minutes)
 
         if startDate == endDate {
@@ -65,6 +63,6 @@ struct CalendarPreviewHoverCard: View {
     }
 
     private static func day(_ date: CalendarDate) -> String {
-        UpcomingRail.format(date, "EEEdMMM")
+        date.formatted("EEEdMMM")
     }
 }

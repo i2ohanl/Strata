@@ -5,12 +5,7 @@
 
 import Foundation
 
-/// The swatches available for any colour choice, in the order the picker
-/// shows them. Each case is backed by a colour set of the same name in the
-/// asset catalog's `Palette` folder.
-///
-/// What is stored is `hex`, not the case name, so a stored colour matching no
-/// case is still a valid colour.
+/// What is stored is `hex`, not the case name, so a stored colour matching no case is still valid.
 nonisolated enum ColorPalette: String, CaseIterable, Sendable {
     case mint = "#84e3c8"
     case seafoam = "#a8e6cf"
@@ -20,13 +15,10 @@ nonisolated enum ColorPalette: String, CaseIterable, Sendable {
     case rose = "#ff8b94"
     case coral = "#ff7480"
 
-    /// What a new project starts with, and the fallback when a stored colour matches no swatch.
     static let defaultSwatch: ColorPalette = .mint
 
-    /// The stored form: lowercase `#rrggbb`.
     var hex: String { rawValue }
 
-    /// The colour set's name in the asset catalog, namespaced by folder.
     var assetName: String {
         switch self {
         case .mint: "Palette/Mint"
@@ -39,7 +31,6 @@ nonisolated enum ColorPalette: String, CaseIterable, Sendable {
         }
     }
 
-    /// Case-insensitive match against a stored hex string.
     init?(hex: String) {
         self.init(rawValue: hex.lowercased())
     }

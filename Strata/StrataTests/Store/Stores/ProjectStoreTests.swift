@@ -10,7 +10,6 @@ import Testing
 
 @MainActor
 struct ProjectStoreTests {
-
     @Test func startsEmpty() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         try store.load()
@@ -27,7 +26,6 @@ struct ProjectStoreTests {
         #expect(created.parentID == nil)
         #expect(created.ownerID == (try database.ownerID()))
 
-        // A fresh store over the same file sees the same row.
         let reloaded = try ProjectStore(database: database)
         try reloaded.load()
         #expect(reloaded.projects == [created])
@@ -54,7 +52,6 @@ struct ProjectStoreTests {
         #expect(titles(store) == ["Zebra", "Apple", "Mango"])
     }
 
-    /// Only unarchived, top-level projects belong in the sidebar.
     @Test func hidesArchivedAndNonProjectRows() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
@@ -103,8 +100,6 @@ struct ProjectStoreTests {
         }
     }
 
-    /// The whole subtree is deleted, at every depth, and nothing outside it
-    /// is touched.
     @Test func deleteRemovesTheWholeSubtree() throws {
         let database = try AppDatabase.inMemory()
         let store = try ProjectStore(database: database)
