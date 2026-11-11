@@ -75,6 +75,8 @@ CREATE INDEX idx_blocks_parent ON blocks(parent_id);
 -- Key-value so new settings are inserts, never schema changes.
 -- Seed rows: owner_id (the stable local UUID), home_zone (default authoring/
 -- viewing IANA zone, copied into each placed block's time blob at creation).
+-- Written later: calendar_hidden_projects (JSON array of project ids unticked in
+-- the calendar sidebar; absent = all shown).
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT

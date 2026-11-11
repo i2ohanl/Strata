@@ -19,14 +19,18 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            ProjectSidebar(selection: $selectedProjectID) {
+            ProjectSidebar(mode: mode, selection: $selectedProjectID, onOpenProject: openProject) {
                 isCreatingProject = true
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
             switch mode {
             case .calendar:
-                MonthCalendarView(blocks: calendarItems, projects: store.projects)
+                MonthCalendarView(
+                    blocks: calendarItems.filter { block in
+                        block.parentID.map { !store.hiddenCalendarProjectIDs.contains($0) } ?? true
+                    },
+                    projects: store.projects)
             case .project:
                 projectDetail
             }
@@ -106,6 +110,12 @@ struct RootView: View {
     private func calendarBlocks(inProject projectID: UUID) -> [Block] {
         guard let project = store.projects.first(where: { $0.id == projectID }) else { return [] }
         return (try? store.blocks.calendarChildren(of: project)) ?? []
+    }
+
+    /// Sets the mode as well, because `onChange` doesn't fire when the project was already selected.
+    private func openProject(_ id: UUID) {
+        selectedProjectID = id
+        mode = .project
     }
 
     private func finishEditing() {

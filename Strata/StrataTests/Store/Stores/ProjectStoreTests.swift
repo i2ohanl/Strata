@@ -155,4 +155,39 @@ struct ProjectStoreTests {
 
         #expect(gathered.map(\.id) == [task.id, event.id])
     }
+
+    @Test func projectsAreShownOnTheCalendarByDefault() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        try store.createProject(title: "New", color: .mint, description: "")
+        try store.load()
+
+        #expect(store.hiddenCalendarProjectIDs.isEmpty)
+    }
+
+    @Test func calendarVisibilityPersistsAcrossLoads() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        let hidden = try store.createProject(title: "Hidden", color: .mint, description: "")
+        let shown = try store.createProject(title: "Shown", color: .coral, description: "")
+
+        try store.setShownOnCalendar(false, projectID: hidden.id)
+        try store.setShownOnCalendar(false, projectID: shown.id)
+        try store.setShownOnCalendar(true, projectID: shown.id)
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.hiddenCalendarProjectIDs == [hidden.id])
+    }
+
+    @Test func deletedProjectsDropOutOfTheHiddenSet() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let deleted = try store.createProject(title: "Deleted", color: .mint, description: "")
+        let other = try store.createProject(title: "Other", color: .coral, description: "")
+        try store.setShownOnCalendar(false, projectID: deleted.id)
+
+        try store.deleteProject(id: deleted.id)
+        try store.setShownOnCalendar(false, projectID: other.id)
+
+        #expect(store.hiddenCalendarProjectIDs == [other.id])
+    }
 }

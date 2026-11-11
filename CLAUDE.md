@@ -57,7 +57,8 @@ The Xcode project is `Strata/Strata.xcodeproj`. Run these from the `Strata/` fol
 - Build: `xcodebuild -project Strata.xcodeproj -scheme Strata -configuration Debug build`
 - Test: `xcodebuild -project Strata.xcodeproj -scheme Strata -configuration Debug test`
 
-`DerivedData` holds many `Strata-*` folders, so taking the first one launches a stale build. To run the app, use the build whose path the latest `xcodebuild` printed, and confirm it is the one running.
+- Run: `scripts/launch-strata.sh` (from the repo root). It builds, stops any running copy safely, launches the fresh build in the background and prints its pid and window id; screenshot with `screencapture -x -l <window>`. Never `kill`, `open` or AppleScript a copy yourself: one run from Xcode sits under its debugger, which freezes it on a signal ("Application not responding").
+- Drive: `swift scripts/strata-ax.swift <pid> dump` lists the UI; `... press "<label>" [nth]` presses a control and `... select "<row text>"` selects a list row, through Accessibility, without focus or synthetic clicks/keys.
 
 ## Supporting files
 

@@ -10,6 +10,7 @@ What is built and working on `main`, by feature.
 
 ## Projects
 - Sidebar list, in insertion order (`ORDER BY rowid`)
+- Sidebar marks each project with a thin colour bar, like the header's
 - New Project dialog: name, description, colour from a fixed palette
 - Project page header: title, description, "Updated" date, delete behind a confirmation
 - Header edits in place: title and description save on Return or when focus leaves
@@ -93,6 +94,8 @@ What is built and working on `main`, by feature.
 - "+N more" when a day has more than fit
 - Read-only: clicking does nothing yet
 - Pure logic in `MonthGrid`, `MonthDayEntries` and `MonthWeekLayout`; loaded through `ProjectStore.calendarBlocksAcrossProjects`
+- Both modes share one sidebar row (`ProjectRow`): clicking it opens the project, it shows the pointing-hand cursor and a very faint rounded highlight on hover (`.rowHoverHighlight`). The only difference: in Calendar mode it adds a checkbox in the project's colour (dark tick when on) that filters the month view without navigating, and no row stays selected
+- The filter is remembered across launches: hidden project ids in `settings.calendar_hidden_projects`; new projects start shown
 
 ## Notifications
 - Events and tasks raise a system notification

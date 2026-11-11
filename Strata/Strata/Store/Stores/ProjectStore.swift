@@ -14,6 +14,8 @@ final class ProjectStore {
 
     private(set) var projects: [Block] = []
 
+    private(set) var hiddenCalendarProjectIDs: Set<UUID> = []
+
     let blocks: BlockStore
 
     private let ownerID: UUID
@@ -43,6 +45,27 @@ final class ProjectStore {
                     """, arguments: [BlockType.project.rawValue])
                 .map { try $0.block() }
         }
+        hiddenCalendarProjectIDs = try database.dbQueue.read { db in
+            let stored = try String.fetchOne(
+                db, sql: "SELECT value FROM settings WHERE key = ?", arguments: [Self.hiddenCalendarProjectsKey])
+            let ids = try stored.map { try JSONDecoder().decode([UUID].self, from: Data($0.utf8)) } ?? []
+            return Set(ids)
+        }
+    }
+
+    /// Only ids of current projects are written, so a deleted project's id drops out here.
+    func setShownOnCalendar(_ shown: Bool, projectID: UUID) throws {
+        var hidden = hiddenCalendarProjectIDs
+        if shown { hidden.remove(projectID) } else { hidden.insert(projectID) }
+        let kept = projects.map(\.id).filter(hidden.contains)
+
+        let json = String(decoding: try JSONEncoder().encode(kept), as: UTF8.self)
+        try database.dbQueue.write { db in
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                arguments: [Self.hiddenCalendarProjectsKey, json])
+        }
+        hiddenCalendarProjectIDs = Set(kept)
     }
 
     func calendarBlocksAcrossProjects() throws -> [Block] {
@@ -94,6 +117,8 @@ final class ProjectStore {
         blocks.journal.clear()
         projects.removeAll { $0.id == id }
     }
+
+    private static let hiddenCalendarProjectsKey = "calendar_hidden_projects"
 
     private static func projectContent(title: String, color: ColorPalette, description: String) -> ProjectContent {
         ProjectContent(title: title.trimmed, color: color.hex, description: description.trimmedOrNil)
