@@ -1,7 +1,5 @@
 # Strata
 
-A single-user, local-first desktop calendar and task manager for macOS, built natively in Swift and SwiftUI on a local SQLite database (via GRDB). It is made for one person's own use on Apple devices.
-
 ## Why it exists
 
 Existing calendars — Google Calendar in particular — have 5 missing features:

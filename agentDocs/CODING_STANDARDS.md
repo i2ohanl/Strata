@@ -1,0 +1,52 @@
+## Code layout and naming conventions
+
+Settled in the readability pass (2026-10). Follow them when adding or changing code, and don't let files drift back.
+
+**Folders** (under `Strata/Strata/`; the Xcode target uses synchronized folders, so a file placed in a folder is in the target — no project edits):
+- `App/` — entry point, root view and app-level wiring (`StrataApp`, `RootView`, `UndoCommands`, `RunEnvironment`).
+- `Services/` — code that talks to something outside the app. `Services/Notifications/` is the system side of reminders: the scheduler, the sync that watches the `blocks` table, and the wrappers around `UNUserNotificationCenter`. The pure planning logic is in `Models/Reminders/`.
+- `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, `RailTimelineGroups`, and notification planning. If a type has no UI in it, it lives here, not in `Views/`.
+- `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.
+- `Views/Blocks/`, `Views/Calendar/`, `Views/Projects/` — feature views. `Views/Calendar/ItemDialog/` is the create-item popup, with the calendar preview in its `CalendarPreview/` folder. `Views/Shared/` — views, styles and extensions used across features, split into `Color/` (the three-tier colour system and the colour helpers), `Swatches/` (the palette-picking views) and `Styles/` (button and dialog-field styling).
+- A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
+- **Folders are split again by how the files are used**, so no folder holds more than about ten files. `Models/` → `Blocks/` (`CalendarBlocks/`, `ContentBlocks/`: one file per type's content and time), `Time/`, `Text/`, `ColorPalette/`, `Schedule/`, `Reminders/`, `Undo/`. `Store/` → `Database/` (connection, record, subtree delete), `Stores/` (`BlockStore`, `ProjectStore`), `Undo/` (journal and capture). `Views/Blocks/` → `ContentBlocks/` (one view per content block type), `Rows/` (the row and gutter), `Editing/` (text field, caret, focus, save flushing), `SlashMenu/`; `BlockList` sits at the top. `Views/Projects/` → `Page/`, `Sidebar/`, `Dialog/`, `UpcomingRail/`. Put a new file in the folder whose purpose it serves; add a folder only when a group has no home.
+- **Tests** mirror the same sub-folders (`StrataTests/Store/Stores/BlockStoreTests.swift`); `Support/` stays flat.
+
+**One primary type per file.** The file is named after the type (`BlockGutter.swift` holds `BlockGutter`). An extension is named `Type+Purpose.swift` (`View+SlashMenuHost.swift`).
+- A type nested inside another stays with it (`RailDayRows.Row`, `RailDayRows.OverlapGroup`, `OverlapGroupRow.Placed`).
+- A tiny `private` helper used by exactly one other type may share that type's file (`MonthKey` in `UpcomingRail.swift`). The moment a second file needs it, give it its own file and drop `private`.
+- A closely related family of plain value types may share a file only when they're meaningless apart (`BlockType.swift`). Anything with its own behaviour or reuse gets its own file.
+- Don't add an unrelated type to an existing file because it's convenient.
+
+**Size.** Treat roughly 300 lines as the signal to look for a split — extract subviews or helpers rather than letting a file grow. Long existing files (`BlockTextField`, `BlockStore`, `ProjectPage`) are accepted as they are; don't churn them without a reason.
+
+**Names say what a thing is, not just where it sits.**
+- Avoid vague defaults (`ContentView`, `Utils`, `Helpers`, `Manager`) and don't overload "Content": `EventContent`, `TodoContent` and the like are a block's `content` blob, `ContentBlockView` draws a content block, `ProjectBlocksPane` is a project's block list.
+- Keep data and UI distinct in the name: `RailTimelineGroups` is the data, `UpcomingRail` the view.
+- Name a type for everything it does (`FocusedFieldCaret` both reads and places the caret), not a half of it.
+
+**Tests** mirror source: one suite per file, the file named after the type under test (`ClockTimeTests.swift`). Helpers shared between suites go in `StrataTests/Support/` as internal functions, not `private` in one suite's file. Don't leave Xcode template files behind.
+
+**Access levels.** Default to `private`; widen to internal only when another file needs it. A type split out of a file loses `private` by necessity — keep its own helpers private.
+
+**Moving and renaming files.** Use plain `mv`, never `git mv` (it stages). Update every reference, including comments and file header comments, then build and run the tests; a layout change must not change behaviour. If a rename is a naming choice and not obvious, ask first.
+
+**Minimal comments.**
+There should be no comment slop. Code and it's responsibilities should be readable by their names, not be multi-line comments. Comments in this project are restricted to 1 or 2 lines at maximum, and ONLY USED when something cannot be explicitly understood from names.
+
+### Interface colour and opacity: the three tiers for views
+---
+
+Settled 2026-10-15, so that a later visual overhaul means editing a few definitions, not every view. **No view contains a literal interface colour (`.red`, `.black`) or a bare opacity number (`0.25`).** The app is dark-mode only; light mode is out of scope. The three tiers live in `Views/Shared/Color/`, and each file's header comment repeats its own usage rules:
+
+1. **Colours** — `Color+Base.swift`. Opaque colours only, named for what they represent (`.danger`, `.draftBorder`, `.onDarkFill`), plus the shade bases (`.shadeDark`, `.shadeLight`, `.shadeNeutral`) that tier three builds on. **Never any opacity.** Views don't use the shade bases bare.
+2. **Strengths** — `Strength.swift`. Named opacity levels with no colour, ordered quiet to loud: `faint` 0.08, `subtle` 0.15, `soft` 0.25, `medium` 0.5, `firm` 0.65, `strong` 0.8. Write `.opacity(.soft)`, never `.opacity(0.25)`. `nil` means fully opaque (`.opacity(isHovered ? .strong : nil)`). The scale is deliberately short: a value between two levels snaps to the nearer one; add a level only when something really can't live on the scale.
+3. **Combinations** — `Color+Pairings.swift`. A fixed, shared pairing of one tier-one colour and one strength, named for the job it does (`.scrim`, `.dropShadow`, `.outline`, `.fieldBorder`, `.fieldFill`, `.insetPanel`, `.hoverHighlight`, `.pressShade`, `.onLightFill`).
+
+**Which to reach for, in order:**
+- Drawing the interface around the content (dialogs, fields, buttons, borders, shadows)? Use a **tier-three** combination. If none fits and the pairing is shared, add one there, built only from a colour and a strength, with a comment saying what it represents.
+- A strength on a colour that varies, such as a project's or a block's? Use **tier two** in the view: `color.opacity(.soft)`. There is no combination to name.
+- Need the bare colour, and no role says what it is? Add a **tier-one** role, named for its meaning, with a comment.
+- Don't tune a combination for one view (`.scrim.opacity(0.6)`); if a view really needs different, that is a second combination.
+- **Out of scope for the tiers:** the project palette and anything derived from a block's own colour (`Color(stored:)`, `Block.ownColor`, `Color.neutralDefault`) — that is the user's data, not interface colour — and system styles that already adapt (`.primary`, `.secondary`, `.tint`, `.quaternary`, materials). A `1` or `0` that means shown or hidden (`BlockRow`'s visibility) is not a strength.
+- Spacing, corner radii and type sizes are still literals. The same layering is planned for them only when the design overhaul is close.

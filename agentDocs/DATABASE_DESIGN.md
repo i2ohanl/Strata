@@ -1,0 +1,86 @@
+## Database design
+
+### Shape
+
+**One table for all eight block types.**: `parent_id` must be able to point at *any* block regardless of type, and per-type tables cannot express that cleanly. A `type` discriminator plus two JSON blobs carries the per-type variation.
+
+`type` is **free text**, validated by a code-side type registry rather than a DB `CHECK`. Adding a type later is then a code change, never a table rebuild.
+
+Two JSON `TEXT` blobs per row, both validated by `json_valid`:
+- `time` — calendar types only; `NULL` for content blocks
+- `content` — per-type fields
+
+`children` is an **ordered JSON array of child UUIDs and is the source of truth for display order.** `parent_id` mirrors membership. The two are kept in sync **in app code, inside the same transaction** — there is no DB enforcement of the pair. Any write that updates one must update the other.
+
+Metadata timestamps (`updated_at`, `deleted_at`, `archived_at`) are epoch-millisecond `INTEGER`s. `deleted_at` is unused in v1 — see invariant 3. Calendar dates and times are zero-padded ISO strings inside the `time` blob, alongside a per-block IANA `timezone` name — stored in v1, used in v2.
+
+`created_at` was deliberately dropped. It is not load-bearing.
+
+### Indexes
+
+One index, on `parent_id`. Tree walks — a project's children, a subtree for cascade or archive — are the hot query, and SQLite does not auto-index foreign key columns.
+
+Deliberately omitted:
+- **No index on `owner_id`.** A single constant value has zero selectivity. Add it in v2 when the column actually discriminates.
+- **No index on date/time fields.** Day and week queries are overlap tests on instants reassembled from inside the blob, which a single-column index would not serve anyway. At solo scale these scan in well under a millisecond. Revisit with generated columns only if a real dataset ever feels slow.
+
+### Invariants for anyone writing code against this
+
+1. **`children` and `parent_id` are updated together, in one transaction.** `children` wins on ordering.
+3. **Delete is hard, and removes the full subtree.** `Database.deleteSubtree(rootedAt:)` finds the block and everything under it by walking `parent_id`, and removes them in one `DELETE` statement — the foreign key is checked when the statement ends, so no depth-first ordering is needed. Removing the id from the parent's `children` is the caller's, in the same transaction (invariant 1). Nothing is tombstoned in v1 and nothing writes `deleted_at`; the few places that still read it (notifications) see it as always `NULL`. v2 sync is where tombstones and a reaper come back.
+4. **Day and week fetches are overlap queries on both bounds** — `start < range_end AND end > range_start`. Never start-date equality; that silently drops multi-day spans.
+5. **`PRAGMA foreign_keys = ON` on every connection.** SQLite defaults it off per-connection.
+7. **Every write that changes blocks inside a project goes through `BlockStore`'s undo capture.** A new kind of edit must record what it changes (`UndoCapture`), or it can't be undone and the history after it is no longer trustworthy. The exception is the project rows themselves: `ProjectStore` creates, renames, recolours and deletes them directly, and those changes are not undoable (deleting a project clears the journal). Undo restores rows exactly as stored, and a parent's `children` (and `updated_at`) only — never the rest of the parent's row — so it can't revert a project rename.
+
+### Undo journal
+
+An in-memory stack of edits (`UndoJournal`: undo side and redo side, capped at 100, oldest dropped first), owned by `BlockStore`. Never persisted — there is no history table.
+
+- **An entry is a set of rows, not a kind of edit.** Each entry holds the rows an edit changed, as stored before and after (a created block has no "before", a deleted one no "after"), plus, for each parent whose `children` changed, that column before and after. The journal never looks at a block's type or content, so every type — and any added later — is undone the same way.
+- **Captured inside the edit's transaction** (`UndoCapture`: watch the rows before writing, read them again after), and recorded once the transaction commits. An edit that changed nothing records nothing.
+- **Applied in one transaction** (`BlockStore.undo()` / `redo()`), with foreign keys deferred to commit so rows can go back in any order. Restored rows and parents get `updated_at` = now, not the old value: an undo is a new change, and v2's last-write-wins would otherwise rank it older than the edit it reverses. If a parent is missing, nothing is written and the entry stays.
+
+### Schema
+
+```sql
+-- Strata — v1 SQLite schema
+-- Single-user, local-only. Sync/users/auth deferred to v2.
+
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE blocks (
+    id          TEXT    PRIMARY KEY,          -- UUID
+    owner_id    TEXT    NOT NULL,             -- constant local UUID in v1
+    type        TEXT    NOT NULL,             -- free text; validated in app code
+
+    parent_id   TEXT        REFERENCES blocks(id) ON DELETE NO ACTION,
+                                              -- containment; NULL = top-level.
+                                              -- nullable FK: only checked when non-null.
+    children    TEXT        CHECK (children IS NULL OR json_valid(children)),
+                                              -- ordered JSON array of child UUIDs
+
+    time        TEXT        CHECK (time    IS NULL OR json_valid(time)),
+                                              -- calendar types only; NULL for content blocks
+    content     TEXT        CHECK (content IS NULL OR json_valid(content)),
+                                              -- per-type fields
+
+    updated_at  INTEGER NOT NULL,             -- epoch ms; last-write-wins for v2 sync
+    deleted_at  INTEGER,                      -- epoch ms; unused in v1 (deletes are hard); reserved for v2 sync tombstones
+    archived_at INTEGER                       -- epoch ms; set only on the block you archive
+);
+
+CREATE INDEX idx_blocks_parent ON blocks(parent_id);
+
+-- settings: app-level singletons (NOT blocks — no type/parent/tree role).
+-- Key-value so new settings are inserts, never schema changes.
+-- Seed rows: owner_id (the stable local UUID), home_zone (default authoring/
+-- viewing IANA zone, copied into each placed block's time blob at creation).
+CREATE TABLE settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
+```
+
+Schema tested against SQLite 3.45.1.
+
+---

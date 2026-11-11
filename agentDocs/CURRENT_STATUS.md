@@ -1,0 +1,106 @@
+# Current status
+
+What is built and working on `main`, by feature.
+
+## Foundation
+- Skeleton and GRDB
+- v1 migration (`blocks` and `settings`)
+- `BlockStore` for operations every block shares
+- `ProjectStore` for projects
+
+## Projects
+- Sidebar list, in insertion order (`ORDER BY rowid`)
+- New Project dialog: name, description, colour from a fixed palette
+- Project page header: title, description, "Updated" date, delete behind a confirmation
+- Header edits in place: title and description save on Return or when focus leaves
+- Thin colour bar before the title opens the swatch popover
+- Colour stored as a lowercase hex string
+- No edit dialog
+
+## Content blocks on the project page
+- `text`, `header_2`, `todo` and `note` rows
+- Edit in place, saved on a typing pause and when focus leaves
+- Return splits or continues
+- Backspace at the start merges
+- Arrow keys cross blocks
+- Drag to reorder
+- `/` menu for `text`, `header_2` and `todo`
+- Hard deletes: the block and everything inside it are removed for good
+
+## Undo / redo
+- Edit ▸ Undo and Redo, Cmd-Z and Shift-Cmd-Z
+- Covers every edit to blocks on the project page, typing included
+- One global in-memory stack, 100 entries at most
+- Cleared when the app quits, when the project page is left, and when a project is deleted
+- A burst of typing is one undo step
+- Project-level changes (rename, recolour, delete) are not undoable
+
+## Upcoming rail
+- Right side of the project page
+- Groups the project's events, tasks and clouds as Today, Tomorrow, This week and an expandable Later
+- Today and Tomorrow use a shared linear clock (30 min = one task row)
+- Overlapping blocks sit side by side
+- "Now" line and hatching over elapsed time
+- Tasks can be ticked off
+- Clicking a row opens it to edit
+
+## Create-item popup
+- `CalendarItemDialog`, opened from the rail's "+"
+- A tab each for task, event and cloud
+- Title, and colour (the project's until one is picked)
+- Task: due date and optional time
+- Event: Timed switch with start and end; untimed, a date and a duration (30 min when left blank)
+- Cloud: start and end
+- Location, a Project menu and notes
+- Styled like `ProjectDialog`
+- Creation goes through `BlockStore.insertChild`
+- A cloud that overlaps any other cloud, in any project, is refused with the name of the one it hits
+
+## Edit and delete popup
+- Clicking a rail row (anywhere but a task's box) opens `CalendarItemDialog` in edit mode
+- Everything is filled in (`CalendarItemDraft(editing:)`)
+- Type and project are fixed
+- Delete button behind a confirmation
+- Save goes through `BlockStore.updateCalendarItem`, which keeps the block's id, place and a task's done state
+- Cloud overlap check re-runs, ignoring the cloud itself
+- Save and delete are both undoable from the project page
+- The rail reloads through `itemsRevision`
+- The edited item is left out of the preview's blocks
+
+## Calendar preview
+- Strip down the right of the create-item popup
+- Scrolling view of the days the new item covers (at most 31)
+- Shows the chosen project's events, tasks and clouds on a real clock
+- Same scale as the rail, with each block at its own minute
+- Overlapping blocks go side by side in columns
+- Untimed events and tasks sit in a strip at the top of their day
+- The new item is drawn among them with a white border and re-draws as its fields change
+- Blank title shows "New event" and the like
+- Nothing is drawn while the end isn't after the start
+- "Now" line in the project's colour on today
+- Hover popover with a block's whole name and times
+- Scrolls to an hour above the start; with no time, to the very top
+- Read-only
+- Layout is pure logic in `CalendarPreviewLayout`
+- Changing the Project menu reloads the blocks
+
+## Notifications
+- Events and tasks raise a system notification
+- 30 minutes before a placed one starts, or at 08:00 on its day when it has no time
+- Clouds and content blocks never notify
+- Past reminders are skipped, not fired late
+- Policy is hardcoded in `BuiltInReminderPolicy` behind `ReminderPolicy`
+- `ReminderPlanner` (pure) plans the nearest 60 reminders
+- `NotificationScheduler` replaces what is pending with the plan
+- `NotificationSync` watches the `blocks` table and replans on a real change and whenever the app comes to the front
+- Skipped in test runs
+
+## Tests
+- Models
+- Stores, including editing calendar items
+- Undo journal
+- Slash commands
+- Upcoming grouping
+- Create-item draft
+- Calendar preview layout
+- Notifications
