@@ -31,13 +31,17 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 
 **Moving and renaming files.** Use plain `mv`, never `git mv` (it stages). Update every reference, including comments and file header comments, then build and run the tests; a layout change must not change behaviour. If a rename is a naming choice and not obvious, ask first.
 
+**New dialogs and views match the existing app.** Wireframes give layout, fields and behaviour, not visual style. Draw everything in the app's own vocabulary, taking `ProjectDialog` as the reference: its thick-material rounded card, the `dialogField`/`fieldBox` rounded fields with a tint focus border, `HoverButtonStyle`, caption-uppercase labels, and `ColorCircleButton`/`PalettePicker`. Reuse shared pieces rather than restyling them. Before calling UI work done, launch the app and screenshot the real screen.
+
 **Minimal comments.**
 There should be no comment slop. Code and it's responsibilities should be readable by their names, not be multi-line comments. Comments in this project are restricted to 1 or 2 lines at maximum, and ONLY USED when something cannot be explicitly understood from names.
 
 ### Interface colour and opacity: the three tiers for views
 ---
 
-Settled 2026-10-15, so that a later visual overhaul means editing a few definitions, not every view. **No view contains a literal interface colour (`.red`, `.black`) or a bare opacity number (`0.25`).** The app is dark-mode only; light mode is out of scope. The three tiers live in `Views/Shared/Color/`, and each file's header comment repeats its own usage rules:
+**Dark mode only.** The app is for one person who only uses dark mode, decided 2026-10-15. Light mode is out of scope: don't design for it, check it, or add `colorScheme` branches or light variants. Literal-looking choices such as white borders and highlights are fine. Verify and screenshot UI in dark.
+
+Settled 2026-10-15, so that a later visual overhaul means editing a few definitions, not every view. **No view contains a literal interface colour (`.red`, `.black`) or a bare opacity number (`0.25`).** The three tiers live in `Views/Shared/Color/`, and each file's header comment repeats its own usage rules:
 
 1. **Colours** — `Color+Base.swift`. Opaque colours only, named for what they represent (`.danger`, `.draftBorder`, `.onDarkFill`), plus the shade bases (`.shadeDark`, `.shadeLight`, `.shadeNeutral`) that tier three builds on. **Never any opacity.** Views don't use the shade bases bare.
 2. **Strengths** — `Strength.swift`. Named opacity levels with no colour, ordered quiet to loud: `faint` 0.08, `subtle` 0.15, `soft` 0.25, `medium` 0.5, `firm` 0.65, `strong` 0.8. Write `.opacity(.soft)`, never `.opacity(0.25)`. `nil` means fully opaque (`.opacity(isHovered ? .strong : nil)`). The scale is deliberately short: a value between two levels snaps to the nearer one; add a level only when something really can't live on the scale.

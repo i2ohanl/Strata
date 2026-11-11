@@ -42,7 +42,7 @@ This file is for specific details on each block, divided by the group the belong
 ### Rules and derived behaviour for blocks
 
 **Parenting is containment.** Single parent via `parent_id`, cascading on delete and archive.
-- Top-level events, tasks and clouds: `parent_id` is their project, or `NULL` if none. This knowingly **fuses containment with project-membership** for events. The later multi-project migration untangles it into a link table.
+- Events, tasks and clouds: `parent_id` is always their project; only projects have a `NULL` parent. This knowingly **fuses containment with project-membership** for events. The later multi-project migration untangles it into a link table.
 - `note` / `todo` / `text` / `header_2`: parent is the containing note, project, event or cloud.
 
 **Project membership (v1):** a single project, expressed via `parent_id`. **No link table in v1.** Deleting or archiving a project cascades to its events.
