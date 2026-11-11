@@ -45,6 +45,10 @@ final class ProjectStore {
         }
     }
 
+    func calendarBlocksAcrossProjects() throws -> [Block] {
+        try projects.flatMap { try blocks.calendarChildren(of: $0) }
+    }
+
     /// A blank description is stored as `nil` (absent), as unset fields are elsewhere (§4).
     @discardableResult
     func createProject(title: String, color: ColorPalette, description: String) throws -> Block {

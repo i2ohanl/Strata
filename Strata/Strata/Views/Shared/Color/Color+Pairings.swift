@@ -19,6 +19,9 @@ extension ShapeStyle where Self == Color {
 
     static var fieldBorder: Color { Color.shadeNeutral.opacity(.medium) }
 
+    /// The hairlines between days of the month grid.
+    static var gridLine: Color { Color.shadeLight.opacity(.subtle) }
+
     static var insetPanel: Color { Color.shadeDark.opacity(.faint) }
 
     // MARK: Interaction

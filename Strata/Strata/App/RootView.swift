@@ -10,6 +10,8 @@ struct RootView: View {
     @State private var isCreatingItem = false
     @State private var editingItem: Block?
     @State private var itemsRevision = 0
+    @State private var mode = MainMode.project
+    @State private var calendarItems: [Block] = []
 
     private var selectedProject: Block? {
         store.projects.first { $0.id == selectedProjectID }
@@ -22,23 +24,28 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
-            if let project = selectedProject {
-                ProjectPage(
-                    project: project,
-                    allowsUndo: !isCreatingProject && !isCreatingItem && editingItem == nil,
-                    onSave: { title, color, description in
-                        try store.updateProject(id: project.id, title: title, color: color, description: description)
-                    },
-                    onAddItem: { isCreatingItem = true },
-                    onEditItem: { editingItem = $0 },
-                    itemsRevision: itemsRevision,
-                    onDelete: { try deleteProject(project.id) })
-                // A fresh page per project, so alert state never leaks between projects.
-                .id(project.id)
-            } else {
-                // The calendar grid lives here; nothing is designed for it yet.
-                Color.clear
+            switch mode {
+            case .calendar:
+                MonthCalendarView(blocks: calendarItems, projects: store.projects)
+            case .project:
+                projectDetail
             }
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Picker("View", selection: $mode) {
+                    ForEach(MainMode.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+        }
+        .toolbar(removing: .title)
+        .onChange(of: selectedProjectID) { _, newID in
+            if newID != nil { mode = .project }
+        }
+        .task(id: CalendarReload(mode: mode, revision: itemsRevision)) {
+            if mode == .calendar { calendarItems = (try? store.calendarBlocksAcrossProjects()) ?? [] }
         }
         .overlay {
             if isCreatingProject {
@@ -69,6 +76,31 @@ struct RootView: View {
                     })
             }
         }
+    }
+
+    @ViewBuilder
+    private var projectDetail: some View {
+        if let project = selectedProject {
+            ProjectPage(
+                project: project,
+                allowsUndo: !isCreatingProject && !isCreatingItem && editingItem == nil,
+                onSave: { title, color, description in
+                    try store.updateProject(id: project.id, title: title, color: color, description: description)
+                },
+                onAddItem: { isCreatingItem = true },
+                onEditItem: { editingItem = $0 },
+                itemsRevision: itemsRevision,
+                onDelete: { try deleteProject(project.id) })
+            // A fresh page per project, so alert state never leaks between projects.
+            .id(project.id)
+        } else {
+            Color.clear
+        }
+    }
+
+    private struct CalendarReload: Equatable {
+        let mode: MainMode
+        let revision: Int
     }
 
     private func calendarBlocks(inProject projectID: UUID) -> [Block] {

@@ -137,4 +137,22 @@ struct ProjectStoreTests {
             if case let .project(content) = $0.payload { content.title } else { nil }
         }
     }
+
+    @Test func gathersCalendarBlocksFromEveryProjectAndSkipsContent() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let first = try store.createProject(title: "First", color: .mint, description: "")
+        let second = try store.createProject(title: "Second", color: .coral, description: "")
+        let day = CalendarDate("2026-11-11")!
+
+        let (task, _) = try store.blocks.insertChild(
+            .task(.unplaced(date: day), TaskContent(title: "Task")), inParent: first.id, after: nil)
+        let (event, _) = try store.blocks.insertChild(
+            .event(.unplaced(startDate: day, durationMinutes: 30), EventContent(title: "Event")),
+            inParent: second.id, after: nil)
+        try store.blocks.insertChild(.text(TextContent(text: "Note")), inParent: first.id, after: nil)
+
+        let gathered = try store.calendarBlocksAcrossProjects()
+
+        #expect(gathered.map(\.id) == [task.id, event.id])
+    }
 }

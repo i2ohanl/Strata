@@ -18,7 +18,7 @@ nonisolated struct RailTimelineGroups: Equatable {
     init(blocks: [Block], today: CalendarDate) {
         self.today = today
         let upcomingEntries = blocks.compactMap { Self.upcomingEntry(for: $0, today: today) }
-        for entry in Self.sortedStably(upcomingEntries) {
+        for entry in BlockOnDay.sortedStably(upcomingEntries) {
             switch entry.day {
             case today: todayEntries.append(entry)
             case tomorrow: tomorrowEntries.append(entry)
@@ -26,14 +26,6 @@ nonisolated struct RailTimelineGroups: Equatable {
             default: laterEntries.append(entry)
             }
         }
-    }
-
-    private static func sortedStably(_ entries: [BlockOnDay]) -> [BlockOnDay] {
-        entries.enumerated()
-            .sorted { a, b in
-                a.element.sortKey == b.element.sortKey ? a.offset < b.offset : a.element.sortKey < b.element.sortKey
-            }
-            .map(\.element)
     }
 
     private static func upcomingEntry(for block: Block, today: CalendarDate) -> BlockOnDay? {
@@ -56,21 +48,5 @@ nonisolated struct RailTimelineGroups: Equatable {
             return BlockOnDay(block: block, day: span.startDate, shownStartTime: span.startTime)
         }
         return BlockOnDay(block: block, day: today, shownStartTime: nil)
-    }
-}
-
-private nonisolated extension BlockOnDay {
-    enum PositionInDay: Comparable {
-        case carriedOver, untimedEvent, untimedTask, timed
-    }
-
-    var positionInDay: PositionInDay {
-        if shownStartTime != nil { return .timed }
-        if isCarriedOverFromEarlierDay { return .carriedOver }
-        return isTask ? .untimedTask : .untimedEvent
-    }
-
-    var sortKey: (CalendarDate, PositionInDay, Int) {
-        (day, positionInDay, shownStartTime?.minutesSinceMidnight ?? 0)
     }
 }

@@ -13,6 +13,8 @@ extension ShapeStyle where Self == Color {
 
     // MARK: Marks
 
+    static var todayMarker: Color { .red }
+
     static var draftBorder: Color { .white }
 
     // MARK: Text on a fill

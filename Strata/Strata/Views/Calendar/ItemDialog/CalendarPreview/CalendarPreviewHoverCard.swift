@@ -10,7 +10,7 @@ struct CalendarPreviewHoverCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title)
+            Text(entry.block.calendarTitle)
                 .font(.headline)
             Text(timing)
                 .font(.callout)
@@ -20,15 +20,6 @@ struct CalendarPreviewHoverCard: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .fixedSize()
-    }
-
-    private var title: String {
-        switch entry.block.payload {
-        case let .event(_, content): content.title
-        case let .task(_, content): content.title
-        case let .cloud(_, content): content.title
-        default: ""
-        }
     }
 
     /// "14:30 – 15:30 · 1h" (with dates when it crosses midnight), "Anytime · 30m" for an untimed event,

@@ -84,6 +84,16 @@ What is built and working on `main`, by feature.
 - Layout is pure logic in `CalendarPreviewLayout`
 - Changing the Project menu reloads the blocks
 
+## Calendar month view
+- "Project | Calendar" toggle in the window toolbar; picking a sidebar project switches back to the project page
+- Month grid, Sunday first, 6 weeks, with the month and year, previous and next buttons and Today
+- Shows events and tasks from every project, in the block's own colour or else its project's
+- Event is a tinted pill, task a pill with a done circle; clouds are left out
+- A multi-day event is one bar across the week, on the same row each day
+- "+N more" when a day has more than fit
+- Read-only: clicking does nothing yet
+- Pure logic in `MonthGrid`, `MonthDayEntries` and `MonthWeekLayout`; loaded through `ProjectStore.calendarBlocksAcrossProjects`
+
 ## Notifications
 - Events and tasks raise a system notification
 - 30 minutes before a placed one starts, or at 08:00 on its day when it has no time
@@ -103,4 +113,5 @@ What is built and working on `main`, by feature.
 - Upcoming grouping
 - Create-item draft
 - Calendar preview layout
+- Month grid, day entries and week layout
 - Notifications
