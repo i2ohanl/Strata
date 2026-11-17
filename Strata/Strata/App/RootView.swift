@@ -30,7 +30,9 @@ struct RootView: View {
                     blocks: calendarItems.filter { block in
                         block.parentID.map { !store.hiddenCalendarProjectIDs.contains($0) } ?? true
                     },
-                    projects: store.projects)
+                    projects: store.projects,
+                    onSelectItem: { editingItem = $0 },
+                    onToggleTaskDone: toggleTaskDone)
             case .project:
                 projectDetail
             }
@@ -120,7 +122,17 @@ struct RootView: View {
 
     private func finishEditing() {
         editingItem = nil
+        // Month view has no undo, so its edits mustn't wait in the journal for the next project page.
+        if mode == .calendar { store.blocks.journal.clear() }
         itemsRevision += 1
+    }
+
+    /// Writes first, then shows what was written, so the circle never claims a state the database doesn't have.
+    private func toggleTaskDone(_ block: Block) {
+        guard case let .task(_, content) = block.payload,
+              let updated = try? store.blocks.setDone(id: block.id, done: !content.done) else { return }
+        store.blocks.journal.clear()
+        calendarItems = calendarItems.map { $0.id == updated.id ? updated : $0 }
     }
 
     private func createProject(title: String, color: ColorPalette, description: String) throws {

@@ -13,7 +13,10 @@ struct MonthDayCell: View {
     let isInMonth: Bool
     let isToday: Bool
     let slots: [MonthWeekLayout.Slot?]
+    let project: (Block) -> ProjectContent?
     let color: (Block) -> Color
+    let onSelect: (Block) -> Void
+    let onToggleDone: (Block) -> Void
 
     var body: some View {
         GeometryReader { proxy in
@@ -26,7 +29,10 @@ struct MonthDayCell: View {
                 dayLabel
                 ForEach(0..<shown, id: \.self) { row in
                     if let slot = slots[row] {
-                        MonthItemPill(slot: slot, color: color(slot.entry.block))
+                        MonthItemPill(
+                            slot: slot, project: project(slot.entry.block), color: color(slot.entry.block),
+                            onSelect: { onSelect(slot.entry.block) },
+                            onToggleDone: { onToggleDone(slot.entry.block) })
                     } else {
                         Color.clear.frame(height: MonthItemPill.height)
                     }

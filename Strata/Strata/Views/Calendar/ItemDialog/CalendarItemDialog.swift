@@ -73,7 +73,7 @@ struct CalendarItemDialog: View {
             .overlay(alignment: .trailing) {
                 HStack(spacing: 0) {
                     Divider()
-                    CalendarPreview(blocks: projectBlocks, projectColor: projectColor, draft: draft)
+                    CalendarPreview(blocks: projectBlocks, project: chosenProjectContent, draft: draft)
                         .frame(width: Self.previewWidth - 1)
                         .background(.insetPanel)
                 }
@@ -129,9 +129,13 @@ struct CalendarItemDialog: View {
         projects.first { $0.id == draft.projectID }
     }
 
-    private var projectColor: String? {
+    private var chosenProjectContent: ProjectContent? {
         guard case let .project(content)? = chosenProject?.payload else { return nil }
-        return content.color
+        return content
+    }
+
+    private var projectColor: String? {
+        chosenProjectContent?.color
     }
 
     /// Picking the project's own colour clears the override, so the item keeps following the project (§4).

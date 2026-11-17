@@ -7,7 +7,7 @@ import SwiftUI
 
 struct CalendarPreviewDay: View {
     let layout: CalendarPreviewLayout
-    let projectColor: String?
+    let project: ProjectContent?
     let draftID: UUID?
     let now: ClockTime?
 
@@ -87,7 +87,7 @@ struct CalendarPreviewDay: View {
             .popover(isPresented: Binding(get: { hoveredID == entry.id },
                                           set: { if !$0, hoveredID == entry.id { hoveredID = nil } }),
                      arrowEdge: .top) {
-                CalendarPreviewHoverCard(entry: entry)
+                CalendarItemHoverCard(entry: entry, project: project)
             }
     }
 
@@ -102,7 +102,7 @@ struct CalendarPreviewDay: View {
     }
 
     private func nowLine(_ now: ClockTime) -> some View {
-        let color = Color(stored: projectColor)
+        let color = Color(stored: project?.color)
         return HStack(spacing: 0) {
             Circle().fill(color).frame(width: 7, height: 7)
             Rectangle().fill(color).frame(height: 1.5)
@@ -132,7 +132,7 @@ struct CalendarPreviewDay: View {
     }
 
     private func row(_ entry: BlockOnDay, height: CGFloat?) -> some View {
-        UpcomingRow(entry: entry, color: entry.block.displayColor(projectColor: projectColor), dayStyle: .none,
+        UpcomingRow(entry: entry, color: entry.block.displayColor(projectColor: project?.color), dayStyle: .none,
                     clockHeight: height, onToggle: {})
     }
 }

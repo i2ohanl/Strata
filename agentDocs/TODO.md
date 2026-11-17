@@ -9,10 +9,8 @@ Each item is two things:
 Items are sorted in phase order. Within phases, items are maintained in priority order. Order to be decided and maintained by agent if not explicitly provided
 
 ## Phase v0
-1. Feature: Clean code
-    - Description: Clean up code up to coding standards-
-2. Feature: Calendar view
-    - Description: Month view is built (read-only, all projects). Remaining: click a pill to edit, clouds, a title that carries across a bar's days
+1. Feature: Calendar view
+    - Description: Month view is built (all projects, click a pill to edit, hover card). Remaining: clouds (being rethought: untitled background, named only on hover), a title that carries across a bar's days
 
 ## Phase v1
 1. Feature: Notes page for note block

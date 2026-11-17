@@ -8,6 +8,8 @@ import SwiftUI
 struct MonthCalendarView: View {
     let blocks: [Block]
     let projects: [Block]
+    let onSelectItem: (Block) -> Void
+    let onToggleTaskDone: (Block) -> Void
 
     @State private var shownMonth = CalendarDate(Date()).firstOfMonth
 
@@ -28,7 +30,8 @@ struct MonthCalendarView: View {
                             MonthDayCell(
                                 day: week[column], isInMonth: grid.isInMonth(week[column]),
                                 isToday: week[column] == today,
-                                slots: layout.rowsByDay[column], color: color(for:))
+                                slots: layout.rowsByDay[column], project: project(for:), color: color(for:), onSelect: onSelectItem,
+                                onToggleDone: onToggleTaskDone)
                         }
                     }
                     Divider().overlay(.gridLine)
@@ -66,10 +69,13 @@ struct MonthCalendarView: View {
         .padding(.bottom, 6)
     }
 
-    private func color(for block: Block) -> Color {
+    private func project(for block: Block) -> ProjectContent? {
         let project = projects.first { $0.id == block.parentID }
-        var projectColor: String?
-        if case let .project(content)? = project?.payload { projectColor = content.color }
-        return block.displayColor(projectColor: projectColor)
+        guard case let .project(content)? = project?.payload else { return nil }
+        return content
+    }
+
+    private func color(for block: Block) -> Color {
+        block.displayColor(projectColor: project(for: block)?.color)
     }
 }

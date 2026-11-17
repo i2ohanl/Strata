@@ -8,7 +8,7 @@ import SwiftUI
 /// Read-only; scrolls to the item's start when it appears and when the start moves.
 struct CalendarPreview: View {
     let blocks: [Block]
-    let projectColor: String?
+    let project: ProjectContent?
     let draft: CalendarItemDraft
 
     /// The draft's stand-in block keeps one id, so it isn't redrawn as a new thing on every keystroke.
@@ -32,7 +32,7 @@ struct CalendarPreview: View {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(draft.previewDays, id: \.self) { day in
                     CalendarPreviewDay(layout: CalendarPreviewLayout(blocks: allBlocks, on: day),
-                                projectColor: projectColor,
+                                project: project,
                                 draftID: draftID,
                                 now: day == today ? now : nil)
                 }
@@ -52,7 +52,7 @@ struct CalendarPreview: View {
     }
 
     private var draftBlocks: [Block] {
-        guard let payload = draft.previewPayload(projectColor: projectColor) else { return [] }
+        guard let payload = draft.previewPayload(projectColor: project?.color) else { return [] }
         return [Block(id: draftID, ownerID: draftID, payload: payload, updatedAt: Date())]
     }
 
