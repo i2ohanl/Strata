@@ -33,6 +33,8 @@ struct MonthDayCell: View {
                             slot: slot, project: project(slot.entry.block), color: color(slot.entry.block),
                             onSelect: { onSelect(slot.entry.block) },
                             onToggleDone: { onToggleDone(slot.entry.block) })
+                        // Keyed by block, so hover state stays with the item rather than the row.
+                        .id(slot.entry.id)
                     } else {
                         Color.clear.frame(height: MonthItemPill.height)
                     }

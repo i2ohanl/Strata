@@ -75,7 +75,7 @@ Read when: Working on block types, their `time` and `content` shapes, or any rul
 File location: @agentDocs/BLOCK_SPECIFICS.md
 
 ### Development phases
-Current phase: V0 - Proof of Concept
+Current phase: V1 - Local only (v0 released 2026-11-18)
 Purpose: Outlines motivations and outcomes for each phase
 Read when: Planning/scoping features and touching business logic
 File location: @agentDocs/DEVELOPMENT_PHASES.md
@@ -94,6 +94,11 @@ File location: @agentDocs/TODO.md
 Purpose: Documentation of DB design, tables, rows etc
 Read when: Working on anything manipulating data which does not have an existing DB layer method or to understand how the DB functions work.
 File location: @agentDocs/DATABASE_DESIGN.md
+
+### Release notes
+Purpose: What each released phase shipped, and its known limitations, written for the user rather than as a code changelog. One file per release
+Read/write when: Closing out a phase, or checking what a past release included
+File location: docs/releaseNotes/
 
 ### Sample data in app
 Purpose: There is one allocated project in the DB for the agent to play around with called "Claude Playground". This file has details on how to use it

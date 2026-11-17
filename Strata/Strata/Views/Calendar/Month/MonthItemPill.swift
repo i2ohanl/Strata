@@ -45,15 +45,16 @@ struct MonthItemPill: View {
         .overlay(shape.fill(isHovered ? .hoverHighlight : .clear).allowsHitTesting(false))
         .padding(.leading, slot.continuesFromPrevious ? -Self.edgeOverhang : 0)
         .padding(.trailing, slot.continuesToNext ? -Self.edgeOverhang : 0)
-        .onHover { hovering in
-            isHovered = hovering
-            if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-        }
+        .onHover { isHovered = $0 }
+        .pointerStyle(.link)
         .restingHoverCard(isHovered: isHovered, isShowing: $isShowingCard, entry: slot.entry, project: project)
     }
 
     private func doneToggle(isDone: Bool) -> some View {
-        Button(action: onToggleDone) {
+        Button {
+            isShowingCard = false
+            onToggleDone()
+        } label: {
             Circle()
                 .fill(isDone ? color : .clear)
                 .overlay(Circle().strokeBorder(color, lineWidth: 1.5))

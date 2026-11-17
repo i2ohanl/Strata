@@ -13,6 +13,10 @@ struct RootView: View {
     @State private var mode = MainMode.project
     @State private var calendarItems: [Block] = []
 
+    private var isShowingDialog: Bool {
+        isCreatingProject || isCreatingItem || editingItem != nil
+    }
+
     private var selectedProject: Block? {
         store.projects.first { $0.id == selectedProjectID }
     }
@@ -44,6 +48,8 @@ struct RootView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .disabled(isShowingDialog)
+                .opacity(isShowingDialog ? .medium : nil)
             }
         }
         .toolbar(removing: .title)
@@ -89,7 +95,7 @@ struct RootView: View {
         if let project = selectedProject {
             ProjectPage(
                 project: project,
-                allowsUndo: !isCreatingProject && !isCreatingItem && editingItem == nil,
+                allowsUndo: !isShowingDialog,
                 onSave: { title, color, description in
                     try store.updateProject(id: project.id, title: title, color: color, description: description)
                 },

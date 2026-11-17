@@ -9,10 +9,13 @@ Each item is two things:
 Items are sorted in phase order. Within phases, items are maintained in priority order. Order to be decided and maintained by agent if not explicitly provided
 
 ## Phase v0
-1. Feature: Calendar view
-    - Description: Month view is built (all projects, click a pill to edit, hover card). Remaining: clouds (being rethought: untitled background, named only on hover), a title that carries across a bar's days
+Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
+1. Feature: Clouds in the month view
+    - Description: Being rethought: untitled background, named only on hover
+1. Feature: Title on a month bar that wraps into the next week
+    - Description: `MonthItemPill` blanks the title when `continuesFromPrevious`, so the continued bar has none
 1. Feature: Notes page for note block
     - Description: A page to edit notes. `ProjectPage` currently owns the block-editing actions (`setText`, `toggleDone`, `changeType`, `split`, `insert`, `merge`, `deleteBlock`, `move`), the state behind them (`contentBlocks`, `editError`, `caretRequest`, `saveFlusher`, `releaseFocusToken`), and the undo flow (`pageUndo`, `undoOrRedo`, `performUndoStep`). Only `insert` and `move` (which name `project.id`) and the `calendarBlocks` reload in `performUndoStep` are project-specific. A `note` opens as its own page (§4) and needs all the rest, so **the step that builds the note page starts by extracting these into one model shared by `ProjectPage` and `NotePage`** — built around a parent block, so every edit still goes through `BlockStore`'s undo capture (§5 invariant 7). Don't copy the actions into `NotePage`. Settle first, with the author: whether opening a note from a project counts as leaving the page for undo (today the history is cleared when the project page is left), and whether undo may cross between the two pages. There is a `TODO` at `contentSide` in `ProjectPage.swift`; remove it when this is done. Not before — it is not a reason to churn `ProjectPage` now.
 
@@ -29,6 +32,14 @@ Items are sorted in phase order. Within phases, items are maintained in priority
     - Description: Page for new note, link to note page, / command for new note
 4. Bug Fix: Crowded Calendar preview
     - Description: Side-by-side blocks compress text to "..."
+4. Bug Fix: Month view tick fails silently
+    - Description: `RootView.toggleTaskDone` drops `setDone` errors with `try?`, so a failed tick does nothing. Surface it the way `ProjectPage.toggleDone` does through `editError`
+4. Cleanup: Month pill project lookups
+    - Description: each pill calls `MonthCalendarView`'s `project(for:)` and `color(for:)`, and both scan `projects` linearly on every render. Build a `[UUID: ProjectContent]` once per body, or pass the project into `color`
+4. Cleanup: Shared `Block.projectContent` accessor
+    - Description: the `guard case let .project(content)? = …payload` step is repeated in `MonthCalendarView`, `CalendarItemDialog.chosenProjectContent`, `ProjectMenuField`, `ProjectRow` and `ProjectPage`. One accessor in `Models/Blocks/`
+4. Cleanup: Month view edits skip undo at the store
+    - Description: `BlockStore` always records into the global journal, and `RootView` clears it after each month-view edit (`finishEditing`, `toggleTaskDone`). Every new calendar write must remember to clear it. Replace with a store-level way to not record (e.g. `undoable: false`) or a journal scoped to the page
 5. Feature: Calendar view heatmap
 6. Feature: Calendar block priorities
 
