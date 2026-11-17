@@ -297,9 +297,11 @@ private struct RailDivider: View {
     }
 }
 
+#if DEBUG
 #Preview {
     let store = ProjectStore.previewThesis()
     return ProjectPage(project: store.projects[0], onSave: { _, _, _ in }, onAddItem: {}, onEditItem: { _ in }, onDelete: {})
         .environment(store.blocks)
         .frame(width: 900, height: 600)
 }
+#endif

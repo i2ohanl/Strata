@@ -13,6 +13,8 @@ struct RootView: View {
     @State private var mode = MainMode.project
     @State private var calendarItems: [Block] = []
 
+    private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+
     private var isShowingDialog: Bool {
         isCreatingProject || isCreatingItem || editingItem != nil
     }
@@ -51,6 +53,12 @@ struct RootView: View {
                 .disabled(isShowingDialog)
                 .opacity(isShowingDialog ? .medium : nil)
             }
+            ToolbarItem(placement: .primaryAction) {
+                Text("Version \(Self.appVersion)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .sharedBackgroundVisibility(.hidden)
         }
         .toolbar(removing: .title)
         .onChange(of: selectedProjectID) { _, newID in
