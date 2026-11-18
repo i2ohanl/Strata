@@ -154,9 +154,10 @@ struct BlockList: View {
         }
     }
 
-    /// Consecutive todos read as one checklist, so they sit closer together.
+    /// Headings open a section, so they get more room; consecutive todos read as one checklist.
     private func spacing(above block: Block, after previous: Block) -> CGFloat {
-        block.type == .todo && previous.type == .todo ? 4 : 12
+        if block.type == .header2 { return 14 }
+        return block.type == .todo && previous.type == .todo ? 4 : 6
     }
 
     // MARK: - Dragging
