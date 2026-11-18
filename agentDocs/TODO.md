@@ -8,6 +8,16 @@ Each item is two things:
 
 Items are sorted in phase order. Within phases, items are maintained in priority order. Order to be decided and maintained by agent if not explicitly provided
 
+## Bugs
+Known bugs, whatever the phase. Ranked by severity, worst first: losing data, then failing silently, then looking wrong. Add every new bug found here.
+
+1. Bug: Unsaved project header text is lost when the app ends
+    - Description: `ProjectHeader` saves the title and description on Return, on focus leaving and in `onDisappear`. A terminated app (the launch script's `SIGTERM`, likely Cmd-Q too) never runs `onDisappear`, so text still being typed is dropped. Seen 2026-11-18: a typed description was never stored. Save the header when the app terminates as well
+2. Bug: Month view tick fails silently
+    - Description: `RootView.toggleTaskDone` drops `setDone` errors with `try?`, so a failed tick does nothing. Surface it the way `ProjectPage.toggleDone` does through `editError`
+3. Bug: Crowded Calendar preview
+    - Description: Side-by-side blocks compress text to "..."
+
 ## Phase v0
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
@@ -30,10 +40,6 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Description: Numberes and bullet lists
 3. Feature: Complete content block (note)
     - Description: Page for new note, link to note page, / command for new note
-4. Bug Fix: Crowded Calendar preview
-    - Description: Side-by-side blocks compress text to "..."
-4. Bug Fix: Month view tick fails silently
-    - Description: `RootView.toggleTaskDone` drops `setDone` errors with `try?`, so a failed tick does nothing. Surface it the way `ProjectPage.toggleDone` does through `editError`
 4. Cleanup: Month pill project lookups
     - Description: each pill calls `MonthCalendarView`'s `project(for:)` and `color(for:)`, and both scan `projects` linearly on every render. Build a `[UUID: ProjectContent]` once per body, or pass the project into `color`
 4. Cleanup: Shared `Block.projectContent` accessor

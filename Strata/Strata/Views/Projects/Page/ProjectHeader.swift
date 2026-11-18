@@ -39,57 +39,46 @@ struct ProjectHeader: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    ProjectColorBar(color: color) { picked in
-                        save(color: picked)
-                    }
-                    TextField("Project name", text: $title)
-                        .textFieldStyle(.plain)
-                        .font(.largeTitle.weight(.semibold))
-                        .focused($focus, equals: .title)
-                        .onSubmit { save() }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ProjectColorBar(color: color) { picked in
+                    save(color: picked)
                 }
-
-                TextField("Add project description", text: $description, axis: .vertical)
+                TextField("Project name", text: $title)
                     .textFieldStyle(.plain)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1...3)
-                    .focused($focus, equals: .description)
+                    .font(.largeTitle.weight(.semibold))
+                    .focused($focus, equals: .title)
                     .onSubmit { save() }
-                    // Typing or pasting past the limit is cut back to it,
-                    // and a line break is a Return that submitted, not a character.
-                    .onChange(of: description) { _, text in
-                        let cleaned = String(text.replacingOccurrences(of: "\n", with: "")
-                            .prefix(ProjectDialog.descriptionLimit))
-                        if cleaned != text { description = cleaned }
-                    }
-                    .padding(.leading, 23)
-
-                if let saveError {
-                    Text(saveError)
-                        .font(.callout)
-                        .foregroundStyle(.danger)
-                        .padding(.leading, 23)
-                }
+                metadata
+                    .padding(.leading, 24)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(alignment: .trailing, spacing: 12) {
-                Text("Updated \(updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-
-                Button(action: onDelete) {
-                    Label("Delete Project", systemImage: "trash")
-                        .foregroundStyle(.danger)
+            TextField("Add project description", text: $description, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .lineLimit(1...3)
+                .focused($focus, equals: .description)
+                .onSubmit { save() }
+                // Typing or pasting past the limit is cut back to it,
+                // and a line break is a Return that submitted, not a character.
+                .onChange(of: description) { _, text in
+                    let cleaned = String(text.replacingOccurrences(of: "\n", with: "")
+                        .prefix(ProjectDialog.descriptionLimit))
+                    if cleaned != text { description = cleaned }
                 }
-                .buttonStyle(HoverButtonStyle())
+                .padding(.leading, 23)
+
+            if let saveError {
+                Text(saveError)
+                    .font(.callout)
+                    .foregroundStyle(.danger)
+                    .padding(.leading, 23)
             }
         }
-        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 24)
+        .padding(.trailing, 16)
         .padding(.top, 20)
         .padding(.bottom, 16)
         .onChange(of: focus) { old, new in
@@ -99,6 +88,24 @@ struct ProjectHeader: View {
         // Leaving the page mid-edit stores what was typed. A failure has nowhere to show,
         // and the page may be gone because it was deleted.
         .onDisappear { try? commit(color: color) }
+    }
+
+    private var metadata: some View {
+        HStack(spacing: 12) {
+            Text("Updated \(updatedAt.formatted(.dateTime.day().month(.abbreviated).year())) \(updatedAt.formatted(date: .omitted, time: .shortened))")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+            Button(action: onDelete) {
+                Image(systemName: "trash")
+                    .font(.body)
+                    .foregroundStyle(.quietDanger)
+            }
+            .buttonStyle(IconButtonStyle())
+            .padding(.trailing, -IconButtonStyle.glyphInset)
+            .help("Delete project")
+            .accessibilityLabel("Delete Project")
+        }
     }
 
     private func save(color: ColorPalette? = nil) {

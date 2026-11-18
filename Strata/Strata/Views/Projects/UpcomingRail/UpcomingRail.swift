@@ -38,7 +38,8 @@ struct UpcomingRail: View {
                             Image(systemName: "plus")
                                 .font(.body.weight(.semibold))
                         }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(IconButtonStyle())
+                        .padding(.trailing, -IconButtonStyle.glyphInset)
                         .help("New event, task or cloud")
                         .accessibilityLabel("New calendar item")
                     }

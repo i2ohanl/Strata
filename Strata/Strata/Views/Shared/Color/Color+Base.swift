@@ -11,6 +11,9 @@ extension ShapeStyle where Self == Color {
 
     static var danger: Color { .red }
 
+    /// A destructive control that sits quietly until it's needed.
+    static var quietDanger: Color { Color(red: 0.72, green: 0.26, blue: 0.24) }
+
     // MARK: Marks
 
     static var todayMarker: Color { .red }
