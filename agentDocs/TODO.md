@@ -22,6 +22,8 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
+1. Feature: Areas
+    - Description: Projects sit flat in the sidebar with nothing to group them. An area is an open-ended part of life (borrowed from PARA's Area) that holds projects; projects stay bounded, with an end. Settled 2026-11-18: two levels only, area → project, and projects never nest; a project may also stand alone at the top level; areas can hold their own notes, clouds and events; the name is "Area". Existing data: Run Club and Strata To-Dos are open-ended, so they are areas by this definition. Areas hold tasks too. An area's page lists its projects as rows at the top, then its own blocks. Its rail shows its own calendar blocks and every one of its projects', each in its own colour. Like a folder in a file system, an area can't be deleted while it holds projects. Unticking an area in the month view filter hides its projects too. Deferred to implementation, settle with the author first: an Area menu in the New Project dialog; moving a project between areas later (drag in the sidebar, a menu in the header, or both; dragging would also re-order); turning Run Club and Strata To-Dos into areas once, or a lasting "Convert to area" action; the sidebar's look (collapsible areas with projects indented, and where loose projects go).
 1. Feature: Clouds in the month view
     - Description: Being rethought: untitled background, named only on hover
 1. Feature: Title on a month bar that wraps into the next week
