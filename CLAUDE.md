@@ -62,6 +62,8 @@ The Xcode project is `Strata/Strata.xcodeproj`. Run these from the `Strata/` fol
 
 ## Supporting files
 
+Note: Do not write to any files (apart from @agentDocs/CURRENT_STATUS.md
+) without explicit user confirmation.
 These are supporting files for decision making. All files are present in the @agentDocs folder. Only read relevant files based on their descriptions, except the coding standards, which are always read before coding.
 
 ### Coding standards

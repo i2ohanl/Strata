@@ -138,4 +138,62 @@ struct CalendarPreviewLayoutTests {
         #expect(CalendarPreviewLayout.days(from: date("2026-10-05"), to: date("2026-10-05")) == [date("2026-10-05")])
         #expect(CalendarPreviewLayout.days(from: date("2026-10-05"), to: date("2026-10-01")) == [date("2026-10-05")])
     }
+
+    // MARK: - Window
+
+    private let window = 480..<1320
+
+    private func layout(within window: Range<Int>, _ blocks: [Block]) -> CalendarPreviewLayout {
+        CalendarPreviewLayout(blocks: blocks, on: day, within: window)
+    }
+
+    @Test func cutsWhatRunsPastTheWindowAtItsEdges() {
+        let placed = layout(within: window, [
+            event("Early", "2026-10-06", "07:00", "2026-10-06", "09:00"),
+            event("Late", "2026-10-06", "21:00", "2026-10-06", "23:00"),
+            event("Inside", "2026-10-06", "08:00", "2026-10-06", "22:00"),
+        ]).placed
+        let byTitle = Dictionary(uniqueKeysWithValues: placed.map { (title($0.entry), $0) })
+        #expect(byTitle["Early"]!.drawnMinutes == 480..<540)
+        #expect(byTitle["Early"]!.isCutAtStart && !byTitle["Early"]!.isCutAtEnd)
+        #expect(byTitle["Late"]!.drawnMinutes == 1260..<1320)
+        #expect(!byTitle["Late"]!.isCutAtStart && byTitle["Late"]!.isCutAtEnd)
+        #expect(!byTitle["Inside"]!.isCutAtStart && !byTitle["Inside"]!.isCutAtEnd)
+    }
+
+    @Test func cutsADayCarriedOverFromTheDayBefore() {
+        let placed = layout(within: window, [event("Overnight", "2026-10-05", "20:00", "2026-10-06", "10:00")]).placed
+        #expect(placed.count == 1)
+        #expect(placed[0].drawnMinutes == 480..<600)
+        #expect(placed[0].isCutAtStart)
+    }
+
+    @Test func setsAsideWhatIsWhollyOutsideTheWindow() {
+        let result = layout(within: window, [
+            event("Dawn", "2026-10-06", "05:00", "2026-10-06", "06:00"),
+            event("Up to eight", "2026-10-06", "07:00", "2026-10-06", "08:00"),
+            task("Night", "2026-10-06", "23:00"),
+            untimedEvent("Untimed", "2026-10-06"),
+        ])
+        #expect(result.placed.isEmpty)
+        #expect(Set(result.outsideWindow.map(title)) == ["Dawn", "Up to eight", "Night"])
+        #expect(result.untimed.map(title) == ["Untimed"])
+    }
+
+    @Test func doesNotShareRowsWithWhatIsOutsideTheWindow() {
+        let placed = layout(within: window, [
+            event("Dawn", "2026-10-06", "06:00", "2026-10-06", "07:00"),
+            event("Morning", "2026-10-06", "06:30", "2026-10-06", "09:00"),
+        ]).placed
+        #expect(placed.map { title($0.entry) } == ["Morning"])
+        #expect(placed[0].columnCount == 1)
+    }
+
+    @Test func neverCutsWithTheWholeDayAsTheWindow() {
+        let placed = layout(within: 0..<ClockTime.minutesPerDay, [
+            event("Overnight", "2026-10-05", "20:00", "2026-10-06", "10:00"),
+            task("Late", "2026-10-06", "23:50"),
+        ]).placed
+        #expect(placed.allSatisfy { !$0.isCutAtStart && !$0.isCutAtEnd })
+    }
 }

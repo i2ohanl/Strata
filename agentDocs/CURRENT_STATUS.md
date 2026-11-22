@@ -99,6 +99,8 @@ What is built and working on `main`, by feature.
 - Edits made here are not undoable; the journal is cleared after each, so they can't be undone later from a project page
 - Pure logic in `MonthGrid`, `MonthDayEntries` and `MonthWeekLayout`; loaded through `ProjectStore.calendarBlocksAcrossProjects`
 - Both modes share one sidebar row (`ProjectRow`): clicking it opens the project, it shows the pointing-hand cursor and a very faint rounded highlight on hover (`.rowHoverHighlight`). The only difference: in Calendar mode it adds a checkbox in the project's colour (dark tick when on) that filters the month view without navigating, and no row stays selected
+- Cmd-T (View ▸ Show Colours / Show Pills) switches the month view to a colour view and back; not remembered across launches, and off while a dialog is open
+- Colour view: time runs left to right in each day box, 08:00 to 22:00 (`MonthFillBands.window`); placed events are full-height bars at their own time, overlapping ones stacked as rows; each bar is filled with its colour at `.soft`, like a pill, with a 1pt edge in the full colour; a bar running past either edge (a day carried over included) is cut square, left open on that side and hatched (`Hatching`, shared with the rail); tasks are a solid fill of their colour, 30 minutes wide, drawn over events; a grey "+N" badge left of the day number counts what isn't drawn (untimed items and items wholly outside the window); clouds are left out; hover card and click-to-edit as for pills, no done toggle. Day layout reuses `CalendarPreviewLayout(within:)`
 - The filter is remembered across launches: hidden project ids in `settings.calendar_hidden_projects`; new projects start shown
 
 ## Notifications

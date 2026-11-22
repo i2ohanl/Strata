@@ -39,6 +39,9 @@ struct StrataApp: App {
                 // Dark only: the colour tiers are tuned for it.
                 .preferredColorScheme(.dark)
         }
-        .commands { UndoCommands() }
+        .commands {
+            UndoCommands()
+            MonthViewCommands()
+        }
     }
 }

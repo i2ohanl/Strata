@@ -24,6 +24,12 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 ## Phase v1
 1. Feature: Areas
     - Description: Projects sit flat in the sidebar with nothing to group them. An area is an open-ended part of life (borrowed from PARA's Area) that holds projects; projects stay bounded, with an end. Settled 2026-11-18: two levels only, area → project, and projects never nest; a project may also stand alone at the top level; areas can hold their own notes, clouds and events; the name is "Area". Existing data: Run Club and Strata To-Dos are open-ended, so they are areas by this definition. Areas hold tasks too. An area's page lists its projects as rows at the top, then its own blocks. Its rail shows its own calendar blocks and every one of its projects', each in its own colour. Like a folder in a file system, an area can't be deleted while it holds projects. Unticking an area in the month view filter hides its projects too. Deferred to implementation, settle with the author first: an Area menu in the New Project dialog; moving a project between areas later (drag in the sidebar, a menu in the header, or both; dragging would also re-order); turning Run Club and Strata To-Dos into areas once, or a lasting "Convert to area" action; the sidebar's look (collapsible areas with projects indented, and where loose projects go).
+1. Feature: Day overview popup for the month colour view
+    - Description: The colour view (Cmd-T) counts what it can't draw (untimed items, items wholly outside 08:00–22:00) in a red badge by the day number, which does nothing yet. Planned: a "day overview" popup with a timeline that shows them. Also settle how the colour view is toggled in the UI, replacing Cmd-T
+1. Feature: Rework the month view's hover popup
+    - Description: Better UX for `CalendarItemHoverCard` as shown from month pills and colour-view bars (`View+RestingHoverCard`). What to change is still to be settled with the author
+1. Feature: Create an item by clicking a day box in the month view
+    - Description: Clicking an empty part of a day box opens `CalendarItemDialog` to create an event or task on that day. Settle with the author: which project it goes into (there's no selected project in Calendar mode), and whether a click in the colour view picks the time from where it lands
 1. Feature: Clouds in the month view
     - Description: Being rethought: untitled background, named only on hover
 1. Feature: Title on a month bar that wraps into the next week
@@ -46,6 +52,8 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Description: each pill calls `MonthCalendarView`'s `project(for:)` and `color(for:)`, and both scan `projects` linearly on every render. Build a `[UUID: ProjectContent]` once per body, or pass the project into `color`
 4. Cleanup: Shared `Block.projectContent` accessor
     - Description: the `guard case let .project(content)? = …payload` step is repeated in `MonthCalendarView`, `CalendarItemDialog.chosenProjectContent`, `ProjectMenuField`, `ProjectRow` and `ProjectPage`. One accessor in `Models/Blocks/`
+4. Cleanup: Rename `CalendarPreviewLayout`
+    - Description: It now lays out both the create-item preview and the month colour view (`within:` a window), so "Preview" no longer fits. Something like `DayTimelineLayout`. Touches the preview, `MonthCalendarView`, the layout's tests and the docs; agree the name with the author first
 4. Cleanup: Month view edits skip undo at the store
     - Description: `BlockStore` always records into the global journal, and `RootView` clears it after each month-view edit (`finishEditing`, `toggleTaskDone`). Every new calendar write must remember to clear it. Replace with a store-level way to not record (e.g. `undoable: false`) or a journal scoped to the page
 5. Feature: Calendar view heatmap

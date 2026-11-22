@@ -20,6 +20,9 @@ extension ShapeStyle where Self == Color {
 
     static var draftBorder: Color { .white }
 
+    /// The month colour view's count of a day's items it can't draw.
+    static var hiddenItemsBadge: Color { Color(white: 0.4) }
+
     // MARK: Text on a fill
 
     static var onDarkFill: Color { .white }

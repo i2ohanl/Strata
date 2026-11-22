@@ -12,6 +12,8 @@ nonisolated struct CalendarPreviewLayout: Equatable {
         let drawnMinutes: Range<Int>
         let column: Int
         let columnCount: Int
+        let isCutAtStart: Bool
+        let isCutAtEnd: Bool
 
         var id: UUID { entry.id }
     }
@@ -21,8 +23,10 @@ nonisolated struct CalendarPreviewLayout: Equatable {
     let day: CalendarDate
     let untimed: [BlockOnDay]
     let placed: [Placed]
+    let outsideWindow: [BlockOnDay]
 
-    init(blocks: [Block], on day: CalendarDate) {
+    /// Anything running past `window` is cut at its edge; anything wholly outside it goes to `outsideWindow`.
+    init(blocks: [Block], on day: CalendarDate, within window: Range<Int> = 0..<ClockTime.minutesPerDay) {
         self.day = day
 
         let entries = blocks.compactMap { Self.blockOnDay($0, on: day) }
@@ -30,10 +34,21 @@ nonisolated struct CalendarPreviewLayout: Equatable {
         let untimed = entries.filter { $0.shownStartTime == nil && $0.minuteRange(clippedTo: day) == nil }
         self.untimed = untimed.filter { !$0.isTask } + untimed.filter(\.isTask)
 
-        let spans = entries
-            .compactMap { entry in Self.drawnMinutes(of: entry, on: day).map { (entry: entry, minutes: $0) } }
-            .sorted { $0.minutes.lowerBound < $1.minutes.lowerBound }
-        placed = Self.assignColumns(spans)
+        var spans: [Span] = []
+        var outsideWindow: [BlockOnDay] = []
+        for entry in entries {
+            guard let minutes = Self.drawnMinutes(of: entry, on: day) else { continue }
+            let clipped = minutes.clamped(to: window)
+            if clipped.isEmpty {
+                outsideWindow.append(entry)
+            } else {
+                spans.append(Span(entry: entry, minutes: clipped,
+                                  isCutAtStart: minutes.lowerBound < window.lowerBound,
+                                  isCutAtEnd: minutes.upperBound > window.upperBound))
+            }
+        }
+        self.outsideWindow = outsideWindow
+        placed = Self.assignColumns(spans.sorted { $0.minutes.lowerBound < $1.minutes.lowerBound })
     }
 
     static func days(from start: CalendarDate, to end: CalendarDate) -> [CalendarDate] {
@@ -78,16 +93,24 @@ nonisolated struct CalendarPreviewLayout: Equatable {
         return min(minutes.lowerBound, end - 1)..<end
     }
 
-    private static func assignColumns(_ spans: [(entry: BlockOnDay, minutes: Range<Int>)]) -> [Placed] {
+    private struct Span {
+        let entry: BlockOnDay
+        let minutes: Range<Int>
+        let isCutAtStart: Bool
+        let isCutAtEnd: Bool
+    }
+
+    private static func assignColumns(_ spans: [Span]) -> [Placed] {
         var placed: [Placed] = []
-        var cluster: [(entry: BlockOnDay, minutes: Range<Int>, column: Int)] = []
+        var cluster: [(span: Span, column: Int)] = []
         var columnEnds: [Int] = []
         var clusterEnd = 0
 
         func flush() {
             let count = columnEnds.count
             placed += cluster.map {
-                Placed(entry: $0.entry, drawnMinutes: $0.minutes, column: $0.column, columnCount: count)
+                Placed(entry: $0.span.entry, drawnMinutes: $0.span.minutes, column: $0.column, columnCount: count,
+                       isCutAtStart: $0.span.isCutAtStart, isCutAtEnd: $0.span.isCutAtEnd)
             }
             cluster = []
             columnEnds = []
@@ -99,7 +122,7 @@ nonisolated struct CalendarPreviewLayout: Equatable {
             if column == columnEnds.count { columnEnds.append(0) }
             columnEnds[column] = span.minutes.upperBound
             clusterEnd = max(cluster.isEmpty ? 0 : clusterEnd, span.minutes.upperBound)
-            cluster.append((span.entry, span.minutes, column))
+            cluster.append((span, column))
         }
         flush()
         return placed

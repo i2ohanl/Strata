@@ -8,6 +8,7 @@ import SwiftUI
 struct MonthCalendarView: View {
     let blocks: [Block]
     let projects: [Block]
+    let style: MonthViewStyle
     let onSelectItem: (Block) -> Void
     let onToggleTaskDone: (Block) -> Void
 
@@ -18,6 +19,8 @@ struct MonthCalendarView: View {
             let today = CalendarDate(context.date)
             let grid = MonthGrid(containing: shownMonth)
             let entries = MonthDayEntries(blocks: blocks, grid: grid)
+            let events = blocks.filter { if case .event = $0.payload { true } else { false } }
+            let tasks = blocks.filter { if case .task = $0.payload { true } else { false } }
 
             VStack(spacing: 0) {
                 header(today: today)
@@ -27,11 +30,27 @@ struct MonthCalendarView: View {
                     let layout = MonthWeekLayout(entriesByDay: week.map { entries.entries(on: $0) })
                     HStack(spacing: 0) {
                         ForEach(week.indices, id: \.self) { column in
-                            MonthDayCell(
-                                day: week[column], isInMonth: grid.isInMonth(week[column]),
-                                isToday: week[column] == today,
-                                slots: layout.rowsByDay[column], project: project(for:), color: color(for:), onSelect: onSelectItem,
-                                onToggleDone: onToggleTaskDone)
+                            let day = week[column]
+                            switch style {
+                            case .pills:
+                                MonthDayCell(day: day, isInMonth: grid.isInMonth(day), isToday: day == today) {
+                                    MonthPillStack(
+                                        slots: layout.rowsByDay[column], project: project(for:), color: color(for:),
+                                        onSelect: onSelectItem, onToggleDone: onToggleTaskDone)
+                                }
+                            case .fill:
+                                let dayEvents = CalendarPreviewLayout(blocks: events, on: day, within: MonthFillBands.window)
+                                let dayTasks = CalendarPreviewLayout(blocks: tasks, on: day, within: MonthFillBands.window)
+                                MonthDayCell(
+                                    day: day, isInMonth: grid.isInMonth(day), isToday: day == today,
+                                    hiddenCount: [dayEvents, dayTasks].map { $0.untimed.count + $0.outsideWindow.count }
+                                        .reduce(0, +)
+                                ) {
+                                    MonthFillBands(
+                                        events: dayEvents, tasks: dayTasks,
+                                        project: project(for:), color: color(for:), onSelect: onSelectItem)
+                                }
+                            }
                         }
                     }
                     Divider().overlay(.gridLine)

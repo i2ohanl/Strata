@@ -12,6 +12,7 @@ struct RootView: View {
     @State private var itemsRevision = 0
     @State private var mode = MainMode.project
     @State private var calendarItems: [Block] = []
+    @State private var monthViewStyle = MonthViewStyle.pills
 
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
@@ -37,8 +38,10 @@ struct RootView: View {
                         block.parentID.map { !store.hiddenCalendarProjectIDs.contains($0) } ?? true
                     },
                     projects: store.projects,
+                    style: monthViewStyle,
                     onSelectItem: { editingItem = $0 },
                     onToggleTaskDone: toggleTaskDone)
+                .focusedSceneValue(\.monthViewStyle, isShowingDialog ? nil : $monthViewStyle)
             case .project:
                 projectDetail
             }
