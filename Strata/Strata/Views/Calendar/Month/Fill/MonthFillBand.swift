@@ -10,20 +10,15 @@ struct MonthFillBand: View {
     private static let borderWidth: CGFloat = 1
 
     let entry: BlockOnDay
-    let project: ProjectContent?
     let color: Color
     let isCutAtStart: Bool
     let isCutAtEnd: Bool
     let onSelect: () -> Void
 
     @State private var isHovered = false
-    @State private var isShowingCard = false
 
     var body: some View {
-        Button {
-            isShowingCard = false
-            onSelect()
-        } label: {
+        Button(action: onSelect) {
             shape
                 .fill(color.opacity(entry.isTask ? nil : .soft))
                 .overlay {
@@ -43,7 +38,6 @@ struct MonthFillBand: View {
         .opacity(isDone ? .firm : nil)
         .onHover { isHovered = $0 }
         .pointerStyle(.link)
-        .restingHoverCard(isHovered: isHovered, isShowing: $isShowingCard, entry: entry, project: project)
     }
 
     private var shape: UnevenRoundedRectangle {

@@ -12,7 +12,6 @@ struct MonthFillBands: View {
 
     let events: CalendarPreviewLayout
     let tasks: CalendarPreviewLayout
-    let project: (Block) -> ProjectContent?
     let color: (Block) -> Color
     let onSelect: (Block) -> Void
 
@@ -33,8 +32,7 @@ struct MonthFillBands: View {
         let width = max(CGFloat(placed.drawnMinutes.count) * minuteWidth, 1)
         let block = placed.entry.block
         return MonthFillBand(
-            entry: placed.entry, project: project(block),
-            color: color(block),
+            entry: placed.entry, color: color(block),
             isCutAtStart: placed.isCutAtStart, isCutAtEnd: placed.isCutAtEnd,
             onSelect: { onSelect(block) })
             .frame(width: width, height: rowHeight)

@@ -79,7 +79,7 @@ What is built and working on `main`, by feature.
 - Blank title shows "New event" and the like
 - Nothing is drawn while the end isn't after the start
 - "Now" line in the project's colour on today
-- Hover popover (`CalendarItemHoverCard`, shared with the month view) with a block's full details
+- Hover popover (`CalendarItemHoverCard`) with a block's full details
 - Scrolls to an hour above the start; with no time, to the very top
 - Read-only
 - Layout is pure logic in `CalendarPreviewLayout`
@@ -94,13 +94,13 @@ What is built and working on `main`, by feature.
 - Clicking a task's circle ticks it off: project-colour fill with a dark tick, like the sidebar filter's checkbox
 - A multi-day event is one bar across the week, on the same row each day
 - "+N more" when a day has more than fit
-- Resting on a pill for half a second shows `CalendarItemHoverCard`, read-only: title, date and time, project, location, notes, done state
+- No hover card on pills (removed 2026-11-23)
 - Clicking a pill opens `CalendarItemDialog` in edit mode, the same as a rail row: read, edit, delete
 - Edits made here are not undoable; the journal is cleared after each, so they can't be undone later from a project page
 - Pure logic in `MonthGrid`, `MonthDayEntries` and `MonthWeekLayout`; loaded through `ProjectStore.calendarBlocksAcrossProjects`
 - Both modes share one sidebar row (`ProjectRow`): clicking it opens the project, it shows the pointing-hand cursor and a very faint rounded highlight on hover (`.rowHoverHighlight`). The only difference: in Calendar mode it adds a checkbox in the project's colour (dark tick when on) that filters the month view without navigating, and no row stays selected
 - Cmd-T (View ▸ Show Colours / Show Pills) switches the month view to a colour view and back; not remembered across launches, and off while a dialog is open
-- Colour view: time runs left to right in each day box, 08:00 to 22:00 (`MonthFillBands.window`); placed events are full-height bars at their own time, overlapping ones stacked as rows; each bar is filled with its colour at `.soft`, like a pill, with a 1pt edge in the full colour; a bar running past either edge (a day carried over included) is cut square, left open on that side and hatched (`Hatching`, shared with the rail); tasks are a solid fill of their colour, 30 minutes wide, drawn over events; a grey "+N" badge left of the day number counts what isn't drawn (untimed items and items wholly outside the window); clouds are left out; hover card and click-to-edit as for pills, no done toggle. Day layout reuses `CalendarPreviewLayout(within:)`
+- Colour view: time runs left to right in each day box, 08:00 to 22:00 (`MonthFillBands.window`); placed events are full-height bars at their own time, overlapping ones stacked as rows; each bar is filled with its colour at `.soft`, like a pill, with a 1pt edge in the full colour; a bar running past either edge (a day carried over included) is cut square, left open on that side and hatched (`Hatching`, shared with the rail); tasks are a solid fill of their colour, 30 minutes wide, drawn over events; a grey "+N" badge left of the day number counts what isn't drawn (untimed items and items wholly outside the window); clouds are left out; click-to-edit as for pills, no done toggle, no hover card. Day layout reuses `CalendarPreviewLayout(within:)`
 - The filter is remembered across launches: hidden project ids in `settings.calendar_hidden_projects`; new projects start shown
 
 ## Notifications

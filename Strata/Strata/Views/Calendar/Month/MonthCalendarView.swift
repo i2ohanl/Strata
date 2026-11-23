@@ -35,7 +35,7 @@ struct MonthCalendarView: View {
                             case .pills:
                                 MonthDayCell(day: day, isInMonth: grid.isInMonth(day), isToday: day == today) {
                                     MonthPillStack(
-                                        slots: layout.rowsByDay[column], project: project(for:), color: color(for:),
+                                        slots: layout.rowsByDay[column], color: color(for:),
                                         onSelect: onSelectItem, onToggleDone: onToggleTaskDone)
                                 }
                             case .fill:
@@ -48,7 +48,7 @@ struct MonthCalendarView: View {
                                 ) {
                                     MonthFillBands(
                                         events: dayEvents, tasks: dayTasks,
-                                        project: project(for:), color: color(for:), onSelect: onSelectItem)
+                                        color: color(for:), onSelect: onSelectItem)
                                 }
                             }
                         }

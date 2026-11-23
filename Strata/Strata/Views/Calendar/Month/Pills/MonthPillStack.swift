@@ -9,7 +9,6 @@ struct MonthPillStack: View {
     private static let pillSpacing: CGFloat = 2
 
     let slots: [MonthWeekLayout.Slot?]
-    let project: (Block) -> ProjectContent?
     let color: (Block) -> Color
     let onSelect: (Block) -> Void
     let onToggleDone: (Block) -> Void
@@ -24,7 +23,7 @@ struct MonthPillStack: View {
                 ForEach(0..<shown, id: \.self) { row in
                     if let slot = slots[row] {
                         MonthItemPill(
-                            slot: slot, project: project(slot.entry.block), color: color(slot.entry.block),
+                            slot: slot, color: color(slot.entry.block),
                             onSelect: { onSelect(slot.entry.block) },
                             onToggleDone: { onToggleDone(slot.entry.block) })
                         // Keyed by block, so hover state stays with the item rather than the row.
