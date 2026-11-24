@@ -21,15 +21,13 @@ struct CalendarPreviewDay: View {
         "\(day)-\(hour)"
     }
 
-    @State private var hoveredID: UUID?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             GroupHeader(title: layout.day.formatted("EEE").uppercased(),
                         detail: layout.day.formatted("MMMd"))
 
             ForEach(layout.untimed) { entry in
-                hoverable(row(entry, height: nil), entry)
+                row(entry, height: nil)
                     .overlay {
                         if entry.id == draftID { draftOutline(for: entry.block) }
                     }
@@ -55,8 +53,7 @@ struct CalendarPreviewDay: View {
                 ForEach(layout.placed) { placed in
                     let columns = CGFloat(placed.columnCount)
                     let columnWidth = (width - Self.gap * (columns - 1)) / columns
-                    hoverable(row(placed.entry, height: CGFloat(placed.drawnMinutes.count) * Self.minuteHeight),
-                              placed.entry)
+                    row(placed.entry, height: CGFloat(placed.drawnMinutes.count) * Self.minuteHeight)
                         .frame(width: columnWidth)
                         .overlay {
                             if placed.id == draftID { draftOutline(for: placed.entry.block) }
@@ -72,23 +69,6 @@ struct CalendarPreviewDay: View {
             }
         }
         .frame(height: Self.hourHeight * CGFloat(ClockTime.hoursPerDay))
-    }
-
-    /// The rows are too narrow for the whole name and times, so a card gives them on hover.
-    private func hoverable(_ row: some View, _ entry: BlockOnDay) -> some View {
-        row
-            .onHover { isInside in
-                if isInside {
-                    hoveredID = entry.id
-                } else if hoveredID == entry.id {
-                    hoveredID = nil
-                }
-            }
-            .popover(isPresented: Binding(get: { hoveredID == entry.id },
-                                          set: { if !$0, hoveredID == entry.id { hoveredID = nil } }),
-                     arrowEdge: .top) {
-                CalendarItemHoverCard(entry: entry, project: project)
-            }
     }
 
     @ViewBuilder

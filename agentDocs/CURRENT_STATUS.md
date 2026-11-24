@@ -79,7 +79,7 @@ What is built and working on `main`, by feature.
 - Blank title shows "New event" and the like
 - Nothing is drawn while the end isn't after the start
 - "Now" line in the project's colour on today
-- Hover popover (`CalendarItemHoverCard`) with a block's full details
+- No hover card on blocks (removed 2026-11-25)
 - Scrolls to an hour above the start; with no time, to the very top
 - Read-only
 - Layout is pure logic in `CalendarPreviewLayout`
