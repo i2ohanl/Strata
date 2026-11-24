@@ -86,7 +86,8 @@ What is built and working on `main`, by feature.
 - Changing the Project menu reloads the blocks
 
 ## Calendar month view
-- "Project | Calendar" toggle in the window toolbar; picking a sidebar project switches back to the project page
+- The app opens in Calendar mode
+- "Calendar | Project" toggle in the window toolbar; picking a sidebar project switches back to the project page
 - The toggle is disabled and dimmed while any dialog is open
 - Month grid, Sunday first, 6 weeks, with the month and year, previous and next buttons and Today
 - Shows events and tasks from every project, in the block's own colour or else its project's

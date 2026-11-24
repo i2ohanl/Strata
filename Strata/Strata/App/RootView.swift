@@ -10,7 +10,7 @@ struct RootView: View {
     @State private var isCreatingItem = false
     @State private var editingItem: Block?
     @State private var itemsRevision = 0
-    @State private var mode = MainMode.project
+    @State private var mode = MainMode.calendar
     @State private var calendarItems: [Block] = []
     @State private var monthViewStyle = MonthViewStyle.pills
 
@@ -67,7 +67,7 @@ struct RootView: View {
         .onChange(of: selectedProjectID) { _, newID in
             if newID != nil { mode = .project }
         }
-        .task(id: CalendarReload(mode: mode, revision: itemsRevision)) {
+        .task(id: CalendarReload(mode: mode, revision: itemsRevision, projectIDs: store.projects.map(\.id))) {
             if mode == .calendar { calendarItems = (try? store.calendarBlocksAcrossProjects()) ?? [] }
         }
         .overlay {
@@ -124,6 +124,7 @@ struct RootView: View {
     private struct CalendarReload: Equatable {
         let mode: MainMode
         let revision: Int
+        let projectIDs: [UUID]
     }
 
     private func calendarBlocks(inProject projectID: UUID) -> [Block] {
