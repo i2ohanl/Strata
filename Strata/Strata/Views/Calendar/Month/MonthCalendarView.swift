@@ -13,6 +13,7 @@ struct MonthCalendarView: View {
     let onToggleTaskDone: (Block) -> Void
 
     @State private var shownMonth = CalendarDate(Date()).firstOfMonth
+    @State private var hover = CalendarItemHover()
 
     var body: some View {
         TimelineView(.everyMinute) { context in
@@ -35,7 +36,7 @@ struct MonthCalendarView: View {
                             case .pills:
                                 MonthDayCell(day: day, isInMonth: grid.isInMonth(day), isToday: day == today) {
                                     MonthPillStack(
-                                        slots: layout.rowsByDay[column], color: color(for:),
+                                        slots: layout.rowsByDay[column], color: color(for:), hover: hover,
                                         onSelect: onSelectItem, onToggleDone: onToggleTaskDone)
                                 }
                             case .fill:
@@ -48,7 +49,7 @@ struct MonthCalendarView: View {
                                 ) {
                                     MonthFillBands(
                                         events: dayEvents, tasks: dayTasks,
-                                        color: color(for:), onSelect: onSelectItem)
+                                        color: color(for:), hover: hover, onSelect: onSelectItem)
                                 }
                             }
                         }

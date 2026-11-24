@@ -95,6 +95,7 @@ What is built and working on `main`, by feature.
 - A multi-day event is one bar across the week, on the same row each day
 - "+N more" when a day has more than fit
 - No hover card on pills (removed 2026-11-23)
+- Hovering an item highlights every piece of it at once, so a multi-day event lights up on all its days and weeks, in both pills and colour view (shared `CalendarItemHover`)
 - Clicking a pill opens `CalendarItemDialog` in edit mode, the same as a rail row: read, edit, delete
 - Edits made here are not undoable; the journal is cleared after each, so they can't be undone later from a project page
 - Pure logic in `MonthGrid`, `MonthDayEntries` and `MonthWeekLayout`; loaded through `ProjectStore.calendarBlocksAcrossProjects`

@@ -11,11 +11,10 @@ struct MonthFillBand: View {
 
     let entry: BlockOnDay
     let color: Color
+    let hover: CalendarItemHover
     let isCutAtStart: Bool
     let isCutAtEnd: Bool
     let onSelect: () -> Void
-
-    @State private var isHovered = false
 
     var body: some View {
         Button(action: onSelect) {
@@ -24,7 +23,7 @@ struct MonthFillBand: View {
                 .overlay {
                     if isCutAtStart || isCutAtEnd { Hatching(color: color.opacity(.medium)).clipShape(shape) }
                 }
-                .overlay(shape.fill(isHovered ? .hoverHighlight : .clear))
+                .overlay(shape.fill(hover.isHovered(entry.id) ? .hoverHighlight : .clear))
                 .overlay {
                     // Pushed past a cut edge, so the clip leaves that side open.
                     shape.strokeBorder(color, lineWidth: Self.borderWidth)
@@ -36,7 +35,7 @@ struct MonthFillBand: View {
         .buttonStyle(.plain)
         .accessibilityLabel(entry.block.calendarTitle)
         .opacity(isDone ? .firm : nil)
-        .onHover { isHovered = $0 }
+        .onHover { hover.setHovered($0, entry.id) }
         .pointerStyle(.link)
     }
 

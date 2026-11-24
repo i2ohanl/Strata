@@ -11,10 +11,9 @@ struct MonthItemPill: View {
 
     let slot: MonthWeekLayout.Slot
     let color: Color
+    let hover: CalendarItemHover
     let onSelect: () -> Void
     let onToggleDone: () -> Void
-
-    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 4) {
@@ -37,10 +36,10 @@ struct MonthItemPill: View {
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .background(color.opacity(.soft), in: shape)
-        .overlay(shape.fill(isHovered ? .hoverHighlight : .clear).allowsHitTesting(false))
+        .overlay(shape.fill(hover.isHovered(slot.entry.id) ? .hoverHighlight : .clear).allowsHitTesting(false))
         .padding(.leading, slot.continuesFromPrevious ? -Self.edgeOverhang : 0)
         .padding(.trailing, slot.continuesToNext ? -Self.edgeOverhang : 0)
-        .onHover { isHovered = $0 }
+        .onHover { hover.setHovered($0, slot.entry.id) }
         .pointerStyle(.link)
     }
 
