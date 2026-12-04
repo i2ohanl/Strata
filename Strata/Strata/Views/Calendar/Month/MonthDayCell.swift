@@ -9,6 +9,8 @@ struct MonthDayCell<Items: View>: View {
     let day: CalendarDate
     let isInMonth: Bool
     let isToday: Bool
+    /// From 0 to 1, hatched from the leading edge.
+    let passedFraction: Double
     var hiddenCount = 0
     @ViewBuilder let items: Items
 
@@ -19,7 +21,18 @@ struct MonthDayCell<Items: View>: View {
         }
         .padding(.horizontal, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background { elapsedHatch }
         .background(alignment: .leading) { Rectangle().fill(.gridLine).frame(width: 1) }
+    }
+
+    @ViewBuilder
+    private var elapsedHatch: some View {
+        if passedFraction > 0 {
+            GeometryReader { geometry in
+                Hatching(color: .elapsedHatch)
+                    .frame(width: geometry.size.width * passedFraction)
+            }
+        }
     }
 
     private var dayLabel: some View {

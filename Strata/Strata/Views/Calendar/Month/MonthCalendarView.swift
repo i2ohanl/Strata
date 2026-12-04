@@ -18,6 +18,7 @@ struct MonthCalendarView: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             let today = CalendarDate(context.date)
+            let passage = DayPassage(today: today, now: ClockTime(context.date))
             let grid = MonthGrid(containing: shownMonth)
             let entries = MonthDayEntries(blocks: blocks, grid: grid)
             let events = blocks.filter { if case .event = $0.payload { true } else { false } }
@@ -34,7 +35,8 @@ struct MonthCalendarView: View {
                             let day = week[column]
                             switch style {
                             case .pills:
-                                MonthDayCell(day: day, isInMonth: grid.isInMonth(day), isToday: day == today) {
+                                MonthDayCell(day: day, isInMonth: grid.isInMonth(day), isToday: day == today,
+                                             passedFraction: passage.passedFraction(of: MonthFillBands.window, on: day)) {
                                     MonthPillStack(
                                         slots: layout.rowsByDay[column], color: color(for:), hover: hover,
                                         onSelect: onSelectItem, onToggleDone: onToggleTaskDone)
@@ -44,6 +46,7 @@ struct MonthCalendarView: View {
                                 let dayTasks = CalendarPreviewLayout(blocks: tasks, on: day, within: MonthFillBands.window)
                                 MonthDayCell(
                                     day: day, isInMonth: grid.isInMonth(day), isToday: day == today,
+                                    passedFraction: passage.passedFraction(of: MonthFillBands.window, on: day),
                                     hiddenCount: [dayEvents, dayTasks].map { $0.untimed.count + $0.outsideWindow.count }
                                         .reduce(0, +)
                                 ) {

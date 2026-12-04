@@ -35,7 +35,10 @@ struct MonthItemPill: View {
         .opacity(isDone ? .firm : nil)
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
-        .background(color.opacity(.soft), in: shape)
+        .background {
+            shape.fill(.windowSurface)
+            shape.fill(color.opacity(.soft))
+        }
         .overlay(shape.fill(hover.isHovered(slot.entry.id) ? .hoverHighlight : .clear).allowsHitTesting(false))
         .padding(.leading, slot.continuesFromPrevious ? -Self.edgeOverhang : 0)
         .padding(.trailing, slot.continuesToNext ? -Self.edgeOverhang : 0)

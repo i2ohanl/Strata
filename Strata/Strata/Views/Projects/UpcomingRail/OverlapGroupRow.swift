@@ -8,7 +8,8 @@ import SwiftUI
 /// While the group is under way, the "now" line carries on either side of it, out in the rail's margins, so it never crosses a block.
 struct OverlapGroupRow: View {
     let group: RailDayRows.OverlapGroup
-    let now: ClockTime?
+    /// Only for today's groups, which draw "now".
+    let passage: DayPassage?
     let lineColor: Color
     let color: (Block) -> Color
     var onSelect: (Block) -> Void
@@ -29,7 +30,7 @@ struct OverlapGroupRow: View {
     var body: some View {
         let columns = columns()
         let height = columns.joined().map { $0.y + $0.height }.max() ?? 0
-        let nowMinute = now?.minutesSinceMidnight
+        let nowMinute = passage?.now.minutesSinceMidnight
 
         HStack(alignment: .top, spacing: Self.gap) {
             ForEach(columns.indices, id: \.self) { column in
@@ -37,7 +38,7 @@ struct OverlapGroupRow: View {
                     ForEach(columns[column]) { placed in
                         UpcomingRow(entry: placed.entry, color: color(placed.entry.block), dayStyle: .none,
                                     clockHeight: placed.height,
-                                    elapsedHatchHeight: nowMinute.flatMap { elapsedHatchHeight(placed, now: $0) },
+                                    elapsedHatchHeight: passage.flatMap { elapsedHatchHeight(placed, passage: $0) },
                                     onToggle: {}, onSelect: { onSelect(placed.entry.block) })
                             .padding(.top, placed.y)
                     }
@@ -87,10 +88,11 @@ struct OverlapGroupRow: View {
         UpcomingRow.baseHeight * Double(minute - group.minuteRange.lowerBound) / Double(RailScale.minutesPerTaskRow)
     }
 
-    private func elapsedHatchHeight(_ placed: Placed, now: Int) -> CGFloat? {
-        if now < placed.minutes.lowerBound { return nil }
-        if now >= placed.minutes.upperBound { return placed.height }
-        return y(minute: now) - placed.y
+    private func elapsedHatchHeight(_ placed: Placed, passage: DayPassage) -> CGFloat? {
+        let passed = passage.passedMinutes(of: placed.minutes, on: placed.entry.day)
+        if passed == 0 { return nil }
+        if passed == placed.minutes.count { return placed.height }
+        return y(minute: placed.minutes.lowerBound + passed) - placed.y
     }
 
     private func columns() -> [[Placed]] {

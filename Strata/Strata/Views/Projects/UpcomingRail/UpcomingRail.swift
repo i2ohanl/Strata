@@ -46,7 +46,7 @@ struct UpcomingRail: View {
 
                     group("TODAY", detail: today.formatted("EEEd"),
                           entries: groups.todayEntries, dayStyle: .none, clockDay: today,
-                          now: now)
+                          passage: DayPassage(today: today, now: now))
                     group("TOMORROW", detail: groups.tomorrow.formatted("EEEd"),
                           entries: groups.tomorrowEntries, dayStyle: .none,
                           clockDay: groups.tomorrow)
@@ -79,7 +79,7 @@ struct UpcomingRail: View {
 
     private func group(_ title: String, detail: String, entries: [BlockOnDay],
                        dayStyle: UpcomingRow.DayStyle, clockDay: CalendarDate? = nil,
-                       now: ClockTime? = nil) -> some View {
+                       passage: DayPassage? = nil) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             GroupHeader(title: title, detail: detail)
 
@@ -88,7 +88,7 @@ struct UpcomingRail: View {
                     .foregroundStyle(.tertiary)
                     .padding(.vertical, 4)
             } else {
-                ForEach(lines(entries, clockDay: clockDay, now: now)) { line in
+                ForEach(lines(entries, clockDay: clockDay, now: passage?.now)) { line in
                     switch line {
                     case let .now(time):
                         NowLine(time: time, color: Color(stored: projectColor))
@@ -97,7 +97,7 @@ struct UpcomingRail: View {
                             UpcomingRow.height(minutes: entry.durationMinutes ?? RailScale.minutesPerTaskRow)
                         })
                     case let .row(.overlapGroup(group)):
-                        OverlapGroupRow(group: group, now: now, lineColor: Color(stored: projectColor),
+                        OverlapGroupRow(group: group, passage: passage, lineColor: Color(stored: projectColor),
                                         color: { $0.displayColor(projectColor: projectColor) }, onSelect: onSelect)
                     }
                 }

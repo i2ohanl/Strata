@@ -23,6 +23,11 @@ extension ShapeStyle where Self == Color {
     /// The month colour view's count of a day's items it can't draw.
     static var hiddenItemsBadge: Color { Color(white: 0.4) }
 
+    // MARK: Surfaces
+
+    /// The window's own background, for a tinted fill that must hide what's behind it.
+    static var windowSurface: Color { Color(nsColor: .windowBackgroundColor) }
+
     // MARK: Text on a fill
 
     static var onDarkFill: Color { .white }

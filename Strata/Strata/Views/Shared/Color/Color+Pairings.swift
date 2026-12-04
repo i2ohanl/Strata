@@ -24,6 +24,9 @@ extension ShapeStyle where Self == Color {
 
     static var insetPanel: Color { Color.shadeDark.opacity(.faint) }
 
+    /// Hatching over the part of a day box that has passed.
+    static var elapsedHatch: Color { Color.shadeLight.opacity(.subtle) }
+
     // MARK: Interaction
 
     static var hoverHighlight: Color { Color.shadeLight.opacity(.subtle) }

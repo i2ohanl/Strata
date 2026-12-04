@@ -20,6 +20,8 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
+1. Feature: New indicator for colour view bars cut at the 08:00–22:00 window
+    - Description: A bar in the month colour view that runs past 08:00 or 22:00 is cut square, left open on that side and hatched in its own colour (`MonthFillBand`). Since the elapsed-time hatching (`.elapsedHatch`) was added behind each day box, the two hatchings blur together. Replace the cut bar's hatching with a different indicator; settle its look with the author. Decide at the same time whether bars get a solid `.windowSurface` base under their tint, as pills did, so the day's hatching stops at their edges. Do this next, before Areas
 1. Feature: Areas
     - Description: Projects sit flat in the sidebar with nothing to group them. An area is an open-ended part of life (borrowed from PARA's Area) that holds projects; projects stay bounded, with an end. Settled 2026-11-18: two levels only, area → project, and projects never nest; a project may also stand alone at the top level; areas can hold their own notes, clouds and events; the name is "Area". Existing data: Run Club and Strata To-Dos are open-ended, so they are areas by this definition. Areas hold tasks too. An area's page lists its projects as rows at the top, then its own blocks. Its rail shows its own calendar blocks and every one of its projects', each in its own colour. Like a folder in a file system, an area can't be deleted while it holds projects. Unticking an area in the month view filter hides its projects too. Deferred to implementation, settle with the author first: an Area menu in the New Project dialog; moving a project between areas later (drag in the sidebar, a menu in the header, or both; dragging would also re-order); turning Run Club and Strata To-Dos into areas once, or a lasting "Convert to area" action; the sidebar's look (collapsible areas with projects indented, and where loose projects go).
 1. Feature: Day overview popup for the month colour view
@@ -58,7 +60,9 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v2
 1. Feature: Items deleted on another device vanish quietly
-    - Description: Once synced, a view can show an item another device has already deleted; acting on it fails with `BlockStoreError.notFound`, which today shows "This item no longer exists" in an error alert (e.g. ticking a task in the month view). With sync, that isn't an error: refresh and drop the item instead, perhaps with a brief note. Settle with sync's design, including whether views watch the database so the window stays small
+    - Description: Once synced, a view can show a block another device has already deleted; acting on it fails with `BlockStoreError.notFound`, which today shows "This item no longer exists" in an error alert. With sync, that isn't an error: refresh and drop the block instead, perhaps with a brief note. Settle with sync's design, including whether views watch the database so the window stays small. Covers every view, not only calendar blocks:
+        - Month view: a failed tick already reloads the month, so the task drops after one alert
+        - Project page content blocks: nothing reloads, so the block stays and the alert repeats on each try. Typing in a deleted block raises it again on every typing pause (`ProjectPage.setText` only ignores `notFound` for blocks already off the page)
 2. Feature: Sketching
     - Description: a toggle for roughing out a day (pencil → marker). Purely temporary. Sketches are discarded or committed within a single sketch-mode session — there is no revisiting a sketch on a later day. Leaving sketch mode with uncommitted sketches requires a confirm; a refresh wipes them.
 3. Feature: External calendar import/export
