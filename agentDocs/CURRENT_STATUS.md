@@ -113,6 +113,11 @@ What is built and working on `main`, by feature.
   - While open, a placeholder of the new item ("New event" until titled) is drawn in the month with the real pill / colour-view layout; clicking it does nothing
   - Create goes through `BlockStore.insertChild`, clears the undo journal and reloads the month; Escape, Cancel or clicking outside closes it unsaved
   - Not opened with no projects, or while the edit dialog is open
+- Dragging from one day box to another, in either view and in either direction, opens the same popover for a multi-day item (`NewItemDays`)
+  - While dragging, a "New event" placeholder is drawn across the days; a drag that stays on one day does nothing
+  - The popover points at the day the drag was let go on
+  - Starts like a double-click on the first day (next half hour today, else 08:00) and ends at the same time on the last day (`CalendarItemDraft(on:through:)`)
+  - Cloud keeps the range; Task, or an event made untimed, sits on the first day (untimed with the 30 min default)
 
 ## Notifications
 - Events and tasks raise a system notification

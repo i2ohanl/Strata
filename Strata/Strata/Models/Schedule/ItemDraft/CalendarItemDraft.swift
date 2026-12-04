@@ -44,7 +44,8 @@ nonisolated struct CalendarItemDraft: Equatable {
     var timeZone: TimeZoneID = .current
 
     /// Today starts at the next half hour; any other `day` at 08:00.
-    init(type: ItemType = .task, projectID: UUID, on day: CalendarDate? = nil,
+    /// Through a later `lastDay`, it ends at the same time on that day, otherwise an hour on.
+    init(type: ItemType = .task, projectID: UUID, on day: CalendarDate? = nil, through lastDay: CalendarDate? = nil,
          now: Date = Date(), in timeZone: TimeZone = .current) {
         self.type = type
         self.projectID = projectID
@@ -59,7 +60,9 @@ nonisolated struct CalendarItemDraft: Equatable {
             start = today.minutesSinceEpoch(at: ClockTime(hour: 0, minute: 0)!) + nextHalfHour
         }
         let (startDate, startTime) = CalendarDate.dateAndTime(atMinutesSinceEpoch: start)
-        let (endDate, endTime) = CalendarDate.dateAndTime(atMinutesSinceEpoch: start + Self.defaultSpanMinutes)
+        let daysAcross = day.flatMap { day in lastDay.map { $0.days(since: day) } } ?? 0
+        let span = daysAcross > 0 ? daysAcross * ClockTime.minutesPerDay : Self.defaultSpanMinutes
+        let (endDate, endTime) = CalendarDate.dateAndTime(atMinutesSinceEpoch: start + span)
 
         self.startDate = startDate
         self.startTime = startTime

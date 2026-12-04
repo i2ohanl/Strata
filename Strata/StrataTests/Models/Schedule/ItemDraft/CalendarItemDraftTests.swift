@@ -17,12 +17,13 @@ struct CalendarItemDraftTests {
 
     /// 28 Sep 2026, `clock` in Melbourne.
     private func draft(_ type: CalendarItemDraft.ItemType = .event, at clock: String = "10:12",
-                       on day: String? = nil) -> CalendarItemDraft {
+                       on day: String? = nil, through lastDay: String? = nil) -> CalendarItemDraft {
         let parts = clock.split(separator: ":").map { Int($0)! }
         let now = Calendar(identifier: .gregorian).date(
             from: DateComponents(timeZone: melbourne, year: 2026, month: 9, day: 28,
                                  hour: parts[0], minute: parts[1]))!
-        return CalendarItemDraft(type: type, projectID: project, on: day.map(date), now: now, in: melbourne)
+        return CalendarItemDraft(type: type, projectID: project, on: day.map(date), through: lastDay.map(date),
+                                 now: now, in: melbourne)
     }
 
     // MARK: - Defaults
@@ -73,6 +74,42 @@ struct CalendarItemDraftTests {
         let draft = draft(.task, on: "2026-10-06")
         #expect(draft.startDate == date("2026-10-06"))
         #expect(draft.dueTime == nil)
+    }
+
+    // MARK: - Across several days
+
+    @Test func throughALaterDayEndsAtTheSameTimeOnIt() {
+        let draft = draft(at: "10:12", on: "2026-10-06", through: "2026-10-08")
+        #expect(draft.startDate == date("2026-10-06"))
+        #expect(draft.startTime == time("08:00"))
+        #expect(draft.endDate == date("2026-10-08"))
+        #expect(draft.endTime == time("08:00"))
+        #expect(draft.spanLabel == "2d")
+    }
+
+    @Test func fromTodayThroughALaterDayStartsAtTheNextHalfHour() {
+        let draft = draft(at: "10:12", on: "2026-09-28", through: "2026-09-29")
+        #expect(draft.startTime == time("10:30"))
+        #expect(draft.endDate == date("2026-09-29"))
+        #expect(draft.endTime == time("10:30"))
+    }
+
+    @Test func throughTheSameDayLastsAnHour() {
+        let draft = draft(at: "10:12", on: "2026-10-06", through: "2026-10-06")
+        #expect(draft.endDate == date("2026-10-06"))
+        #expect(draft.endTime == time("09:00"))
+    }
+
+    @Test func untimedAcrossSeveralDaysSitsOnTheFirstForTheDefaultLength() {
+        var draft = draft(at: "10:12", on: "2026-10-06", through: "2026-10-08")
+        draft.title = "Hackathon"
+        draft.isTimed = false
+        guard case let .event(.unplaced(startDate, minutes), _)? = draft.payload(projectColor: nil) else {
+            Issue.record("Expected an unplaced event")
+            return
+        }
+        #expect(startDate == date("2026-10-06"))
+        #expect(minutes == CalendarItemDraft.defaultUntimedMinutes)
     }
 
     // MARK: - Moving the start

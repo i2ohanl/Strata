@@ -9,7 +9,7 @@ struct RootView: View {
     @State private var isCreatingProject = false
     @State private var isCreatingItem = false
     @State private var editingItem: Block?
-    @State private var newItemDay: CalendarDate?
+    @State private var newItemDays: NewItemDays?
     @State private var newItemDraft: CalendarItemDraft?
     /// One id for the placeholder, so it isn't redrawn as a new item on every keystroke.
     @State private var newItemPlaceholderID = UUID()
@@ -23,7 +23,7 @@ struct RootView: View {
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
     private var isShowingDialog: Bool {
-        isCreatingProject || isCreatingItem || editingItem != nil || newItemDay != nil
+        isCreatingProject || isCreatingItem || editingItem != nil || newItemDays?.isSettled == true
     }
 
     private var selectedProject: Block? {
@@ -47,12 +47,12 @@ struct RootView: View {
                     style: monthViewStyle,
                     onSelectItem: { if $0.id != newItemPlaceholderID { editingItem = $0 } },
                     onToggleTaskDone: { if $0.id != newItemPlaceholderID { toggleTaskDone($0) } },
-                    newItemDay: Binding(
-                        get: { newItemDay },
-                        set: { day in
-                            guard day == nil || !store.projects.isEmpty, editingItem == nil else { return }
-                            newItemDay = day
-                            if day == nil { newItemDraft = nil }
+                    newItemDays: Binding(
+                        get: { newItemDays },
+                        set: { days in
+                            guard days == nil || !store.projects.isEmpty, editingItem == nil else { return }
+                            newItemDays = days
+                            if days == nil { newItemDraft = nil }
                         }),
                     newItemForm: newItemForm(on:))
                 .focusedSceneValue(\.monthViewStyle, isShowingDialog ? nil : $monthViewStyle)
@@ -139,10 +139,11 @@ struct RootView: View {
     }
 
     @ViewBuilder
-    private func newItemForm(on day: CalendarDate) -> some View {
+    private func newItemForm(on days: NewItemDays) -> some View {
         if let project = store.newItemProject {
             CalendarItemDialog(
-                projects: store.projects, initialProjectID: project.id, type: .event, day: day,
+                projects: store.projects, initialProjectID: project.id, type: .event,
+                day: days.first, through: days.last,
                 presentation: .anchored,
                 calendarBlocks: { _ in [] },
                 onCancel: closeNewItem,
@@ -158,8 +159,14 @@ struct RootView: View {
     }
 
     /// The new item drawn in the month as it will look, until it is created or dropped.
+    /// While a drag is under way there is no form yet, so the draft comes from the dragged days.
     private var newItemPlaceholder: [Block] {
-        guard let draft = newItemDraft,
+        let dragDraft = newItemDays.flatMap { days in
+            store.newItemProject.map {
+                CalendarItemDraft(type: .event, projectID: $0.id, on: days.first, through: days.last)
+            }
+        }
+        guard let draft = newItemDraft ?? dragDraft,
               case let .project(content)? = store.projects.first(where: { $0.id == draft.projectID })?.payload,
               let payload = draft.previewPayload(projectColor: content.color)
         else { return [] }
@@ -177,7 +184,7 @@ struct RootView: View {
     }
 
     private func closeNewItem() {
-        newItemDay = nil
+        newItemDays = nil
         newItemDraft = nil
     }
 

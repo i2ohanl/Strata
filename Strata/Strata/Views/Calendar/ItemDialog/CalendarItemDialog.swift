@@ -39,7 +39,7 @@ struct CalendarItemDialog: View {
     private static let previewWidth: CGFloat = 260
 
     init(projects: [Block], initialProjectID: UUID, type: CalendarItemDraft.ItemType = .task,
-         day: CalendarDate? = nil, editing: Block? = nil, presentation: Presentation = .centered,
+         day: CalendarDate? = nil, through lastDay: CalendarDate? = nil, editing: Block? = nil, presentation: Presentation = .centered,
          calendarBlocks: @escaping (_ projectID: UUID) -> [Block],
          onCancel: @escaping () -> Void,
          onSave: @escaping (_ payload: BlockPayload, _ projectID: UUID) throws -> Void,
@@ -54,7 +54,7 @@ struct CalendarItemDialog: View {
         self.presentation = presentation
         self.onDraftChange = onDraftChange
         _draft = State(initialValue: editing.flatMap { CalendarItemDraft(editing: $0) }
-            ?? CalendarItemDraft(type: type, projectID: initialProjectID, on: day))
+            ?? CalendarItemDraft(type: type, projectID: initialProjectID, on: day, through: lastDay))
     }
 
     private func shownBlocks(_ projectID: UUID) -> [Block] {
