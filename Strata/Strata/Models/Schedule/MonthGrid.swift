@@ -5,8 +5,8 @@
 
 import Foundation
 
+/// Only the weeks that hold a day of the month, so 4 to 6 rows.
 nonisolated struct MonthGrid: Equatable {
-    static let weekCount = 6
     static let daysPerWeek = 7
 
     let month: CalendarDate
@@ -15,7 +15,9 @@ nonisolated struct MonthGrid: Equatable {
     init(containing date: CalendarDate) {
         month = date.firstOfMonth
         let firstShown = month.adding(days: -month.weekdayIndex)
-        days = (0..<Self.weekCount * Self.daysPerWeek).map { firstShown.adding(days: $0) }
+        let daysInMonth = month.addingMonths(1).days(since: month)
+        let weekCount = (month.weekdayIndex + daysInMonth + Self.daysPerWeek - 1) / Self.daysPerWeek
+        days = (0..<weekCount * Self.daysPerWeek).map { firstShown.adding(days: $0) }
     }
 
     var weeks: [[CalendarDate]] {
