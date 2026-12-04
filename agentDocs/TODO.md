@@ -17,6 +17,8 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
     - Description: `RootView.toggleTaskDone` drops `setDone` errors with `try?`, so a failed tick does nothing. Surface it the way `ProjectPage.toggleDone` does through `editError`
 3. Bug: Crowded Calendar preview
     - Description: Side-by-side blocks compress text to "..."
+4. Bug: Month view style toggle gives no feedback on an empty month
+    - Description: With no calendar blocks showing, Cmd-T (Show Colours / Show Pills) changes nothing visible, so there's no sign it worked or which view is on. Seen 2026-12-04. Settle together with how the colour view is toggled in the UI (Day overview item)
 
 ## Phase v0
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.

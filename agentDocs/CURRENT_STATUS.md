@@ -13,7 +13,7 @@ What is built and working on `main`, by feature.
 - Sidebar marks each project with a thin colour bar, like the header's
 - New Project dialog: name, description, colour from a fixed palette
 - Project page header: title, description, "Updated" date, delete behind a confirmation
-- Header edits in place: title and description save on Return or when focus leaves
+- Header edits in place: title and description save on a typing pause (like content blocks), on Return and when the page is left; a blank title isn't saved and is put back when focus leaves
 - Thin colour bar before the title opens the swatch popover
 - Colour stored as a lowercase hex string
 - No edit dialog

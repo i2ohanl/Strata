@@ -19,6 +19,7 @@ struct ProjectHeader: View {
     @State private var title: String
     @State private var description: String
     @State private var saveError: String?
+    @State private var pendingSave: Task<Void, Never>?
     @FocusState private var focus: Field?
 
     init(content: ProjectContent, updatedAt: Date, isEditing: Binding<Bool>,
@@ -49,6 +50,7 @@ struct ProjectHeader: View {
                     .font(.largeTitle.weight(.semibold))
                     .focused($focus, equals: .title)
                     .onSubmit { save() }
+                    .onChange(of: title) { scheduleSave() }
                 metadata
                     .padding(.leading, 24)
             }
@@ -66,6 +68,7 @@ struct ProjectHeader: View {
                     let cleaned = String(text.replacingOccurrences(of: "\n", with: "")
                         .prefix(ProjectDialog.descriptionLimit))
                     if cleaned != text { description = cleaned }
+                    scheduleSave()
                 }
                 .padding(.leading, 23)
 
@@ -83,11 +86,14 @@ struct ProjectHeader: View {
         .padding(.bottom, 16)
         .onChange(of: focus) { old, new in
             isEditing = new != nil
-            if old != nil && old != new { save() }
+            if old == .title, new != .title, title.trimmed.isEmpty { title = content.title }
         }
         // Leaving the page mid-edit stores what was typed. A failure has nowhere to show,
         // and the page may be gone because it was deleted.
-        .onDisappear { try? commit(color: color) }
+        .onDisappear {
+            pendingSave?.cancel()
+            try? commit(color: color)
+        }
     }
 
     private var metadata: some View {
@@ -108,7 +114,19 @@ struct ProjectHeader: View {
         }
     }
 
+    /// A blank title is left for Return or leaving the page to put back, not saved mid-edit.
+    private func scheduleSave() {
+        pendingSave?.cancel()
+        pendingSave = Task {
+            try? await Task.sleep(for: BlockTextField.pause)
+            guard !Task.isCancelled, !title.trimmed.isEmpty else { return }
+            save()
+        }
+    }
+
     private func save(color: ColorPalette? = nil) {
+        pendingSave?.cancel()
+        pendingSave = nil
         do {
             try commit(color: color ?? self.color)
             saveError = nil

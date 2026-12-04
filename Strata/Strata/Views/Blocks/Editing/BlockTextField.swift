@@ -25,7 +25,7 @@ struct BlockTextField: View {
     @State private var slash: SlashState?
     @Environment(\.textSaveFlusher) private var flusher
 
-    private static let pause: Duration = .milliseconds(500)
+    static let pause: Duration = .milliseconds(500)
 
     init(id: UUID, text: String, isStruckThrough: Bool = false, focus: BlockFocus,
          onSave: @escaping (String) -> Void,
