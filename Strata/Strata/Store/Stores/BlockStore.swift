@@ -358,7 +358,8 @@ nonisolated enum BlockStoreError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case let .cloudOverlaps(title): "Overlaps the cloud \"\(title)\"."
-        default: nil
+        case .notFound: "This item no longer exists. It may have been deleted elsewhere."
+        default: "Something went wrong saving this change."
         }
     }
 }

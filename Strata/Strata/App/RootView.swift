@@ -13,6 +13,8 @@ struct RootView: View {
     @State private var mode = MainMode.calendar
     @State private var calendarItems: [Block] = []
     @State private var monthViewStyle = MonthViewStyle.pills
+    @State private var editError: String?
+    @State private var loadError: String?
 
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
@@ -68,8 +70,10 @@ struct RootView: View {
             if newID != nil { mode = .project }
         }
         .task(id: CalendarReload(mode: mode, revision: itemsRevision, projectIDs: store.projects.map(\.id))) {
-            if mode == .calendar { calendarItems = (try? store.calendarBlocksAcrossProjects()) ?? [] }
+            if mode == .calendar { loadCalendarItems() }
         }
+        .errorAlert("Couldn't save that change", message: $editError)
+        .errorAlert("Couldn't load the calendar", message: $loadError)
         .overlay {
             if isCreatingProject {
                 ProjectDialog(
@@ -145,12 +149,27 @@ struct RootView: View {
         itemsRevision += 1
     }
 
+    private func loadCalendarItems() {
+        do {
+            calendarItems = try store.calendarBlocksAcrossProjects()
+        } catch {
+            calendarItems = []
+            loadError = error.localizedDescription
+        }
+    }
+
     /// Writes first, then shows what was written, so the circle never claims a state the database doesn't have.
+    /// A failure reloads the month, so a task that is gone stops showing.
     private func toggleTaskDone(_ block: Block) {
-        guard case let .task(_, content) = block.payload,
-              let updated = try? store.blocks.setDone(id: block.id, done: !content.done) else { return }
-        store.blocks.journal.clear()
-        calendarItems = calendarItems.map { $0.id == updated.id ? updated : $0 }
+        guard case let .task(_, content) = block.payload else { return }
+        do {
+            let updated = try store.blocks.setDone(id: block.id, done: !content.done)
+            store.blocks.journal.clear()
+            calendarItems = calendarItems.map { $0.id == updated.id ? updated : $0 }
+        } catch {
+            editError = error.localizedDescription
+            itemsRevision += 1
+        }
     }
 
     private func createProject(title: String, color: ColorPalette, description: String) throws {

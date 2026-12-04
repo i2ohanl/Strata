@@ -93,6 +93,7 @@ What is built and working on `main`, by feature.
 - Shows events and tasks from every project, in the block's own colour or else its project's
 - Event is a tinted pill, task a pill with a done circle; clouds are left out
 - Clicking a task's circle ticks it off: project-colour fill with a dark tick, like the sidebar filter's checkbox
+- A tick that fails to save, or a month that fails to load, shows an error alert (shared `errorAlert`, also used by the project page); a failed tick reloads the month
 - A multi-day event is one bar across the week, on the same row each day
 - "+N more" when a day has more than fit
 - No hover card on pills (removed 2026-11-23)

@@ -75,18 +75,8 @@ struct ProjectPage: View {
             } message: {
                 Text("Everything in this project — its events, tasks, clouds and notes — will be deleted along with it.")
             }
-            .alert("Couldn't delete project",
-                   isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(deleteError ?? "")
-            }
-            .alert("Couldn't save that change",
-                   isPresented: Binding(get: { editError != nil }, set: { if !$0 { editError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(editError ?? "")
-            }
+            .errorAlert("Couldn't delete project", message: $deleteError)
+            .errorAlert("Couldn't save that change", message: $editError)
         }
     }
 
