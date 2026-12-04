@@ -5,12 +5,15 @@
 
 import SwiftUI
 
-struct MonthCalendarView: View {
+struct MonthCalendarView<NewItemForm: View>: View {
     let blocks: [Block]
     let projects: [Block]
     let style: MonthViewStyle
     let onSelectItem: (Block) -> Void
     let onToggleTaskDone: (Block) -> Void
+    /// The day a new item is being created on; double-clicking a day sets it.
+    @Binding var newItemDay: CalendarDate?
+    @ViewBuilder let newItemForm: (CalendarDate) -> NewItemForm
 
     @State private var shownMonth = CalendarDate(Date()).firstOfMonth
     @State private var hover = CalendarItemHover()
@@ -41,6 +44,8 @@ struct MonthCalendarView: View {
                                         slots: layout.rowsByDay[column], color: color(for:), hover: hover,
                                         onSelect: onSelectItem, onToggleDone: onToggleTaskDone)
                                 }
+                                .onTapGesture(count: 2) { newItemDay = day }
+                                .background { newItemPopover(on: day, column: column) }
                             case .fill:
                                 let dayEvents = CalendarPreviewLayout(blocks: events, on: day, within: MonthFillBands.window)
                                 let dayTasks = CalendarPreviewLayout(blocks: tasks, on: day, within: MonthFillBands.window)
@@ -54,6 +59,8 @@ struct MonthCalendarView: View {
                                         events: dayEvents, tasks: dayTasks,
                                         color: color(for:), hover: hover, onSelect: onSelectItem)
                                 }
+                                .onTapGesture(count: 2) { newItemDay = day }
+                                .background { newItemPopover(on: day, column: column) }
                             }
                         }
                     }
@@ -90,6 +97,17 @@ struct MonthCalendarView: View {
             }
         }
         .padding(.bottom, 6)
+    }
+
+    /// Points from the day towards the middle of the month, so the popover covers the far side, not the edge.
+    private func newItemPopover(on day: CalendarDate, column: Int) -> some View {
+        Color.clear
+            .popover(
+                isPresented: Binding(get: { newItemDay == day }, set: { if !$0 { newItemDay = nil } }),
+                arrowEdge: column < 4 ? .trailing : .leading
+            ) {
+                newItemForm(day)
+            }
     }
 
     private func project(for block: Block) -> ProjectContent? {

@@ -8,6 +8,8 @@ import SwiftUI
 struct ProjectMenuField: View {
     let projects: [Block]
     @Binding var selection: UUID
+    /// `nil` fills the row.
+    var width: CGFloat? = 200
 
     var body: some View {
         Menu {
@@ -31,7 +33,8 @@ struct ProjectMenuField: View {
                     .foregroundStyle(.secondary)
             }
             .fieldBox()
-            .frame(width: 200)
+            .frame(width: width)
+            .frame(maxWidth: width == nil ? .infinity : nil)
             .contentShape(Rectangle())
         }
         .menuStyle(.button)

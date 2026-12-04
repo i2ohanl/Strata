@@ -22,6 +22,7 @@ nonisolated struct CalendarItemDraft: Equatable {
     static let defaultUntimedMinutes = RailScale.minutesPerTaskRow
     private static let halfHourMinutes = 30
     private static let defaultSpanMinutes = 60
+    private static let otherDayStart = ClockTime(hour: 8, minute: 0)!
 
     var type: ItemType
     var title = ""
@@ -42,14 +43,21 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// Kept from the item being edited; new items use the current zone.
     var timeZone: TimeZoneID = .current
 
-    init(type: ItemType = .task, projectID: UUID, now: Date = Date(), in timeZone: TimeZone = .current) {
+    /// Today starts at the next half hour; any other `day` at 08:00.
+    init(type: ItemType = .task, projectID: UUID, on day: CalendarDate? = nil,
+         now: Date = Date(), in timeZone: TimeZone = .current) {
         self.type = type
         self.projectID = projectID
 
         let today = CalendarDate(now, in: timeZone)
-        let clock = ClockTime(now, in: timeZone)
-        let nextHalfHour = (clock.minutesSinceMidnight / Self.halfHourMinutes + 1) * Self.halfHourMinutes
-        let start = today.minutesSinceEpoch(at: ClockTime(hour: 0, minute: 0)!) + nextHalfHour
+        let start: Int
+        if let day, day != today {
+            start = day.minutesSinceEpoch(at: Self.otherDayStart)
+        } else {
+            let clock = ClockTime(now, in: timeZone)
+            let nextHalfHour = (clock.minutesSinceMidnight / Self.halfHourMinutes + 1) * Self.halfHourMinutes
+            start = today.minutesSinceEpoch(at: ClockTime(hour: 0, minute: 0)!) + nextHalfHour
+        }
         let (startDate, startTime) = CalendarDate.dateAndTime(atMinutesSinceEpoch: start)
         let (endDate, endTime) = CalendarDate.dateAndTime(atMinutesSinceEpoch: start + Self.defaultSpanMinutes)
 

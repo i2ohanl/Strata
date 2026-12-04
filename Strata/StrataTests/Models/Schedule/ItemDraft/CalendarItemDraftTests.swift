@@ -16,12 +16,13 @@ struct CalendarItemDraftTests {
     private func time(_ string: String) -> ClockTime { ClockTime(string)! }
 
     /// 28 Sep 2026, `clock` in Melbourne.
-    private func draft(_ type: CalendarItemDraft.ItemType = .event, at clock: String = "10:12") -> CalendarItemDraft {
+    private func draft(_ type: CalendarItemDraft.ItemType = .event, at clock: String = "10:12",
+                       on day: String? = nil) -> CalendarItemDraft {
         let parts = clock.split(separator: ":").map { Int($0)! }
         let now = Calendar(identifier: .gregorian).date(
             from: DateComponents(timeZone: melbourne, year: 2026, month: 9, day: 28,
                                  hour: parts[0], minute: parts[1]))!
-        return CalendarItemDraft(type: type, projectID: project, now: now, in: melbourne)
+        return CalendarItemDraft(type: type, projectID: project, on: day.map(date), now: now, in: melbourne)
     }
 
     // MARK: - Defaults
@@ -50,6 +51,28 @@ struct CalendarItemDraftTests {
         let draft = draft(.task)
         #expect(draft.dueTime == nil)
         #expect(draft.startDate == date("2026-09-28"))
+    }
+
+    @Test func onTodayTheStartIsStillTheNextHalfHour() {
+        let draft = draft(at: "10:12", on: "2026-09-28")
+        #expect(draft.startDate == date("2026-09-28"))
+        #expect(draft.startTime == time("10:30"))
+    }
+
+    @Test func onAnotherDayTheStartIsEightAndLastsAnHour() {
+        for day in ["2026-10-06", "2026-09-01"] {
+            let draft = draft(at: "10:12", on: day)
+            #expect(draft.startDate == date(day))
+            #expect(draft.startTime == time("08:00"))
+            #expect(draft.endDate == date(day))
+            #expect(draft.endTime == time("09:00"))
+        }
+    }
+
+    @Test func aTaskOnAnotherDayHasThatDateAndNoTime() {
+        let draft = draft(.task, on: "2026-10-06")
+        #expect(draft.startDate == date("2026-10-06"))
+        #expect(draft.dueTime == nil)
     }
 
     // MARK: - Moving the start

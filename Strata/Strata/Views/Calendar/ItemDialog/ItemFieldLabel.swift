@@ -7,9 +7,11 @@ import SwiftUI
 
 struct ItemFieldLabel: View {
     let text: String
+    let width: CGFloat
 
-    init(_ text: String) {
+    init(_ text: String, width: CGFloat = 84) {
         self.text = text
+        self.width = width
     }
 
     var body: some View {
@@ -17,6 +19,6 @@ struct ItemFieldLabel: View {
             .font(.caption.weight(.semibold))
             .textCase(.uppercase)
             .foregroundStyle(.secondary)
-            .frame(width: 84, height: 31, alignment: .leading)
+            .frame(width: width, height: 31, alignment: .leading)
     }
 }

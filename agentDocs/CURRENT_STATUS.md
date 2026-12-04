@@ -106,6 +106,13 @@ What is built and working on `main`, by feature.
 - Colour view: time runs left to right in each day box, 08:00 to 22:00 (`MonthFillBands.window`); placed events are full-height bars at their own time, overlapping ones stacked as rows; each bar is filled with its colour at `.soft`, like a pill, with a 1pt edge in the full colour; a bar running past either edge (a day carried over included) is cut square, left open on that side and hatched (`Hatching`, shared with the rail); tasks are a solid fill of their colour, 30 minutes wide, drawn over events; a grey "+N" badge left of the day number counts what isn't drawn (untimed items and items wholly outside the window); clouds are left out; click-to-edit as for pills, no done toggle, no hover card. Day layout reuses `CalendarPreviewLayout(within:)`
 - Elapsed time is hatched in each day box's background, in both views: past days fully, today left to right across 08:00–22:00 (`MonthFillBands.window`), neutral grey (`.elapsedHatch`), no line at the edge. Pills sit on a solid `.windowSurface` base under their tint, so they cover it. The amount comes from `DayPassage` (`Models/Time/`), which the rail's block hatching uses too
 - The filter is remembered across launches: hidden project ids in `settings.calendar_hidden_projects`; new projects start shown
+- Double-clicking an empty part of a day box, in either view, opens a popover pointing at that day (`CalendarItemDialog`, `Presentation.anchored`) to create an event, task or cloud
+  - Opens on the Event tab; today starts at the next half hour, any other day (past included) at 08:00; events and clouds run 1 hour (`CalendarItemDraft(on:)`)
+  - Compact form: same tabs and fields as the centered dialog, no preview strip, no labels on Location, Project and Notes, date fields fill the row, "optional" and the span sit in a fixed slot after the time
+  - Starts in the project an item was last created in, anywhere in the app (`settings.last_used_project`, `ProjectStore.newItemProject`), even if unticked; with none, or once it is deleted, the first ticked project
+  - While open, a placeholder of the new item ("New event" until titled) is drawn in the month with the real pill / colour-view layout; clicking it does nothing
+  - Create goes through `BlockStore.insertChild`, clears the undo journal and reloads the month; Escape, Cancel or clicking outside closes it unsaved
+  - Not opened with no projects, or while the edit dialog is open
 
 ## Notifications
 - Events and tasks raise a system notification

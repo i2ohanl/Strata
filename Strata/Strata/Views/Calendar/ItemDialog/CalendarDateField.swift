@@ -8,6 +8,8 @@ import SwiftUI
 /// The system picker speaks `Date`, so it is handed midnight on the day and the day is read back.
 struct CalendarDateField: View {
     @Binding var date: CalendarDate
+    /// `nil` fills what the row leaves.
+    var width: CGFloat? = 132
 
     @State private var isPicking = false
 
@@ -23,7 +25,8 @@ struct CalendarDateField: View {
                     .foregroundStyle(.secondary)
             }
             .fieldBox()
-            .frame(width: 132)
+            .frame(width: width)
+            .frame(maxWidth: width == nil ? .infinity : nil)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

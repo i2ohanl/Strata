@@ -23,6 +23,7 @@ struct MonthDayCell<Items: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background { elapsedHatch }
         .background(alignment: .leading) { Rectangle().fill(.gridLine).frame(width: 1) }
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder

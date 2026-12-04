@@ -9,6 +9,10 @@ struct RootView: View {
     @State private var isCreatingProject = false
     @State private var isCreatingItem = false
     @State private var editingItem: Block?
+    @State private var newItemDay: CalendarDate?
+    @State private var newItemDraft: CalendarItemDraft?
+    /// One id for the placeholder, so it isn't redrawn as a new item on every keystroke.
+    @State private var newItemPlaceholderID = UUID()
     @State private var itemsRevision = 0
     @State private var mode = MainMode.calendar
     @State private var calendarItems: [Block] = []
@@ -19,7 +23,7 @@ struct RootView: View {
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
     private var isShowingDialog: Bool {
-        isCreatingProject || isCreatingItem || editingItem != nil
+        isCreatingProject || isCreatingItem || editingItem != nil || newItemDay != nil
     }
 
     private var selectedProject: Block? {
@@ -38,11 +42,19 @@ struct RootView: View {
                 MonthCalendarView(
                     blocks: calendarItems.filter { block in
                         block.parentID.map { !store.hiddenCalendarProjectIDs.contains($0) } ?? true
-                    },
+                    } + newItemPlaceholder,
                     projects: store.projects,
                     style: monthViewStyle,
-                    onSelectItem: { editingItem = $0 },
-                    onToggleTaskDone: toggleTaskDone)
+                    onSelectItem: { if $0.id != newItemPlaceholderID { editingItem = $0 } },
+                    onToggleTaskDone: { if $0.id != newItemPlaceholderID { toggleTaskDone($0) } },
+                    newItemDay: Binding(
+                        get: { newItemDay },
+                        set: { day in
+                            guard day == nil || !store.projects.isEmpty, editingItem == nil else { return }
+                            newItemDay = day
+                            if day == nil { newItemDraft = nil }
+                        }),
+                    newItemForm: newItemForm(on:))
                 .focusedSceneValue(\.monthViewStyle, isShowingDialog ? nil : $monthViewStyle)
             case .project:
                 projectDetail
@@ -87,6 +99,7 @@ struct RootView: View {
                     onSave: { payload, projectID in
                         try store.blocks.insertChild(payload, inParent: projectID, after: nil)
                         isCreatingItem = false
+                        rememberProject(projectID)
                     })
             } else if let item = editingItem, let projectID = item.parentID {
                 CalendarItemDialog(
@@ -123,6 +136,49 @@ struct RootView: View {
         } else {
             Color.clear
         }
+    }
+
+    @ViewBuilder
+    private func newItemForm(on day: CalendarDate) -> some View {
+        if let project = store.newItemProject {
+            CalendarItemDialog(
+                projects: store.projects, initialProjectID: project.id, type: .event, day: day,
+                presentation: .anchored,
+                calendarBlocks: { _ in [] },
+                onCancel: closeNewItem,
+                onSave: { payload, projectID in
+                    try store.blocks.insertChild(payload, inParent: projectID, after: nil)
+                    closeNewItem()
+                    store.blocks.journal.clear()
+                    itemsRevision += 1
+                    rememberProject(projectID)
+                },
+                onDraftChange: { newItemDraft = $0 })
+        }
+    }
+
+    /// The new item drawn in the month as it will look, until it is created or dropped.
+    private var newItemPlaceholder: [Block] {
+        guard let draft = newItemDraft,
+              case let .project(content)? = store.projects.first(where: { $0.id == draft.projectID })?.payload,
+              let payload = draft.previewPayload(projectColor: content.color)
+        else { return [] }
+        return [Block(id: newItemPlaceholderID, ownerID: newItemPlaceholderID, parentID: draft.projectID,
+                      payload: payload, updatedAt: Date())]
+    }
+
+    /// The item is already saved, so a failure here is reported on its own rather than as a failed create.
+    private func rememberProject(_ projectID: UUID) {
+        do {
+            try store.setLastUsedProject(projectID)
+        } catch {
+            editError = error.localizedDescription
+        }
+    }
+
+    private func closeNewItem() {
+        newItemDay = nil
+        newItemDraft = nil
     }
 
     private struct CalendarReload: Equatable {

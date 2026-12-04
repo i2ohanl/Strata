@@ -29,10 +29,10 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 1. Feature: Day overview popup for the month colour view
     - Description: The colour view (Cmd-T) counts what it can't draw (untimed items, items wholly outside 08:00–22:00) in a red badge by the day number, which does nothing yet. Planned: a "day overview" popup with a timeline that shows them. Also settle how the colour view is toggled in the UI, replacing Cmd-T
     - Hover details: the hover card for a block's details (`CalendarItemHoverCard`) was removed from the month view (2026-11-23) and the create-item preview (2026-11-25). Design its replacement together with the day overview, and settle with the author whether it opens on hover or on click
-1. Feature: Create an item by clicking a day box in the month view
-    - Description: Clicking an empty part of a day box opens `CalendarItemDialog` to create an event or task on that day. Settle with the author: which project it goes into (there's no selected project in Calendar mode), and whether a click in the colour view picks the time from where it lands
 1. Feature: Toggle to show the next month's week in the month view
     - Description: The month grid shows only the weeks that hold a day of the month (since 2026-12-04, `MonthGrid`), so it runs 4 to 6 rows and drops the trailing week that's wholly in the next month. Add a toggle to show that week (or pad to a fixed 6 rows) again. Settle with the author: where the toggle lives (a dropdown, the View menu, or both) and whether it's remembered across launches. Later, not urgent
+1. Feature: Redesign the create-item dialog and popover
+    - Description: Both views of `CalendarItemDialog` — the centered dialog (rail's "+", editing an item) and the compact popover from double-clicking a day in the month view (`Presentation.anchored`: no labels on Location, Project and Notes, fields filling the row, "optional" and the span in a fixed slot after the time). The popover's layout was tuned by hand in its first pass (2026-12-05); the author wants to redesign both screens. Settle the look with the author first. Later, not urgent
 1. Feature: Clouds in the month view
     - Description: Being rethought: untitled background, named only on hover
 1. Feature: Title on a month bar that wraps into the next week

@@ -190,4 +190,47 @@ struct ProjectStoreTests {
 
         #expect(store.hiddenCalendarProjectIDs == [other.id])
     }
+
+    // MARK: - Last-used project
+
+    @Test func newItemsStartInTheFirstTickedProjectWhenNoneWasUsed() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let unticked = try store.createProject(title: "Unticked", color: .mint, description: "")
+        let ticked = try store.createProject(title: "Ticked", color: .coral, description: "")
+        try store.setShownOnCalendar(false, projectID: unticked.id)
+
+        #expect(store.newItemProject?.id == ticked.id)
+    }
+
+    @Test func theLastUsedProjectPersistsAcrossLoads() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.createProject(title: "First", color: .mint, description: "")
+        let used = try store.createProject(title: "Used", color: .coral, description: "")
+        try store.setLastUsedProject(used.id)
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.newItemProject?.id == used.id)
+    }
+
+    @Test func anUntickedLastUsedProjectIsStillUsed() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        try store.createProject(title: "First", color: .mint, description: "")
+        let used = try store.createProject(title: "Used", color: .coral, description: "")
+        try store.setLastUsedProject(used.id)
+        try store.setShownOnCalendar(false, projectID: used.id)
+
+        #expect(store.newItemProject?.id == used.id)
+    }
+
+    @Test func aDeletedLastUsedProjectFallsBackToTheFirstTicked() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        let first = try store.createProject(title: "First", color: .mint, description: "")
+        let used = try store.createProject(title: "Used", color: .coral, description: "")
+        try store.setLastUsedProject(used.id)
+        try store.deleteProject(id: used.id)
+
+        #expect(store.newItemProject?.id == first.id)
+    }
 }

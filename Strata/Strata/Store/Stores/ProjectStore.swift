@@ -16,6 +16,9 @@ final class ProjectStore {
 
     private(set) var hiddenCalendarProjectIDs: Set<UUID> = []
 
+    /// The project an item was last created in, anywhere in the app.
+    private(set) var lastUsedProjectID: UUID?
+
     let blocks: BlockStore
 
     private let ownerID: UUID
@@ -51,6 +54,27 @@ final class ProjectStore {
             let ids = try stored.map { try JSONDecoder().decode([UUID].self, from: Data($0.utf8)) } ?? []
             return Set(ids)
         }
+        lastUsedProjectID = try database.dbQueue.read { db in
+            try String.fetchOne(
+                db, sql: "SELECT value FROM settings WHERE key = ?", arguments: [Self.lastUsedProjectKey])
+                .flatMap(UUID.init(uuidString:))
+        }
+    }
+
+    func setLastUsedProject(_ id: UUID) throws {
+        try database.dbQueue.write { db in
+            try db.execute(
+                sql: "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                arguments: [Self.lastUsedProjectKey, id.uuidString])
+        }
+        lastUsedProjectID = id
+    }
+
+    /// The last-used project even when unticked on the calendar; once it is deleted, the first ticked one.
+    var newItemProject: Block? {
+        projects.first { $0.id == lastUsedProjectID }
+            ?? projects.first { !hiddenCalendarProjectIDs.contains($0.id) }
+            ?? projects.first
     }
 
     /// Only ids of current projects are written, so a deleted project's id drops out here.
@@ -119,6 +143,7 @@ final class ProjectStore {
     }
 
     private static let hiddenCalendarProjectsKey = "calendar_hidden_projects"
+    private static let lastUsedProjectKey = "last_used_project"
 
     private static func projectContent(title: String, color: ColorPalette, description: String) -> ProjectContent {
         ProjectContent(title: title.trimmed, color: color.hex, description: description.trimmedOrNil)

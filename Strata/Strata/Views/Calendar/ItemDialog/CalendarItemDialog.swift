@@ -8,12 +8,21 @@ import SwiftUI
 /// Knows nothing of the page it was opened from: it is handed projects and a way to read their blocks,
 /// and hands back the block to save and the project to put it in.
 struct CalendarItemDialog: View {
+    enum Presentation {
+        /// Over a scrim, with the calendar preview beside the form.
+        case centered
+        /// Inside a popover pointing at a day, so the popover is the card and there is no preview.
+        case anchored
+    }
+
     let projects: [Block]
     let calendarBlocks: (_ projectID: UUID) -> [Block]
     var onCancel: () -> Void
     var onSave: (_ payload: BlockPayload, _ projectID: UUID) throws -> Void
     let editing: Block?
     var onDelete: () throws -> Void
+    let presentation: Presentation
+    var onDraftChange: (CalendarItemDraft) -> Void
 
     @State private var draft: CalendarItemDraft
     @State private var projectBlocks: [Block] = []
@@ -25,24 +34,27 @@ struct CalendarItemDialog: View {
     @FocusState private var isDurationFocused: Bool
 
     /// Every type uses the tallest height, so switching tabs never moves the tab bar or the buttons.
-    private static let fieldsHeight: CGFloat = 300
-    private static let formWidth: CGFloat = 520
+    private var fieldsHeight: CGFloat { presentation == .centered ? 300 : 286 }
+    private var formWidth: CGFloat { presentation == .centered ? 520 : 340 }
     private static let previewWidth: CGFloat = 260
 
     init(projects: [Block], initialProjectID: UUID, type: CalendarItemDraft.ItemType = .task,
-         editing: Block? = nil,
+         day: CalendarDate? = nil, editing: Block? = nil, presentation: Presentation = .centered,
          calendarBlocks: @escaping (_ projectID: UUID) -> [Block],
          onCancel: @escaping () -> Void,
          onSave: @escaping (_ payload: BlockPayload, _ projectID: UUID) throws -> Void,
-         onDelete: @escaping () throws -> Void = {}) {
+         onDelete: @escaping () throws -> Void = {},
+         onDraftChange: @escaping (CalendarItemDraft) -> Void = { _ in }) {
         self.projects = projects
         self.editing = editing
         self.calendarBlocks = calendarBlocks
         self.onCancel = onCancel
         self.onSave = onSave
         self.onDelete = onDelete
+        self.presentation = presentation
+        self.onDraftChange = onDraftChange
         _draft = State(initialValue: editing.flatMap { CalendarItemDraft(editing: $0) }
-            ?? CalendarItemDraft(type: type, projectID: initialProjectID))
+            ?? CalendarItemDraft(type: type, projectID: initialProjectID, on: day))
     }
 
     private func shownBlocks(_ projectID: UUID) -> [Block] {
@@ -50,19 +62,32 @@ struct CalendarItemDialog: View {
     }
 
     var body: some View {
-        ZStack {
-            // Also swallows clicks, so nothing beneath is reachable.
-            Color.scrim
-                .ignoresSafeArea()
+        content
+            .onAppear {
+                isTitleFocused = true
+                projectBlocks = shownBlocks(draft.projectID)
+            }
+            .onChange(of: draft.projectID) { _, projectID in
+                projectBlocks = shownBlocks(projectID)
+            }
+            .onChange(of: draft, initial: true) { _, draft in
+                onDraftChange(draft)
+            }
+    }
 
-            dialog
-        }
-        .onAppear {
-            isTitleFocused = true
-            projectBlocks = shownBlocks(draft.projectID)
-        }
-        .onChange(of: draft.projectID) { _, projectID in
-            projectBlocks = shownBlocks(projectID)
+    @ViewBuilder
+    private var content: some View {
+        switch presentation {
+        case .centered:
+            ZStack {
+                // Also swallows clicks, so nothing beneath is reachable.
+                Color.scrim
+                    .ignoresSafeArea()
+
+                dialog
+            }
+        case .anchored:
+            form
         }
     }
 
@@ -91,13 +116,13 @@ struct CalendarItemDialog: View {
             VStack(alignment: .leading, spacing: 14) {
                 titleRow
                 fields
-                    .frame(height: Self.fieldsHeight, alignment: .top)
+                    .frame(height: fieldsHeight, alignment: .top)
             }
 
             footer
         }
-        .padding(20)
-        .frame(width: Self.formWidth)
+        .padding(presentation == .centered ? 20 : 16)
+        .frame(width: formWidth)
     }
 
     // MARK: - Title and colour
@@ -158,25 +183,40 @@ struct CalendarItemDialog: View {
 
             Divider()
 
-            row("Project") {
-                ProjectMenuField(projects: projects, selection: $draft.projectID)
+            promptedRow("Project") {
+                ProjectMenuField(projects: projects, selection: $draft.projectID,
+                                 width: presentation == .centered ? 200 : nil)
                     .disabled(editing != nil)
             }
-            row("Notes") {
+            promptedRow("Notes") {
                 TextField("Add notes…", text: $draft.notes, axis: .vertical)
-                    .lineLimit(3...3)
+                    .lineLimit(presentation == .centered ? 3...3 : 2...2)
                     .focused($isNotesFocused)
                     .dialogField(focused: isNotesFocused)
             }
         }
     }
 
+    private var isCentered: Bool { presentation == .centered }
+    private var dateWidth: CGFloat? { isCentered ? 132 : nil }
+    /// In the popover, the note after a time ("optional", "1h") gets a slot of its own, so the times line up.
+    private static let anchoredNoteWidth: CGFloat = 40
+
     private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            ItemFieldLabel(label)
+            ItemFieldLabel(label, width: isCentered ? 84 : 56)
             // Fills the rest of the row, so wide fields end at the same right edge as the tabs and title row.
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// For a field whose placeholder already says what it is: the popover drops the label to stay compact.
+    @ViewBuilder
+    private func promptedRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        switch presentation {
+        case .centered: row(label, content: content)
+        case .anchored: content().frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -184,11 +224,9 @@ struct CalendarItemDialog: View {
     private var taskRows: some View {
         row("Due") {
             HStack(spacing: 8) {
-                CalendarDateField(date: $draft.startDate)
+                CalendarDateField(date: $draft.startDate, width: dateWidth)
                 ClockTimeField(time: $draft.dueTime, placeholder: "Time", isOptional: true)
-                Text("optional")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
+                timeNote(Text("optional").font(.caption).foregroundStyle(.tertiary))
             }
         }
     }
@@ -207,7 +245,7 @@ struct CalendarItemDialog: View {
             spanRows
         } else {
             row("Date") {
-                CalendarDateField(date: $draft.startDate)
+                CalendarDateField(date: $draft.startDate, width: dateWidth)
             }
             row("Duration") {
                 VStack(alignment: .leading, spacing: 4) {
@@ -215,7 +253,7 @@ struct CalendarItemDialog: View {
                         TextField("\(CalendarItemDraft.defaultUntimedMinutes)", text: $draft.durationText)
                             .focused($isDurationFocused)
                             .dialogField(focused: isDurationFocused)
-                            .frame(width: 72)
+                            .frame(width: isCentered ? 72 : nil)
                         Text("min")
                             .foregroundStyle(.secondary)
                         Text("optional")
@@ -225,7 +263,7 @@ struct CalendarItemDialog: View {
                     problem(draft.durationError)
                 }
             }
-            row("Location") { locationField }
+            promptedRow("Location") { locationField }
         }
     }
 
@@ -234,26 +272,39 @@ struct CalendarItemDialog: View {
         row("Starts") {
             HStack(spacing: 8) {
                 CalendarDateField(date: Binding(get: { draft.startDate },
-                                                set: { draft.moveStart(date: $0) }))
+                                                set: { draft.moveStart(date: $0) }),
+                                  width: dateWidth)
                 ClockTimeField(time: Binding(get: { draft.startTime },
                                              set: { if let new = $0 { draft.moveStart(time: new) } }))
+                if !isCentered { timeNote(EmptyView()) }
             }
         }
         row("Ends") {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    CalendarDateField(date: $draft.endDate)
+                    CalendarDateField(date: $draft.endDate, width: dateWidth)
                     ClockTimeField(time: Binding(get: { draft.endTime },
                                                  set: { if let new = $0 { draft.endTime = new } }))
                     if let span = draft.spanLabel {
-                        Text(span)
-                            .foregroundStyle(.secondary)
+                        timeNote(Text(span).foregroundStyle(.secondary))
+                    } else if !isCentered {
+                        timeNote(EmptyView())
                     }
                 }
                 problem(draft.endError)
             }
         }
-        row("Location") { locationField }
+        promptedRow("Location") { locationField }
+    }
+
+    @ViewBuilder
+    private func timeNote(_ note: some View) -> some View {
+        if isCentered {
+            note
+        } else {
+            note.fixedSize()
+                .frame(width: Self.anchoredNoteWidth, height: 31, alignment: .leading)
+        }
     }
 
     private var locationField: some View {
@@ -325,11 +376,19 @@ struct CalendarItemDialog: View {
     }
 }
 
-#Preview {
+#Preview("Centered") {
     let store = try! ProjectStore(database: try! AppDatabase.inMemory())
     try! store.createProject(title: "Thesis", color: .peach, description: "")
     try! store.createProject(title: "Gym plan", color: .celery, description: "")
     return CalendarItemDialog(projects: store.projects, initialProjectID: store.projects[0].id,
                               calendarBlocks: { _ in [] }, onCancel: {}, onSave: { _, _ in })
         .frame(width: 800, height: 600)
+}
+
+#Preview("Anchored") {
+    let store = try! ProjectStore(database: try! AppDatabase.inMemory())
+    try! store.createProject(title: "Run Club", color: .coral, description: "")
+    return CalendarItemDialog(projects: store.projects, initialProjectID: store.projects[0].id, type: .event,
+                              day: CalendarDate("2026-12-07")!, presentation: .anchored,
+                              calendarBlocks: { _ in [] }, onCancel: {}, onSave: { _, _ in })
 }
