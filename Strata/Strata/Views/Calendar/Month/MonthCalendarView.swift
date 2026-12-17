@@ -55,7 +55,8 @@ struct MonthCalendarView<NewItemForm: View>: View {
                                         day: day, isInMonth: grid.isInMonth(day), isToday: day == today,
                                         passedFraction: passage.passedFraction(of: MonthFillBands.window, on: day),
                                         hiddenCount: [dayEvents, dayTasks].map { $0.untimed.count + $0.outsideWindow.count }
-                                            .reduce(0, +)
+                                            .reduce(0, +),
+                                        labelFloatsOverItems: true
                                     ) {
                                         MonthFillBands(
                                             events: dayEvents, tasks: dayTasks,
