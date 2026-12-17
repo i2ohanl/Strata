@@ -12,9 +12,13 @@ struct MonthDayCell<Items: View>: View {
     /// From 0 to 1, hatched from the leading edge.
     let passedFraction: Double
     var hiddenCount = 0
-    /// The items fill the whole day, and the number sits over them on a solid chip.
+    /// The items fill the whole day, and the number sits over them.
     var labelFloatsOverItems = false
     @ViewBuilder let items: Items
+
+    /// The same gap above and to the right of the number's square, whether or not today's is drawn.
+    private static var numberInset: CGFloat { 5 }
+    private static var numberSquareSize: CGFloat { 24 }
 
     var body: some View {
         Group {
@@ -29,6 +33,7 @@ struct MonthDayCell<Items: View>: View {
         }
         .padding(.horizontal, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .overlay(alignment: .topTrailing) { dayNumber }
         .background { elapsedHatch }
         .background(alignment: .leading) { Rectangle().fill(.gridLine).frame(width: 1) }
         .contentShape(Rectangle())
@@ -52,19 +57,22 @@ struct MonthDayCell<Items: View>: View {
         HStack {
             if hiddenCount > 0 { hiddenBadge }
             Spacer()
-            Text(day.day == 1 ? day.formatted("dMMM") : "\(day.day)")
-                .font(.title3)
-                .foregroundStyle(isToday ? AnyShapeStyle(.tint) : isInMonth ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                .padding(.horizontal, 8)
-                .frame(minWidth: 28, minHeight: 28)
-                .background {
-                    if labelFloatsOverItems {
-                        RoundedRectangle(cornerRadius: 6).fill(.windowSurface).padding(.horizontal, 3).padding(.vertical, 2)
-                    }
-                }
         }
-        .padding(.trailing, 3)
         .frame(height: 28)
+    }
+
+    private var dayNumber: some View {
+        Text(day.day == 1 ? day.formatted("dMMM") : "\(day.day)")
+            .font(.title3)
+            .foregroundStyle(isToday ? AnyShapeStyle(.onLightFill) : isInMonth ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+            .fixedSize()
+            .padding(.horizontal, 3)
+            .frame(minWidth: Self.numberSquareSize, minHeight: Self.numberSquareSize)
+            .background {
+                if isToday { RoundedRectangle(cornerRadius: 7).fill(.todayChip) }
+            }
+            .padding([.top, .trailing], Self.numberInset)
+            .allowsHitTesting(false)
     }
 
     private var hiddenBadge: some View {

@@ -16,6 +16,8 @@ extension ShapeStyle where Self == Color {
 
     // MARK: Marks
 
+    /// Behind today's day number in the month view.
+    static var todayChip: Color { Color(white: 0.85) }
     static var draftBorder: Color { .white }
 
     /// The month colour view's count of a day's items it can't draw.
