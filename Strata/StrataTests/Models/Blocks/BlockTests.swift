@@ -48,6 +48,7 @@ struct BlockTests {
             .text(TextContent(text: "x")),
             .header2(Header2Content(text: "h")),
             .project(ProjectContent(title: "p")),
+            .area(AreaContent(title: "a")),
         ]
 
         #expect(Set(payloads.map(\.type)) == Set(BlockType.allCases))

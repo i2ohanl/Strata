@@ -86,7 +86,7 @@ struct AppDatabaseTests {
         }
 
         let count = try appDatabase.dbQueue.read { db in
-            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM blocks")
+            try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM blocks WHERE id = 'a'")
         }
         #expect(count == 1)
     }
@@ -153,6 +153,45 @@ struct AppDatabaseTests {
             try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM settings")
         }
 
-        #expect(count == 2)
+        #expect(count == 3)
+    }
+
+    // MARK: - Areas migration
+
+    @Test func createsOtherProjectsAsTheDefaultArea() throws {
+        let appDatabase = try AppDatabase.inMemory()
+
+        let areaID = try appDatabase.defaultAreaID()
+        let area = try appDatabase.dbQueue.read { db in
+            try #require(try BlockRecord.fetchOne(db, key: areaID.uuidString)).block()
+        }
+
+        #expect(area.payload == .area(AreaContent(title: "Other projects")))
+        #expect(area.parentID == nil)
+        #expect(area.children.isEmpty)
+    }
+
+    @Test func movesExistingProjectsIntoOtherProjectsInOrder() throws {
+        let dbQueue = try DatabaseQueue()
+        try AppDatabase.migrator.migrate(dbQueue, upTo: "v1")
+        let ownerID = try dbQueue.read { db in
+            try #require(try String.fetchOne(db, sql: "SELECT value FROM settings WHERE key = 'owner_id'"))
+        }
+        let projects = ["Zebra", "Apple"].map {
+            Block(ownerID: UUID(uuidString: ownerID)!, payload: .project(ProjectContent(title: $0)), updatedAt: Date())
+        }
+        try dbQueue.write { db in
+            for project in projects { try BlockRecord(project).insert(db) }
+        }
+
+        let appDatabase = try AppDatabase(dbQueue)
+        let areaID = try appDatabase.defaultAreaID()
+
+        let (area, parents) = try dbQueue.read { db in
+            (try #require(try BlockRecord.fetchOne(db, key: areaID.uuidString)).block(),
+             try String?.fetchAll(db, sql: "SELECT parent_id FROM blocks WHERE type = 'project'"))
+        }
+        #expect(area.children == projects.map(\.id))
+        #expect(parents == [areaID.uuidString, areaID.uuidString])
     }
 }

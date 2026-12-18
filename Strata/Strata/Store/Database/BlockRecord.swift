@@ -75,6 +75,9 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
         case let .project(content):
             self.time = nil
             self.content = try json(content)
+        case let .area(content):
+            self.time = nil
+            self.content = try json(content)
         }
     }
 
@@ -111,6 +114,8 @@ nonisolated struct BlockRecord: Codable, Sendable, Equatable, FetchableRecord, P
             .header2(try blob(content, "content", as: Header2Content.self))
         case .project:
             .project(try blob(content, "content", as: ProjectContent.self))
+        case .area:
+            .area(try blob(content, "content", as: AreaContent.self))
         }
 
         let childIDs: [UUID] = try children.map { json in

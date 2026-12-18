@@ -1,6 +1,8 @@
 # Areas
 
-Status: in development (started 2026-12-19, ahead of the cut-bar indicator and crossing off days). Nothing built yet.
+Status: in development (started 2026-12-19, ahead of the cut-bar indicator and crossing off days).
+
+Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Models/Blocks/ContainerBlocks/`.
 
 ## What it is
 

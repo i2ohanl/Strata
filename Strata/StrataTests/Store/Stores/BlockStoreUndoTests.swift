@@ -20,7 +20,7 @@ struct BlockStoreUndoTests {
     }
 
     private func rowCount(_ database: AppDatabase) throws -> Int {
-        try database.dbQueue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM blocks") } ?? 0
+        try database.dbQueue.read { try Int.fetchOne($0, sql: "SELECT COUNT(*) FROM blocks WHERE type != 'area'") } ?? 0
     }
 
     private func words(_ blocks: [Block]) -> [String] {

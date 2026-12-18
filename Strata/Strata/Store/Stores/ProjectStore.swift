@@ -7,7 +7,7 @@ import Foundation
 import GRDB
 import Observation
 
-/// Sidebar order is `ORDER BY rowid`: projects are top-level, so no `children` array orders them.
+/// Sidebar order is still `ORDER BY rowid`, across every area.
 @Observable
 final class ProjectStore {
     let database: AppDatabase
@@ -23,9 +23,12 @@ final class ProjectStore {
 
     private let ownerID: UUID
 
+    let defaultAreaID: UUID
+
     init(database: AppDatabase) throws {
         self.database = database
         self.ownerID = try database.ownerID()
+        self.defaultAreaID = try database.defaultAreaID()
         self.blocks = try BlockStore(database: database)
 
         // A write under a project rewrites the project's own row, and `projects` holds a copy of it;
@@ -36,13 +39,13 @@ final class ProjectStore {
         }
     }
 
-    /// A top-level block has no ancestors, so `archived_at IS NULL` is the whole archive walk.
+    /// Nothing archives an area yet, so the project's own `archived_at` is the whole archive walk.
     func load() throws {
         projects = try database.dbQueue.read { db in
             try BlockRecord
                 .fetchAll(db, sql: """
                     SELECT * FROM blocks
-                    WHERE type = ? AND parent_id IS NULL
+                    WHERE type = ?
                       AND archived_at IS NULL
                     ORDER BY rowid
                     """, arguments: [BlockType.project.rawValue])
@@ -101,12 +104,14 @@ final class ProjectStore {
     func createProject(title: String, color: ColorPalette, description: String) throws -> Block {
         let project = Block(
             ownerID: ownerID,
+            parentID: defaultAreaID,
             payload: .project(Self.projectContent(title: title, color: color, description: description)),
             updatedAt: .nowForStorage)
 
         let record = try BlockRecord(project)
         try database.dbQueue.write { db in
             try record.insert(db)
+            try Self.editChildren(of: defaultAreaID, in: db, at: project.updatedAt) { $0.append(project.id) }
         }
 
         projects.append(project)
@@ -131,10 +136,13 @@ final class ProjectStore {
         return project
     }
 
-    /// A project is top-level, so there is no parent `children` to update.
     func deleteProject(id: UUID) throws {
+        guard let areaID = projects.first(where: { $0.id == id })?.parentID else {
+            throw ProjectStoreError.notFound(id)
+        }
         try database.dbQueue.write { db in
             try db.deleteSubtree(rootedAt: id)
+            try Self.editChildren(of: areaID, in: db, at: .nowForStorage) { $0.removeAll { $0 == id } }
         }
 
         // Project-level changes can't be undone, and entries for blocks in this project would have nowhere to go back to.
@@ -144,6 +152,19 @@ final class ProjectStore {
 
     private static let hiddenCalendarProjectsKey = "calendar_hidden_projects"
     private static let lastUsedProjectKey = "last_used_project"
+
+    /// An area's `children` and its projects' `parent_id` change in the same transaction (§5 invariant 1).
+    private static func editChildren(
+        of areaID: UUID, in db: Database, at date: Date, _ change: (inout [UUID]) -> Void
+    ) throws {
+        guard let record = try BlockRecord.fetchOne(db, key: areaID.uuidString) else {
+            throw ProjectStoreError.notFound(areaID)
+        }
+        var area = try record.block()
+        change(&area.children)
+        area.updatedAt = date
+        try BlockRecord(area).update(db)
+    }
 
     private static func projectContent(title: String, color: ColorPalette, description: String) -> ProjectContent {
         ProjectContent(title: title.trimmed, color: color.hex, description: description.trimmedOrNil)

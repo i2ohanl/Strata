@@ -7,6 +7,7 @@ What is built and working on `main`, by feature.
 - v1 migration (`blocks` and `settings`)
 - `BlockStore` for operations every block shares
 - `ProjectStore` for projects
+- `area` block type (Container group, `title` only) and the `areas` migration: one constant "Other projects" area holds every project, its id in `settings.default_area`; new projects go into it and a deleted one leaves its `children`. Nothing in the UI shows areas yet
 
 ## Projects
 - Sidebar list, in insertion order (`ORDER BY rowid`)

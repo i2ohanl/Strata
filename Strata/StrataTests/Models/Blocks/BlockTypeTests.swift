@@ -8,10 +8,10 @@ import Testing
 @testable import Strata
 
 struct BlockTypeTests {
-    @Test func coversAllEightTypes() {
-        #expect(BlockType.allCases.count == 8)
+    @Test func coversAllNineTypes() {
+        #expect(BlockType.allCases.count == 9)
         #expect(Set(BlockType.allCases.map(\.rawValue)) ==
-                ["event", "task", "cloud", "note", "todo", "text", "header_2", "project"])
+                ["event", "task", "cloud", "note", "todo", "text", "header_2", "project", "area"])
     }
 
     @Test func rejectsAnUnknownTypeString() {

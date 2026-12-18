@@ -23,12 +23,24 @@ struct ProjectStoreTests {
         let created = try store.createProject(title: "Side project", color: .mint, description: "")
 
         #expect(store.projects == [created])
-        #expect(created.parentID == nil)
+        #expect(created.parentID == store.defaultAreaID)
         #expect(created.ownerID == (try database.ownerID()))
 
         let reloaded = try ProjectStore(database: database)
         try reloaded.load()
         #expect(reloaded.projects == [created])
+    }
+
+    @Test func createAndDeleteKeepOtherProjectsChildrenInStep() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+
+        let first = try store.createProject(title: "First", color: .mint, description: "")
+        let second = try store.createProject(title: "Second", color: .mint, description: "")
+        #expect(try areaChildren(store) == [first.id, second.id])
+
+        try store.deleteProject(id: first.id)
+        #expect(try areaChildren(store) == [second.id])
     }
 
     @Test func storesTheSwatchHexAndTrimsInput() throws {
@@ -125,11 +137,17 @@ struct ProjectStoreTests {
         let remainingIDs = try database.dbQueue.read { db in
             try String.fetchAll(db, sql: "SELECT id FROM blocks")
         }
-        #expect(Set(remainingIDs) == Set([kept.id, keptNote.id].map(\.uuidString)))
+        #expect(Set(remainingIDs) == Set([store.defaultAreaID, kept.id, keptNote.id].map(\.uuidString)))
 
         let reloaded = try ProjectStore(database: database)
         try reloaded.load()
         #expect(reloaded.projects == [kept])
+    }
+
+    private func areaChildren(_ store: ProjectStore) throws -> [UUID] {
+        try store.database.dbQueue.read { db in
+            try #require(try BlockRecord.fetchOne(db, key: store.defaultAreaID.uuidString)).block().children
+        }
     }
 
     private func titles(_ store: ProjectStore) -> [String] {

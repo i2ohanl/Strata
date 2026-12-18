@@ -302,8 +302,8 @@ struct BlockStoreTests {
         ])
         #expect(store.projects == [parent])
 
-        #expect(throws: BlockStoreError.hasNoParent(project.id)) {
-            try store.blocks.split(project.id, head: "", tail: "")
+        #expect(throws: BlockStoreError.hasNoParent(store.defaultAreaID)) {
+            try store.blocks.split(store.defaultAreaID, head: "", tail: "")
         }
     }
 
@@ -392,7 +392,7 @@ struct BlockStoreTests {
         let remaining = try database.dbQueue.read { db in
             try String.fetchAll(db, sql: "SELECT id FROM blocks")
         }
-        #expect(Set(remaining) == [project.id.uuidString, kept.id.uuidString])
+        #expect(Set(remaining) == [store.defaultAreaID.uuidString, project.id.uuidString, kept.id.uuidString])
         for gone in [note, inside, deeper, deepest] {
             #expect(throws: BlockStoreError.notFound(gone.id)) {
                 try store.blocks.deleteChild(gone.id)
@@ -417,7 +417,7 @@ struct BlockStoreTests {
         let remaining = try database.dbQueue.read { db in
             try String.fetchAll(db, sql: "SELECT id FROM blocks")
         }
-        #expect(remaining == [project.id.uuidString])
+        #expect(Set(remaining) == [store.defaultAreaID.uuidString, project.id.uuidString])
     }
 
     @Test func aCreatedCalendarBlockIsAChildAndUndoRemovesIt() throws {

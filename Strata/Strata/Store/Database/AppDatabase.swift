@@ -50,6 +50,18 @@ nonisolated struct AppDatabase {
         }
     }
 
+    /// Other projects: the constant area every project without a chosen area lives in.
+    func defaultAreaID() throws -> UUID {
+        try dbQueue.read { db in
+            let value = try String.fetchOne(
+                db, sql: "SELECT value FROM settings WHERE key = 'default_area'")
+            guard let value, let uuid = UUID(uuidString: value) else {
+                throw DatabaseError(message: "settings.default_area is missing or not a UUID")
+            }
+            return uuid
+        }
+    }
+
     // MARK: - Migrations
 
     static let migrator: DatabaseMigrator = {
@@ -96,6 +108,29 @@ nonisolated struct AppDatabase {
                     "owner_id", UUID().uuidString,
                     "home_zone", TimeZone.current.identifier,
                 ])
+        }
+
+        // Written in SQL rather than through `BlockRecord`, so later changes to the Swift types can't alter it.
+        migrator.registerMigration("areas") { db in
+            let areaID = UUID().uuidString
+            let ownerID = try String.fetchOne(db, sql: "SELECT value FROM settings WHERE key = 'owner_id'")
+            let now = BlockRecord.epochMilliseconds(Date())
+
+            try db.execute(sql: """
+                INSERT INTO blocks (id, owner_id, type, parent_id, children, content, updated_at)
+                VALUES (?, ?, 'area', NULL,
+                        (SELECT COALESCE(json_group_array(id), '[]') FROM
+                            (SELECT id FROM blocks WHERE type = 'project' AND parent_id IS NULL ORDER BY rowid)),
+                        '{"title":"Other projects"}', ?)
+                """, arguments: [areaID, ownerID, now])
+
+            try db.execute(
+                sql: "UPDATE blocks SET parent_id = ?, updated_at = ? WHERE type = 'project' AND parent_id IS NULL",
+                arguments: [areaID, now])
+
+            try db.execute(
+                sql: "INSERT INTO settings (key, value) VALUES ('default_area', ?)",
+                arguments: [areaID])
         }
 
         return migrator

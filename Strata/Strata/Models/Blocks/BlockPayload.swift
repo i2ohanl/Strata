@@ -14,6 +14,7 @@ nonisolated enum BlockPayload: Hashable, Sendable {
     case text(TextContent)
     case header2(Header2Content)
     case project(ProjectContent)
+    case area(AreaContent)
 
     var type: BlockType {
         switch self {
@@ -25,6 +26,7 @@ nonisolated enum BlockPayload: Hashable, Sendable {
         case .text: .text
         case .header2: .header2
         case .project: .project
+        case .area: .area
         }
     }
 }
