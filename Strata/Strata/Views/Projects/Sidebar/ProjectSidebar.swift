@@ -84,7 +84,7 @@ struct ProjectSidebar: View {
             isRenaming: Binding(
                 get: { renamingAreaID == area.id },
                 set: { renamingAreaID = $0 ? area.id : nil }),
-            onToggle: { perform { try store.setCollapsed(isExpanded, areaID: area.id) } },
+            onToggle: { withAnimation(.snappy) { perform { try store.setCollapsed(isExpanded, areaID: area.id) } } },
             onRename: { name in perform { try store.renameArea(id: area.id, title: name) } },
             onDelete: { areaPendingDelete = area })
 
