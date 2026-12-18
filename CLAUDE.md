@@ -92,6 +92,11 @@ Purpose: Contains current feature queues. Updated whenever a new feature is thou
 Read/write when: Working on a new feature or when the requirement for a feature comes up and needs to be added to the backlog
 File location: @agentDocs/TODO.md
 
+### Feature plans
+Purpose: One file per feature in development, holding its settled decisions, open questions and the rules to update when it lands. TODO stays a lean list of features; its item for a feature in development points to the plan instead of describing it
+Read/write when: Planning or building a feature. Create the plan when a feature's design starts, and point to it from every TODO mention until the feature is built
+File location: plans/ (repo root)
+
 ### Database design
 Purpose: Documentation of DB design, tables, rows etc
 Read when: Working on anything manipulating data which does not have an existing DB layer method or to understand how the DB functions work.
