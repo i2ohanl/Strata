@@ -2,7 +2,9 @@
 
 Status: in development (started 2026-12-19, ahead of the cut-bar indicator and crossing off days).
 
-Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Models/Blocks/ContainerBlocks/`.
+Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Models/Blocks/ContainerBlocks/`. Sidebar step done the same day: area rows, collapse, "+ New" menu, inline naming, right-click Rename/Delete.
+
+Next: Area menu in the New Project dialog and project header, then sidebar drag, then the month filter checkbox.
 
 ## What it is
 
@@ -27,6 +29,10 @@ Earlier (2026-11-18):
 - **Sidebar**: each area collapses, projects indented under it. Collapsed state is remembered across launches.
 - **Order**: projects in an area follow the area's `children`. Areas are top-level, so their order is a settings key. Both are draggable in this version. The agent is not meant to reorder the sidebar, so order living in settings costs it nothing.
 - **Month filter**: each area has a checkbox that ticks or unticks all its projects; each project can still be ticked on its own. The area's tick is derived from its projects (all, none, some), not stored.
+- **Sidebar look** (revised 2026-12-19, replacing native section headers): an area is a row laid out like a project row, with a disclosure chevron where the colour bar goes. Its projects are indented so their colour bars sit under the area's name. Clicking anywhere on the row toggles it; later, once the area page exists, the click may open the page and only the chevron toggle.
+- **Naming**: inline in the sidebar. New Area adds a header whose name is ready to type; Rename makes the name editable in place. Return saves, Escape cancels; a blank name isn't saved.
+- **Buttons**: the sidebar's bottom button becomes a "+" menu with New Project and New Area.
+- **Deleting an empty area** asks for confirmation first, like deleting a project.
 - **Settings keys**: `default_area`, the area order, and the collapsed groups. Hidden projects stay in `calendar_hidden_projects`.
 
 ## Rules to update when built
@@ -36,6 +42,8 @@ Earlier (2026-11-18):
 - `agentDocs/DATABASE_DESIGN.md`: the new settings keys and the migration that creates Other projects.
 
 ## Open
+
+- **Nested areas**: wanted (2026-12-19), reversing "two levels only". Its own step, after the Area menus and drag. Settle then: how deep, whether an area holds projects and areas side by side, and where New Area puts the new one. The row look was chosen partly so rows can indent.
 
 - v2 sync: each device's migration would create its own Other projects with a different id. Settle with sync (for example a fixed, well-known id), alongside `owner_id`.
 - Later, settle with the author: turning Run Club and Strata To-Dos into areas once, or a lasting "Convert to area" action.

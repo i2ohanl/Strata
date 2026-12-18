@@ -7,12 +7,17 @@ import Foundation
 import GRDB
 import Observation
 
-/// Sidebar order is still `ORDER BY rowid`, across every area.
+/// `projects` is in sidebar order: area by area (`areas`), each area's projects in its `children` order.
 @Observable
 final class ProjectStore {
     let database: AppDatabase
 
     private(set) var projects: [Block] = []
+
+    /// User areas in their stored order, then Other projects.
+    internal(set) var areas: [Block] = []
+
+    internal(set) var collapsedAreaIDs: Set<UUID> = []
 
     private(set) var hiddenCalendarProjectIDs: Set<UUID> = []
 
@@ -21,7 +26,7 @@ final class ProjectStore {
 
     let blocks: BlockStore
 
-    private let ownerID: UUID
+    let ownerID: UUID
 
     let defaultAreaID: UUID
 
@@ -41,35 +46,27 @@ final class ProjectStore {
 
     /// Nothing archives an area yet, so the project's own `archived_at` is the whole archive walk.
     func load() throws {
-        projects = try database.dbQueue.read { db in
-            try BlockRecord
-                .fetchAll(db, sql: """
-                    SELECT * FROM blocks
-                    WHERE type = ?
-                      AND archived_at IS NULL
-                    ORDER BY rowid
-                    """, arguments: [BlockType.project.rawValue])
-                .map { try $0.block() }
-        }
-        hiddenCalendarProjectIDs = try database.dbQueue.read { db in
-            let stored = try String.fetchOne(
-                db, sql: "SELECT value FROM settings WHERE key = ?", arguments: [Self.hiddenCalendarProjectsKey])
-            let ids = try stored.map { try JSONDecoder().decode([UUID].self, from: Data($0.utf8)) } ?? []
-            return Set(ids)
-        }
-        lastUsedProjectID = try database.dbQueue.read { db in
-            try String.fetchOne(
-                db, sql: "SELECT value FROM settings WHERE key = ?", arguments: [Self.lastUsedProjectKey])
-                .flatMap(UUID.init(uuidString:))
+        try database.dbQueue.read { db in
+            func fetch(_ type: BlockType) throws -> [Block] {
+                try BlockRecord
+                    .fetchAll(db, sql: """
+                        SELECT * FROM blocks
+                        WHERE type = ? AND archived_at IS NULL
+                        ORDER BY rowid
+                        """, arguments: [type.rawValue])
+                    .map { try $0.block() }
+            }
+            areas = Self.sidebarOrder(
+                try fetch(.area), stored: try db.settingIDs(Self.areaOrderKey), defaultAreaID: defaultAreaID)
+            projects = Self.projectsInAreaOrder(try fetch(.project), areas: areas)
+            collapsedAreaIDs = Set(try db.settingIDs(Self.collapsedAreasKey))
+            hiddenCalendarProjectIDs = Set(try db.settingIDs(Self.hiddenCalendarProjectsKey))
+            lastUsedProjectID = try db.setting(Self.lastUsedProjectKey).flatMap(UUID.init(uuidString:))
         }
     }
 
     func setLastUsedProject(_ id: UUID) throws {
-        try database.dbQueue.write { db in
-            try db.execute(
-                sql: "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
-                arguments: [Self.lastUsedProjectKey, id.uuidString])
-        }
+        try database.dbQueue.write { db in try db.setSetting(Self.lastUsedProjectKey, id.uuidString) }
         lastUsedProjectID = id
     }
 
@@ -86,12 +83,7 @@ final class ProjectStore {
         if shown { hidden.remove(projectID) } else { hidden.insert(projectID) }
         let kept = projects.map(\.id).filter(hidden.contains)
 
-        let json = String(decoding: try JSONEncoder().encode(kept), as: UTF8.self)
-        try database.dbQueue.write { db in
-            try db.execute(
-                sql: "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
-                arguments: [Self.hiddenCalendarProjectsKey, json])
-        }
+        try database.dbQueue.write { db in try db.setSettingIDs(Self.hiddenCalendarProjectsKey, kept) }
         hiddenCalendarProjectIDs = Set(kept)
     }
 
@@ -109,11 +101,12 @@ final class ProjectStore {
             updatedAt: .nowForStorage)
 
         let record = try BlockRecord(project)
-        try database.dbQueue.write { db in
+        let area = try database.dbQueue.write { db in
             try record.insert(db)
-            try Self.editChildren(of: defaultAreaID, in: db, at: project.updatedAt) { $0.append(project.id) }
+            return try Self.editChildren(of: defaultAreaID, in: db, at: project.updatedAt) { $0.append(project.id) }
         }
 
+        replaceArea(area)
         projects.append(project)
         return project
     }
@@ -140,23 +133,21 @@ final class ProjectStore {
         guard let areaID = projects.first(where: { $0.id == id })?.parentID else {
             throw ProjectStoreError.notFound(id)
         }
-        try database.dbQueue.write { db in
+        let area = try database.dbQueue.write { db in
             try db.deleteSubtree(rootedAt: id)
-            try Self.editChildren(of: areaID, in: db, at: .nowForStorage) { $0.removeAll { $0 == id } }
+            return try Self.editChildren(of: areaID, in: db, at: .nowForStorage) { $0.removeAll { $0 == id } }
         }
+        replaceArea(area)
 
         // Project-level changes can't be undone, and entries for blocks in this project would have nowhere to go back to.
         blocks.journal.clear()
         projects.removeAll { $0.id == id }
     }
 
-    private static let hiddenCalendarProjectsKey = "calendar_hidden_projects"
-    private static let lastUsedProjectKey = "last_used_project"
-
     /// An area's `children` and its projects' `parent_id` change in the same transaction (§5 invariant 1).
     private static func editChildren(
         of areaID: UUID, in db: Database, at date: Date, _ change: (inout [UUID]) -> Void
-    ) throws {
+    ) throws -> Block {
         guard let record = try BlockRecord.fetchOne(db, key: areaID.uuidString) else {
             throw ProjectStoreError.notFound(areaID)
         }
@@ -164,13 +155,29 @@ final class ProjectStore {
         change(&area.children)
         area.updatedAt = date
         try BlockRecord(area).update(db)
+        return area
     }
+
+    static let areaOrderKey = "sidebar_area_order"
+    static let collapsedAreasKey = "sidebar_collapsed_areas"
+    private static let hiddenCalendarProjectsKey = "calendar_hidden_projects"
+    private static let lastUsedProjectKey = "last_used_project"
 
     private static func projectContent(title: String, color: ColorPalette, description: String) -> ProjectContent {
         ProjectContent(title: title.trimmed, color: color.hex, description: description.trimmedOrNil)
     }
 }
 
-nonisolated enum ProjectStoreError: Error, Equatable {
+nonisolated enum ProjectStoreError: LocalizedError, Equatable {
     case notFound(UUID)
+    case areaNotEmpty(UUID)
+    case defaultAreaIsFixed
+
+    var errorDescription: String? {
+        switch self {
+        case .notFound: "This item no longer exists."
+        case .areaNotEmpty: "Move this area's projects out before deleting it."
+        case .defaultAreaIsFixed: "Other projects can't be renamed or deleted."
+        }
+    }
 }

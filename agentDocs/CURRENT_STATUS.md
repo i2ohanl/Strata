@@ -9,6 +9,14 @@ What is built and working on `main`, by feature.
 - `ProjectStore` for projects
 - `area` block type (Container group, `title` only) and the `areas` migration: one constant "Other projects" area holds every project, its id in `settings.default_area`; new projects go into it and a deleted one leaves its `children`. Nothing in the UI shows areas yet
 
+## Areas (in progress, plan in `plans/AREAS.md`)
+- Sidebar groups projects by area. An area is a row like a project row (`AreaRow`), with a chevron in place of the colour bar; clicking the row collapses or opens it; projects are indented under it. Area rows are never selected. Collapsed state remembered (`settings.sidebar_collapsed_areas`)
+- Order: user areas in `settings.sidebar_area_order`, then Other projects, hidden while empty; projects follow their area's `children`
+- The sidebar's bottom button is a "+ New" menu: New Project, New Area
+- New Area and Rename edit the name inline (`AreaNameField`): Return or leaving the field saves, Escape cancels (caught on key press, since Escape otherwise ends editing and saves), a blank name isn't saved
+- Right-click a user area for Rename and Delete…; Delete is greyed out while it holds projects and asks for confirmation; Other projects has no menu
+- Area operations in `ProjectStore+Areas.swift`
+
 ## Projects
 - Sidebar list, in insertion order (`ORDER BY rowid`)
 - Sidebar marks each project with a thin colour bar, like the header's
