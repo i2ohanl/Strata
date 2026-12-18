@@ -111,6 +111,54 @@ struct ProjectStoreAreasTests {
         #expect(store.projects(in: try #require(store.areas.first)).map(\.id) == [second.id, first.id])
     }
 
+    @Test func movingAProjectRewritesBothAreasAndOpensTheTarget() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+        let area = try #require(try store.createArea(title: "Health"))
+        let first = try store.createProject(title: "First", color: .mint, description: "")
+        let second = try store.createProject(title: "Second", color: .mint, description: "")
+        try store.setCollapsed(true, areaID: area.id)
+
+        try store.moveProject(id: second.id, toArea: area.id, at: 0)
+        try store.moveProject(id: first.id, toArea: area.id, at: 0)
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.areas.map(\.children) == [[first.id, second.id], []])
+        #expect(reloaded.projects.map(\.parentID) == [area.id, area.id])
+        #expect(reloaded.collapsedAreaIDs.isEmpty)
+        #expect(store.projects.map(\.id) == [first.id, second.id])
+    }
+
+    @Test func reorderingInsideAnAreaKeepsEveryProjectOnce() throws {
+        let store = try ProjectStore(database: try AppDatabase.inMemory())
+        try store.load()
+        let a = try store.createProject(title: "A", color: .mint, description: "")
+        let b = try store.createProject(title: "B", color: .mint, description: "")
+        let c = try store.createProject(title: "C", color: .mint, description: "")
+
+        try store.moveProject(id: a.id, toArea: store.defaultAreaID, at: 2)
+
+        #expect(store.defaultArea?.children == [b.id, c.id, a.id])
+        #expect(store.projects.map(\.id) == [b.id, c.id, a.id])
+    }
+
+    @Test func movingAnAreaKeepsOtherProjectsLast() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+        let health = try #require(try store.createArea(title: "Health"))
+        let uni = try #require(try store.createArea(title: "Uni"))
+
+        try store.moveArea(id: health.id, to: 5)
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.areas.map(\.id) == [uni.id, health.id, store.defaultAreaID])
+        #expect(throws: ProjectStoreError.defaultAreaIsFixed) { try store.moveArea(id: store.defaultAreaID, to: 0) }
+    }
+
     @Test func anAreaMissingFromTheStoredOrderFollowsInRowidOrder() {
         let owner = UUID()
         let defaultArea = Block(ownerID: owner, payload: .area(AreaContent(title: "Other projects")), updatedAt: Date())

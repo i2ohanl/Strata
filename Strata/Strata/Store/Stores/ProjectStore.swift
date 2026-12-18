@@ -12,7 +12,7 @@ import Observation
 final class ProjectStore {
     let database: AppDatabase
 
-    private(set) var projects: [Block] = []
+    internal(set) var projects: [Block] = []
 
     /// User areas in their stored order, then Other projects.
     internal(set) var areas: [Block] = []
@@ -145,7 +145,7 @@ final class ProjectStore {
     }
 
     /// An area's `children` and its projects' `parent_id` change in the same transaction (§5 invariant 1).
-    private static func editChildren(
+    static func editChildren(
         of areaID: UUID, in db: Database, at date: Date, _ change: (inout [UUID]) -> Void
     ) throws -> Block {
         guard let record = try BlockRecord.fetchOne(db, key: areaID.uuidString) else {

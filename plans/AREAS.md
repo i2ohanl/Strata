@@ -4,7 +4,9 @@ Status: in development (started 2026-12-19, ahead of the cut-bar indicator and c
 
 Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Models/Blocks/ContainerBlocks/`. Sidebar step done the same day: area rows, collapse, "+ New" menu, inline naming, right-click Rename/Delete.
 
-Next: Area menu in the New Project dialog and project header, then sidebar drag, then the month filter checkbox.
+Sidebar drag done the same day (`SidebarRows` in `Models/Sidebar/`, `moveProject` and `moveArea` in `ProjectStore+Areas.swift`).
+
+Next: the Area menus in the New Project dialog and project header, then the month filter checkbox.
 
 ## What it is
 
@@ -33,6 +35,7 @@ Earlier (2026-11-18):
 - **Naming**: inline in the sidebar. New Area adds a header whose name is ready to type; Rename makes the name editable in place. Return saves, Escape cancels; a blank name isn't saved.
 - **Buttons**: the sidebar's bottom button becomes a "+" menu with New Project and New Area.
 - **Deleting an empty area** asks for confirmation first, like deleting a project.
+- **Dragging in the sidebar** (settled 2026-12-19, built before the Area menus): a dropped row lands between rows, never on one. A project joins the area whose rows are just above where it's dropped; dropped just below a collapsed area's row, it becomes that area's last project and the area opens. An area drags as one block with its projects; dropped inside another area's projects, it snaps to just after that area. Other projects can't be dragged and stays last. Moves aren't undoable, like other project-level changes.
 - **Settings keys**: `default_area`, the area order, and the collapsed groups. Hidden projects stay in `calendar_hidden_projects`.
 
 ## Rules to update when built

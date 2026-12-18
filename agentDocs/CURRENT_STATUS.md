@@ -15,7 +15,8 @@ What is built and working on `main`, by feature.
 - The sidebar's bottom button is a "+ New" menu: New Project, New Area
 - New Area and Rename edit the name inline (`AreaNameField`): Return or leaving the field saves, Escape cancels (caught on key press, since Escape otherwise ends editing and saves), a blank name isn't saved
 - Right-click a user area for Rename and Delete…; Delete is greyed out while it holds projects and asks for confirmation; Other projects has no menu
-- Area operations in `ProjectStore+Areas.swift`
+- Drag in the sidebar (`List` `onMove`): a project joins the area whose rows are just above the drop, at that spot; dropped just below a collapsed area it goes last and the area opens. An area drags with its projects and, dropped inside another area, lands just after it. Other projects and the New Area row can't be dragged. Not undoable. Drop logic is pure in `SidebarRows` (`Models/Sidebar/`)
+- Area operations in `ProjectStore+Areas.swift`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
 
 ## Projects
 - Sidebar list, in insertion order (`ORDER BY rowid`)

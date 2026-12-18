@@ -22,14 +22,13 @@ struct ProjectSidebar: View {
     var body: some View {
         VStack(spacing: 0) {
             List(selection: rowSelection) {
-                ForEach(shownAreas) { area in
-                    if area.id == store.defaultAreaID, newAreaSession != nil {
-                        newAreaRow
-                    }
-                    areaRows(area)
+                let rows = sidebarRows
+                ForEach(rows.rows) { row in
+                    rowView(row)
                 }
-                if newAreaSession != nil, store.defaultArea.map(shownAreas.contains) != true {
-                    newAreaRow
+                .onMove { source, destination in
+                    guard let first = source.first, let move = rows.move(from: first, to: destination) else { return }
+                    withAnimation(.snappy) { perform { try apply(move) } }
                 }
 
                 if let errorMessage {
@@ -68,15 +67,53 @@ struct ProjectSidebar: View {
         }
     }
 
-    /// Other projects is hidden while it holds nothing.
-    private var shownAreas: [Block] {
-        store.areas.filter { $0.id != store.defaultAreaID || !$0.children.isEmpty }
+    private var sidebarRows: SidebarRows {
+        SidebarRows(
+            areas: store.areas.map { area in
+                SidebarRows.Area(
+                    id: area.id,
+                    projectIDs: store.projects(in: area).map(\.id),
+                    isCollapsed: store.collapsedAreaIDs.contains(area.id))
+            },
+            defaultAreaID: store.defaultAreaID,
+            newArea: newAreaSession)
     }
 
     @ViewBuilder
-    private func areaRows(_ area: Block) -> some View {
+    private func rowView(_ row: SidebarRows.Row) -> some View {
+        switch row {
+        case let .area(id):
+            if let area = store.areas.first(where: { $0.id == id }) {
+                // Not `.moveDisabled` for Other projects: that also refuses drops just above it, under an empty area.
+                // `SidebarRows` ignores a drag of Other projects instead.
+                areaRow(area)
+            }
+        case let .project(id, _):
+            if let project = store.projects.first(where: { $0.id == id }) {
+                ProjectRow(
+                    project: project,
+                    isShownOnCalendar: mode == .calendar ? shownOnCalendar(project.id) : nil)
+                    .padding(.leading, Self.projectIndent)
+                    .tag(project.id)
+            }
+        case .newArea:
+            newAreaRow
+                .moveDisabled(true)
+        }
+    }
+
+    private func apply(_ move: SidebarRows.Move) throws {
+        switch move {
+        case let .project(id, areaID, index):
+            try store.moveProject(id: id, toArea: areaID, at: index)
+        case let .area(id, index):
+            try store.moveArea(id: id, to: index)
+        }
+    }
+
+    private func areaRow(_ area: Block) -> some View {
         let isExpanded = !store.collapsedAreaIDs.contains(area.id)
-        AreaRow(
+        return AreaRow(
             title: areaTitle(area),
             isExpanded: isExpanded,
             isFixed: area.id == store.defaultAreaID,
@@ -87,16 +124,6 @@ struct ProjectSidebar: View {
             onToggle: { withAnimation(.snappy) { perform { try store.setCollapsed(isExpanded, areaID: area.id) } } },
             onRename: { name in perform { try store.renameArea(id: area.id, title: name) } },
             onDelete: { areaPendingDelete = area })
-
-        if isExpanded {
-            ForEach(store.projects(in: area)) { project in
-                ProjectRow(
-                    project: project,
-                    isShownOnCalendar: mode == .calendar ? shownOnCalendar(project.id) : nil)
-                    .padding(.leading, Self.projectIndent)
-                    .tag(project.id)
-            }
-        }
     }
 
     private var newAreaRow: some View {

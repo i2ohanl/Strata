@@ -74,6 +74,50 @@ extension ProjectStore {
         collapsedAreaIDs = ids
     }
 
+    /// `index` counts the target area's projects without the one being moved. Opens the target if collapsed.
+    func moveProject(id: UUID, toArea areaID: UUID, at index: Int) throws {
+        guard var project = projects.first(where: { $0.id == id }), let fromID = project.parentID else {
+            throw ProjectStoreError.notFound(id)
+        }
+        guard areas.contains(where: { $0.id == areaID }) else { throw ProjectStoreError.notFound(areaID) }
+        let now = Date.nowForStorage
+        project.parentID = areaID
+        project.updatedAt = now
+        let collapsed = collapsedAreaIDs.subtracting([areaID])
+
+        let record = try BlockRecord(project)
+        let (from, to) = try database.dbQueue.write { db in
+            let from = try Self.editChildren(of: fromID, in: db, at: now) { $0.removeAll { $0 == id } }
+            let to = try Self.editChildren(of: areaID, in: db, at: now) { children in
+                children.removeAll { $0 == id }
+                children.insert(id, at: min(max(index, 0), children.count))
+            }
+            try record.update(db)
+            try db.setSettingIDs(Self.collapsedAreasKey, areas.map(\.id).filter(collapsed.contains))
+            return (from, to)
+        }
+
+        replaceArea(from)
+        replaceArea(to)
+        collapsedAreaIDs = collapsed
+        projects = Self.projectsInAreaOrder(projects.map { $0.id == id ? project : $0 }, areas: areas)
+    }
+
+    /// `index` counts user areas without the one being moved; Other projects always stays last.
+    func moveArea(id: UUID, to index: Int) throws {
+        guard id != defaultAreaID else { throw ProjectStoreError.defaultAreaIsFixed }
+        guard areas.contains(where: { $0.id == id }) else { throw ProjectStoreError.notFound(id) }
+        var order = userAreaIDs.filter { $0 != id }
+        order.insert(id, at: min(max(index, 0), order.count))
+
+        try database.dbQueue.write { db in
+            try db.setSettingIDs(Self.areaOrderKey, order)
+        }
+
+        areas = Self.sidebarOrder(areas, stored: order, defaultAreaID: defaultAreaID)
+        projects = Self.projectsInAreaOrder(projects, areas: areas)
+    }
+
     func replaceArea(_ area: Block) {
         guard let index = areas.firstIndex(where: { $0.id == area.id }) else { return }
         areas[index] = area
