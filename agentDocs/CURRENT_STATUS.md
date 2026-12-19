@@ -130,6 +130,11 @@ What is built and working on `main`, by feature.
   - The popover points at the day the drag was let go on
   - Starts like a double-click on the first day (next half hour today, else 08:00) and ends at the same time on the last day (`CalendarItemDraft(on:through:)`)
   - Cloud keeps the range; Task, or an event made untimed, sits on the first day (untimed with the 30 min default)
+- Cmd-N (File ▸ New Item…) opens the same popover on today, with today's date and both times blank (`CalendarItemDraft(blankTimes:)`)
+  - Works from anywhere: a project page switches to Calendar, and another month jumps back to today's
+  - An event left blank is saved as untimed (30 min); one time alone, or blank times across several days, blocks Create with a message; a cloud needs both times
+  - Off while a dialog is open or with no projects. Replaces the system's New Window
+- Time fields are read as they are typed, in every item dialog, so a time still being edited counts when Create is clicked (`ClockTimeField`)
 
 ## Notifications
 - Events and tasks raise a system notification

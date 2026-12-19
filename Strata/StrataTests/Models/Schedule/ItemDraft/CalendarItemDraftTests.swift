@@ -17,13 +17,14 @@ struct CalendarItemDraftTests {
 
     /// 28 Sep 2026, `clock` in Melbourne.
     private func draft(_ type: CalendarItemDraft.ItemType = .event, at clock: String = "10:12",
-                       on day: String? = nil, through lastDay: String? = nil) -> CalendarItemDraft {
+                       on day: String? = nil, through lastDay: String? = nil,
+                       blankTimes: Bool = false) -> CalendarItemDraft {
         let parts = clock.split(separator: ":").map { Int($0)! }
         let now = Calendar(identifier: .gregorian).date(
             from: DateComponents(timeZone: melbourne, year: 2026, month: 9, day: 28,
                                  hour: parts[0], minute: parts[1]))!
         return CalendarItemDraft(type: type, projectID: project, on: day.map(date), through: lastDay.map(date),
-                                 now: now, in: melbourne)
+                                 blankTimes: blankTimes, now: now, in: melbourne)
     }
 
     // MARK: - Defaults
@@ -110,6 +111,65 @@ struct CalendarItemDraftTests {
         }
         #expect(startDate == date("2026-10-06"))
         #expect(minutes == CalendarItemDraft.defaultUntimedMinutes)
+    }
+
+    // MARK: - Blank times
+
+    @Test func blankTimesKeepTodaysDateEvenLateInTheDay() {
+        let draft = draft(at: "23:45", blankTimes: true)
+        #expect(draft.startDate == date("2026-09-28"))
+        #expect(draft.endDate == date("2026-09-28"))
+        #expect(draft.startTime == nil)
+        #expect(draft.endTime == nil)
+        #expect(draft.endError == nil)
+    }
+
+    @Test func anEventLeftBlankIsSavedAsUntimed() {
+        var draft = draft(blankTimes: true)
+        draft.title = "Call bank"
+        #expect(draft.payload(projectColor: nil) == .event(
+            .unplaced(startDate: date("2026-09-28"), durationMinutes: 30), EventContent(title: "Call bank")))
+    }
+
+    @Test func oneTimeWithoutTheOtherIsAnError() {
+        var draft = draft(blankTimes: true)
+        draft.title = "Call bank"
+        draft.moveStart(time: time("09:00"))
+        #expect(draft.endError == "Add an end time.")
+        #expect(!draft.isValid)
+
+        draft.endTime = time("10:00")
+        #expect(draft.isValid)
+        #expect(draft.spanLabel == "1h")
+
+        draft.startTime = nil
+        #expect(draft.endError == "Add a start time.")
+        #expect(!draft.isValid)
+    }
+
+    @Test func blankTimesCannotSpanSeveralDays() {
+        var draft = draft(blankTimes: true)
+        draft.title = "Hackathon"
+        draft.endDate = date("2026-09-30")
+        #expect(draft.endError != nil)
+        #expect(!draft.isValid)
+    }
+
+    @Test func aCloudNeedsBothTimes() {
+        var draft = draft(.cloud, blankTimes: true)
+        draft.title = "Study"
+        #expect(!draft.isValid)
+        #expect(draft.previewPayload(projectColor: nil) == nil)
+        draft.startTime = time("09:00")
+        draft.endTime = time("10:00")
+        #expect(draft.isValid)
+    }
+
+    @Test func movingABlankStartDateCarriesTheEndDate() {
+        var draft = draft(blankTimes: true)
+        draft.moveStart(date: date("2026-10-02"))
+        #expect(draft.endDate == date("2026-10-02"))
+        #expect(draft.endError == nil)
     }
 
     // MARK: - Moving the start

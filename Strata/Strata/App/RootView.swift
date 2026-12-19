@@ -78,6 +78,7 @@ struct RootView: View {
             .sharedBackgroundVisibility(.hidden)
         }
         .toolbar(removing: .title)
+        .focusedSceneValue(\.newItem, newItemAction)
         .onChange(of: selectedProjectID) { _, newID in
             if newID != nil { mode = .project }
         }
@@ -143,7 +144,7 @@ struct RootView: View {
         if let project = store.newItemProject {
             CalendarItemDialog(
                 projects: store.projects, initialProjectID: project.id, type: .event,
-                day: days.first, through: days.last,
+                day: days.first, through: days.last, blankTimes: days.hasBlankTimes,
                 presentation: .anchored,
                 calendarBlocks: { _ in [] },
                 onCancel: closeNewItem,
@@ -163,7 +164,8 @@ struct RootView: View {
     private var newItemPlaceholder: [Block] {
         let dragDraft = newItemDays.flatMap { days in
             store.newItemProject.map {
-                CalendarItemDraft(type: .event, projectID: $0.id, on: days.first, through: days.last)
+                CalendarItemDraft(type: .event, projectID: $0.id, on: days.first, through: days.last,
+                                  blankTimes: days.hasBlankTimes)
             }
         }
         guard let draft = newItemDraft ?? dragDraft,
@@ -181,6 +183,15 @@ struct RootView: View {
         } catch {
             editError = error.localizedDescription
         }
+    }
+
+    private var newItemAction: (() -> Void)? {
+        isShowingDialog || store.projects.isEmpty ? nil : { startNewItemToday() }
+    }
+
+    private func startNewItemToday() {
+        mode = .calendar
+        newItemDays = NewItemDays(on: CalendarDate(Date()), hasBlankTimes: true)
     }
 
     private func closeNewItem() {

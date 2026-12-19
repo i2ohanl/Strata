@@ -40,6 +40,7 @@ struct StrataApp: App {
                 .preferredColorScheme(.dark)
         }
         .commands {
+            NewItemCommands()
             UndoCommands()
             MonthViewCommands()
         }

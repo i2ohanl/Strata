@@ -39,7 +39,8 @@ struct CalendarItemDialog: View {
     private static let previewWidth: CGFloat = 260
 
     init(projects: [Block], initialProjectID: UUID, type: CalendarItemDraft.ItemType = .task,
-         day: CalendarDate? = nil, through lastDay: CalendarDate? = nil, editing: Block? = nil, presentation: Presentation = .centered,
+         day: CalendarDate? = nil, through lastDay: CalendarDate? = nil, blankTimes: Bool = false,
+         editing: Block? = nil, presentation: Presentation = .centered,
          calendarBlocks: @escaping (_ projectID: UUID) -> [Block],
          onCancel: @escaping () -> Void,
          onSave: @escaping (_ payload: BlockPayload, _ projectID: UUID) throws -> Void,
@@ -54,7 +55,8 @@ struct CalendarItemDialog: View {
         self.presentation = presentation
         self.onDraftChange = onDraftChange
         _draft = State(initialValue: editing.flatMap { CalendarItemDraft(editing: $0) }
-            ?? CalendarItemDraft(type: type, projectID: initialProjectID, on: day, through: lastDay))
+            ?? CalendarItemDraft(type: type, projectID: initialProjectID, on: day, through: lastDay,
+                                 blankTimes: blankTimes))
     }
 
     private func shownBlocks(_ projectID: UUID) -> [Block] {
@@ -275,7 +277,10 @@ struct CalendarItemDialog: View {
                                                 set: { draft.moveStart(date: $0) }),
                                   width: dateWidth)
                 ClockTimeField(time: Binding(get: { draft.startTime },
-                                             set: { if let new = $0 { draft.moveStart(time: new) } }))
+                                             set: { new in
+                                                 if let new { draft.moveStart(time: new) } else { draft.startTime = nil }
+                                             }),
+                               isOptional: draft.allowsBlankTimes)
                 if !isCentered { timeNote(EmptyView()) }
             }
         }
@@ -283,8 +288,7 @@ struct CalendarItemDialog: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     CalendarDateField(date: $draft.endDate, width: dateWidth)
-                    ClockTimeField(time: Binding(get: { draft.endTime },
-                                                 set: { if let new = $0 { draft.endTime = new } }))
+                    ClockTimeField(time: $draft.endTime, isOptional: draft.allowsBlankTimes)
                     if let span = draft.spanLabel {
                         timeNote(Text(span).foregroundStyle(.secondary))
                     } else if !isCentered {

@@ -35,9 +35,11 @@ nonisolated struct CalendarItemDraft: Equatable {
 
     /// Event only; a cloud is always placed, so this is ignored for one.
     var isTimed = true
-    var startTime: ClockTime
+    /// Blank only when `allowsBlankTimes`; an event left blank is saved as untimed.
+    var startTime: ClockTime?
     var endDate: CalendarDate
-    var endTime: ClockTime
+    var endTime: ClockTime?
+    let allowsBlankTimes: Bool
     var durationText = ""
     var location = ""
     /// Kept from the item being edited; new items use the current zone.
@@ -46,11 +48,18 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// Today starts at the next half hour; any other `day` at 08:00.
     /// Through a later `lastDay`, it ends at the same time on that day, otherwise an hour on.
     init(type: ItemType = .task, projectID: UUID, on day: CalendarDate? = nil, through lastDay: CalendarDate? = nil,
-         now: Date = Date(), in timeZone: TimeZone = .current) {
+         blankTimes: Bool = false, now: Date = Date(), in timeZone: TimeZone = .current) {
         self.type = type
         self.projectID = projectID
+        allowsBlankTimes = blankTimes
 
         let today = CalendarDate(now, in: timeZone)
+        if blankTimes {
+            startDate = day ?? today
+            endDate = lastDay ?? startDate
+            return
+        }
+
         let start: Int
         if let day, day != today {
             start = day.minutesSinceEpoch(at: Self.otherDayStart)
@@ -132,19 +141,27 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// Carries the end along, so the length is unchanged.
     mutating func moveStart(date: CalendarDate? = nil, time: ClockTime? = nil) {
         let span = spanMinutes
+        let daysMoved = date?.days(since: startDate) ?? 0
         startDate = date ?? startDate
         startTime = time ?? startTime
-        (endDate, endTime) = CalendarDate.dateAndTime(atMinutesSinceEpoch: startDate.minutesSinceEpoch(at: startTime) + span)
+        if let span, let startTime {
+            (endDate, endTime) = CalendarDate.dateAndTime(
+                atMinutesSinceEpoch: startDate.minutesSinceEpoch(at: startTime) + span)
+        } else {
+            endDate = endDate.adding(days: daysMoved)
+        }
     }
 
     // MARK: - Validity
 
-    var spanMinutes: Int {
-        endDate.minutesSinceEpoch(at: endTime) - startDate.minutesSinceEpoch(at: startTime)
+    /// `nil` while either time is blank.
+    var spanMinutes: Int? {
+        guard let startTime, let endTime else { return nil }
+        return endDate.minutesSinceEpoch(at: endTime) - startDate.minutesSinceEpoch(at: startTime)
     }
 
     var spanLabel: String? {
-        spanMinutes > 0 ? Self.durationLabel(minutes: spanMinutes) : nil
+        spanMinutes.flatMap { $0 > 0 ? Self.durationLabel(minutes: $0) : nil }
     }
 
     var isPlacedSpan: Bool {
@@ -156,7 +173,11 @@ nonisolated struct CalendarItemDraft: Equatable {
     }
 
     var endError: String? {
-        isPlacedSpan && spanMinutes <= 0 ? "Must end after it starts." : nil
+        guard isPlacedSpan else { return nil }
+        if let spanMinutes { return spanMinutes <= 0 ? "Must end after it starts." : nil }
+        if startTime != nil { return "Add an end time." }
+        if endTime != nil { return "Add a start time." }
+        return endDate != startDate ? "Add times to span several days." : nil
     }
 
     var untimedDurationMinutes: Int? {
@@ -173,6 +194,7 @@ nonisolated struct CalendarItemDraft: Equatable {
     var isValid: Bool {
         !title.trimmed.isEmpty
             && endError == nil && durationError == nil
+            && !(type == .cloud && spanMinutes == nil)
     }
 
     // MARK: - The block
@@ -195,13 +217,16 @@ nonisolated struct CalendarItemDraft: Equatable {
             return .task(time, TaskContent(title: title, color: own, description: notes))
 
         case .event:
-            let time: EventTime = isTimed
-                ? .placed(startDate: startDate, startTime: startTime,
-                          endDate: endDate, endTime: endTime, timezone: timeZone)
-                : .unplaced(startDate: startDate, durationMinutes: untimedDurationMinutes ?? Self.defaultUntimedMinutes)
+            let time: EventTime = if isTimed, let startTime, let endTime {
+                .placed(startDate: startDate, startTime: startTime,
+                        endDate: endDate, endTime: endTime, timezone: timeZone)
+            } else {
+                .unplaced(startDate: startDate, durationMinutes: untimedDurationMinutes ?? Self.defaultUntimedMinutes)
+            }
             return .event(time, EventContent(title: title, color: own, description: notes, location: location))
 
         case .cloud:
+            guard let startTime, let endTime else { return nil }
             let time = CloudTime(startDate: startDate, startTime: startTime,
                                  endDate: endDate, endTime: endTime, timezone: timeZone)
             return .cloud(time, CloudContent(title: title, color: own ?? projectColor,
@@ -214,7 +239,7 @@ nonisolated struct CalendarItemDraft: Equatable {
     static let maxCalendarPreviewDays = 31
 
     var previewDays: [CalendarDate] {
-        guard isPlacedSpan, spanMinutes > 0 else { return [startDate] }
+        guard isPlacedSpan, let endTime, let spanMinutes, spanMinutes > 0 else { return [startDate] }
         let days = CalendarPreviewLayout.days(from: startDate, to: endDate)
         // A span ending at midnight sharp doesn't touch its last day.
         let touched = endTime.minutesSinceMidnight == 0 ? Array(days.dropLast()) : days
