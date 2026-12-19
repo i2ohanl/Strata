@@ -98,22 +98,27 @@ final class ProjectStore {
     }
 
     /// A blank description is stored as `nil` (absent), as unset fields are elsewhere (§4).
+    /// With no area chosen it goes into Other projects. A new area is saved in the same transaction.
     @discardableResult
-    func createProject(title: String, color: ColorPalette, description: String) throws -> Block {
+    func createProject(title: String, color: ColorPalette, description: String,
+                       in choice: AreaChoice? = nil) throws -> Block {
+        let target = try resolveArea(choice ?? .existing(defaultAreaID))
         let project = Block(
             ownerID: ownerID,
-            parentID: defaultAreaID,
+            parentID: target.id,
             payload: .project(Self.projectContent(title: title, color: color, description: description)),
             updatedAt: .nowForStorage)
 
         let record = try BlockRecord(project)
         let area = try database.dbQueue.write { db in
+            try prepare(target, db)
             try record.insert(db)
-            return try Self.editChildren(of: defaultAreaID, in: db, at: project.updatedAt) { $0.append(project.id) }
+            return try Self.editChildren(of: target.id, in: db, at: project.updatedAt) { $0.append(project.id) }
         }
 
+        adopt(target)
         replaceArea(area)
-        projects.append(project)
+        projects = Self.projectsInAreaOrder(projects + [project], areas: areas)
         return project
     }
 
@@ -177,12 +182,14 @@ final class ProjectStore {
 nonisolated enum ProjectStoreError: LocalizedError, Equatable {
     case notFound(UUID)
     case areaNotEmpty(UUID)
+    case areaNeedsName
     case defaultAreaIsFixed
 
     var errorDescription: String? {
         switch self {
         case .notFound: "This item no longer exists."
         case .areaNotEmpty: "Move this area's projects out before deleting it."
+        case .areaNeedsName: "Give the new area a name."
         case .defaultAreaIsFixed: "Other projects can't be renamed or deleted."
         }
     }

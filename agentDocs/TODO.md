@@ -11,9 +11,15 @@ Items are sorted in phase order. Within phases, items are maintained in priority
 ## Bugs
 Known bugs, whatever the phase. Ranked by severity, worst first: losing data, then failing silently, then looking wrong. Add every new bug found here.
 
-1. Bug: Crowded Calendar preview
+1. Bug: Invalid text in a time field overwrites the time
+    - Description: `ClockTimeField` saves each valid prefix as it is typed, so text that ends up invalid keeps the last prefix instead of going back to the original time. Editing a 17:00 task and typing "7pm" saves 07:00; "25:00" saves 02:00. Affects every item dialog. Remember the time when the field gains focus and restore it if the final text isn't a time, Create and Save included. Found in code review 2026-12-19, not reproduced in the app
+2. Bug: Typing a start time after the end time moves the end hours later
+    - Description: In the Cmd-N popover, with Ends at 15:00, typing 14:00 in Starts reads "1" as 01:00 first, then `CalendarItemDraft.moveStart` keeps that 14h length and the end becomes 04:00 the next day. The same happens when a start is cleared with Backspace and retyped. Move the end only once the start is committed, or keep the length from when the field gained focus. Add a test that types the start digit by digit. Found in code review 2026-12-19, not reproduced in the app
+3. Bug: A new area's name can be lost on leaving the project page
+    - Description: `AreaNameField` in the project header saves on Return or when focus leaves, but may not when the page itself goes away first (Cmd-N, or Calendar in the toolbar, while typing), so no area is created and the project doesn't move. Confirm in the app first, since it depends on SwiftUI's focus handling; if real, save from the field's `onDisappear` too. Found in code review 2026-12-19
+4. Bug: Crowded Calendar preview
     - Description: Side-by-side blocks compress text to "..."
-2. Bug: Month view style toggle gives no feedback on an empty month
+5. Bug: Month view style toggle gives no feedback on an empty month
     - Description: With no calendar blocks showing, Cmd-T (Show Colours / Show Pills) changes nothing visible, so there's no sign it worked or which view is on. Seen 2026-12-04. Settle together with how the colour view is toggled in the UI (Day overview item)
 
 ## Phase v0
@@ -37,6 +43,8 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Description: Being rethought: untitled background, named only on hover
 1. Feature: Title on a month bar that wraps into the next week
     - Description: `MonthItemPill` blanks the title when `continuesFromPrevious`, so the continued bar has none
+1. Feature: Rework and rethink the project page
+    - Description: Settle with the author what the page is for and what should change before designing anything. Do it before the notes page, which will share `ProjectPage`'s block editing
 1. Feature: Notes page for note block
     - Description: A page to edit notes. `ProjectPage` currently owns the block-editing actions (`setText`, `toggleDone`, `changeType`, `split`, `insert`, `merge`, `deleteBlock`, `move`), the state behind them (`contentBlocks`, `editError`, `caretRequest`, `saveFlusher`, `releaseFocusToken`), and the undo flow (`pageUndo`, `undoOrRedo`, `performUndoStep`). Only `insert` and `move` (which name `project.id`) and the `calendarBlocks` reload in `performUndoStep` are project-specific. A `note` opens as its own page (§4) and needs all the rest, so **the step that builds the note page starts by extracting these into one model shared by `ProjectPage` and `NotePage`** — built around a parent block, so every edit still goes through `BlockStore`'s undo capture (§5 invariant 7). Don't copy the actions into `NotePage`. Settle first, with the author: whether opening a note from a project counts as leaving the page for undo (today the history is cleared when the project page is left), and whether undo may cross between the two pages. There is a `TODO` at `contentSide` in `ProjectPage.swift`; remove it when this is done. Not before — it is not a reason to churn `ProjectPage` now.
 

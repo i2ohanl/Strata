@@ -6,9 +6,11 @@ Built so far: the `area` type, the migration creating Other projects, and `Proje
 
 Sidebar drag done the same day (`SidebarRows` in `Models/Sidebar/`, `moveProject` and `moveArea` in `ProjectStore+Areas.swift`).
 
+Area menus in the New Project dialog and project header done the same day (`AreaMenuField`, `ProjectAreaMenu`, `AreaChoice`).
+
 Month filter checkbox done the same day (`CalendarFilterCheckbox`, `CalendarFilterState`).
 
-Next: the Area menus in the New Project dialog and project header.
+Next: nested areas (see Open).
 
 ## What it is
 
@@ -30,6 +32,7 @@ Earlier (2026-11-18):
 - **Creating an area**: a New Area button in the sidebar, and "New area…" in the Area menu.
 - **Managing an area**: right-click its sidebar row for Rename and Delete. Delete is blocked while it holds projects.
 - **Putting a project in an area**: an Area menu in the New Project dialog, an Area menu in the project header, and dragging in the sidebar. All three list Other projects, so a project can be moved there while the group is hidden.
+- **Area menu details** (settled 2026-12-19): in the header it is small grey text above the project name. "New area…" turns the menu into a name field in place. In the dialog a new area is saved only together with the project; in the header, Return creates it and moves the project in.
 - **Sidebar**: each area collapses, projects indented under it. Collapsed state is remembered across launches.
 - **Order**: projects in an area follow the area's `children`. Areas are top-level, so their order is a settings key. Both are draggable in this version. The agent is not meant to reorder the sidebar, so order living in settings costs it nothing.
 - **Month filter**: each area has a checkbox that ticks or unticks all its projects; each project can still be ticked on its own. The area's tick is derived from its projects (all, none, some), not stored. Partly ticked shows a dash, and clicking it ticks them all. An empty area has no checkbox. The checkbox shows only while its row is hovered (revised the same day: two kinds of checkbox in one column were hard to tell apart; an eye icon was tried and rejected).

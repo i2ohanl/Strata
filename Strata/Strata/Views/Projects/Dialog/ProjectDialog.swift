@@ -6,25 +6,32 @@
 import SwiftUI
 
 struct ProjectDialog: View {
+    let areas: [Block]
     var onCancel: () -> Void
-    var onCreate: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
+    var onCreate: (_ title: String, _ color: ColorPalette, _ description: String, _ area: AreaChoice) throws -> Void
 
     @State private var title: String
     @State private var description: String
     @State private var color: ColorPalette
+    @State private var areaID: UUID
+    @State private var newAreaName: String?
     @State private var error: String?
 
-    init(onCancel: @escaping () -> Void,
-         onCreate: @escaping (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void) {
+    init(areas: [Block], initialAreaID: UUID,
+         onCancel: @escaping () -> Void,
+         onCreate: @escaping (_ title: String, _ color: ColorPalette, _ description: String, _ area: AreaChoice) throws -> Void) {
+        self.areas = areas
         self.onCancel = onCancel
         self.onCreate = onCreate
         _title = State(initialValue: "")
         _description = State(initialValue: "")
         _color = State(initialValue: .defaultSwatch)
+        _areaID = State(initialValue: initialAreaID)
     }
 
     @FocusState private var isTitleFocused: Bool
     @FocusState private var isDescriptionFocused: Bool
+    @FocusState private var isNamingArea: Bool
 
     /// Keeps the description short enough to read as a subtitle.
     static let descriptionLimit = 200
@@ -62,6 +69,11 @@ struct ProjectDialog: View {
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
+                    fieldLabel("Area")
+                    AreaMenuField(areas: areas, selection: $areaID, newAreaName: $newAreaName, isNaming: $isNamingArea)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
                         fieldLabel("Description")
                         Text("optional")
@@ -95,7 +107,8 @@ struct ProjectDialog: View {
             HStack {
                 Spacer()
                 Button("Cancel", action: onCancel)
-                    .keyboardShortcut(.cancelAction)
+                    // While an area is being named, Escape only brings its menu back.
+                    .keyboardShortcut(isNamingArea ? nil : .cancelAction)
                     .buttonStyle(HoverButtonStyle())
                 Button("Create", action: create)
                     .keyboardShortcut(.defaultAction)
@@ -116,10 +129,15 @@ struct ProjectDialog: View {
             .foregroundStyle(.secondary)
     }
 
+    /// A new area left unnamed falls back to the one picked before it.
+    private var areaChoice: AreaChoice {
+        newAreaName?.trimmedOrNil.map(AreaChoice.new) ?? .existing(areaID)
+    }
+
     private func create() {
         guard canCreate else { return }
         do {
-            try onCreate(title, color, description)
+            try onCreate(title, color, description, areaChoice)
         } catch {
             self.error = "Couldn't create project: \(error.localizedDescription)"
         }

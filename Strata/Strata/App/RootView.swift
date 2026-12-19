@@ -90,6 +90,7 @@ struct RootView: View {
         .overlay {
             if isCreatingProject {
                 ProjectDialog(
+                    areas: store.areas, initialAreaID: store.defaultAreaID,
                     onCancel: { isCreatingProject = false },
                     onCreate: createProject)
             } else if isCreatingItem, let project = selectedProject {
@@ -124,10 +125,12 @@ struct RootView: View {
         if let project = selectedProject {
             ProjectPage(
                 project: project,
+                areas: store.areas,
                 allowsUndo: !isShowingDialog,
                 onSave: { title, color, description in
                     try store.updateProject(id: project.id, title: title, color: color, description: description)
                 },
+                onMove: { try store.moveProject(id: project.id, to: $0) },
                 onAddItem: { isCreatingItem = true },
                 onEditItem: { editingItem = $0 },
                 itemsRevision: itemsRevision,
@@ -246,8 +249,8 @@ struct RootView: View {
         }
     }
 
-    private func createProject(title: String, color: ColorPalette, description: String) throws {
-        let project = try store.createProject(title: title, color: color, description: description)
+    private func createProject(title: String, color: ColorPalette, description: String, area: AreaChoice) throws {
+        let project = try store.createProject(title: title, color: color, description: description, in: area)
         isCreatingProject = false
         selectedProjectID = project.id
     }

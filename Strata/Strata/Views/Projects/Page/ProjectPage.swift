@@ -9,9 +9,11 @@ struct ProjectPage: View {
     @Environment(BlockStore.self) private var blocks
 
     let project: Block
+    let areas: [Block]
     /// Off while a dialog is over the page, so Edit ▸ Undo and Redo reach the dialog's own fields.
     var allowsUndo = true
     var onSave: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
+    var onMove: (AreaChoice) throws -> Void
     var onAddItem: () -> Void
     var onEditItem: (Block) -> Void
     /// Bumped when an event, task or cloud changed, which leaves the project's `children` as they were.
@@ -40,10 +42,10 @@ struct ProjectPage: View {
     }
 
     var body: some View {
-        if case let .project(content) = project.payload {
+        if case let .project(content) = project.payload, let areaID = project.parentID {
             VStack(spacing: 0) {
-                ProjectHeader(content: content, updatedAt: project.updatedAt,
-                              isEditing: $isEditingHeader, onSave: onSave, onDelete: { isConfirmingDelete = true })
+                ProjectHeader(content: content, updatedAt: project.updatedAt, areas: areas, areaID: areaID,
+                              isEditing: $isEditingHeader, onSave: onSave, onMove: onMove, onDelete: { isConfirmingDelete = true })
                 Divider()
                 GeometryReader { geometry in
                     let widths = Self.allowedRailWidths(in: geometry.size.width)
@@ -290,7 +292,7 @@ private struct RailDivider: View {
 #if DEBUG
 #Preview {
     let store = ProjectStore.previewThesis()
-    return ProjectPage(project: store.projects[0], onSave: { _, _, _ in }, onAddItem: {}, onEditItem: { _ in }, onDelete: {})
+    return ProjectPage(project: store.projects[0], areas: store.areas, onSave: { _, _, _ in }, onMove: { _ in }, onAddItem: {}, onEditItem: { _ in }, onDelete: {})
         .environment(store.blocks)
         .frame(width: 900, height: 600)
 }

@@ -9,26 +9,34 @@ import SwiftUI
 struct ProjectHeader: View {
     let content: ProjectContent
     let updatedAt: Date
+    let areas: [Block]
+    let areaID: UUID
     /// True while a field has the caret, so Edit ▸ Undo goes to the field instead of the block history.
     @Binding var isEditing: Bool
     var onSave: (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void
+    var onMove: (AreaChoice) throws -> Void
     var onDelete: () -> Void
 
     private enum Field { case title, description }
 
     @State private var title: String
     @State private var description: String
+    @State private var isNamingArea = false
     @State private var saveError: String?
     @State private var pendingSave: Task<Void, Never>?
     @FocusState private var focus: Field?
 
-    init(content: ProjectContent, updatedAt: Date, isEditing: Binding<Bool>,
+    init(content: ProjectContent, updatedAt: Date, areas: [Block], areaID: UUID, isEditing: Binding<Bool>,
          onSave: @escaping (_ title: String, _ color: ColorPalette, _ description: String) throws -> Void,
+         onMove: @escaping (AreaChoice) throws -> Void,
          onDelete: @escaping () -> Void) {
         self.content = content
         self.updatedAt = updatedAt
+        self.areas = areas
+        self.areaID = areaID
         self._isEditing = isEditing
         self.onSave = onSave
+        self.onMove = onMove
         self.onDelete = onDelete
         _title = State(initialValue: content.title)
         _description = State(initialValue: content.description ?? "")
@@ -41,6 +49,9 @@ struct ProjectHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            ProjectAreaMenu(areas: areas, areaID: areaID, isNaming: $isNamingArea, onMove: move)
+                .padding(.leading, 23)
+
             HStack(spacing: 6) {
                 ProjectColorBar(color: color) { picked in
                     save(color: picked)
@@ -85,9 +96,10 @@ struct ProjectHeader: View {
         .padding(.top, 20)
         .padding(.bottom, 16)
         .onChange(of: focus) { old, new in
-            isEditing = new != nil
+            isEditing = new != nil || isNamingArea
             if old == .title, new != .title, title.trimmed.isEmpty { title = content.title }
         }
+        .onChange(of: isNamingArea) { _, naming in isEditing = naming || focus != nil }
         // Leaving the page mid-edit stores what was typed. A failure has nowhere to show,
         // and the page may be gone because it was deleted.
         .onDisappear {
@@ -132,6 +144,15 @@ struct ProjectHeader: View {
             saveError = nil
         } catch {
             saveError = "Couldn't save project: \(error.localizedDescription)"
+        }
+    }
+
+    private func move(to area: AreaChoice) {
+        do {
+            try onMove(area)
+            saveError = nil
+        } catch {
+            saveError = "Couldn't move project: \(error.localizedDescription)"
         }
     }
 

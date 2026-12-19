@@ -55,7 +55,7 @@ struct ProjectSidebar: View {
         }
         .onAppear(perform: load)
         .alert(
-            "Delete “\(areaPendingDelete.map(areaTitle) ?? "")”?",
+            "Delete “\(areaPendingDelete?.areaTitle ?? "")”?",
             isPresented: Binding(get: { areaPendingDelete != nil }, set: { if !$0 { areaPendingDelete = nil } })
         ) {
             Button("Delete", role: .destructive) {
@@ -115,7 +115,7 @@ struct ProjectSidebar: View {
         let isExpanded = !store.collapsedAreaIDs.contains(area.id)
         let projectIDs = store.projects(in: area).map(\.id)
         return AreaRow(
-            title: areaTitle(area),
+            title: area.areaTitle ?? "",
             isExpanded: isExpanded,
             isFixed: area.id == store.defaultAreaID,
             isEmpty: area.children.isEmpty,
@@ -144,11 +144,6 @@ struct ProjectSidebar: View {
 
     /// Puts a project's colour bar under its area's name.
     private static let projectIndent: CGFloat = 16
-
-    private func areaTitle(_ area: Block) -> String {
-        guard case let .area(content) = area.payload else { return "" }
-        return content.title
-    }
 
     private func perform(_ action: () throws -> Void) {
         do {

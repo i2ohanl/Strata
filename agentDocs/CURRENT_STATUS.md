@@ -7,7 +7,7 @@ What is built and working on `main`, by feature.
 - v1 migration (`blocks` and `settings`)
 - `BlockStore` for operations every block shares
 - `ProjectStore` for projects
-- `area` block type (Container group, `title` only) and the `areas` migration: one constant "Other projects" area holds every project, its id in `settings.default_area`; new projects go into it and a deleted one leaves its `children`. Nothing in the UI shows areas yet
+- `area` block type (Container group, `title` only) and the `areas` migration: one constant "Other projects" area holds every project, its id in `settings.default_area`; a new project goes into it unless another area is chosen, and a deleted one leaves its `children`
 
 ## Areas (in progress, plan in `plans/AREAS.md`)
 - Sidebar groups projects by area. An area is a row like a project row (`AreaRow`), with a chevron in place of the colour bar; clicking the row collapses or opens it; projects are indented under it. Area rows are never selected. Collapsed state remembered (`settings.sidebar_collapsed_areas`)
@@ -16,14 +16,18 @@ What is built and working on `main`, by feature.
 - New Area and Rename edit the name inline (`AreaNameField`): Return or leaving the field saves, Escape cancels (caught on key press, since Escape otherwise ends editing and saves), a blank name isn't saved
 - Right-click a user area for Rename and Delete…; Delete is greyed out while it holds projects and asks for confirmation; Other projects has no menu
 - Drag in the sidebar (`List` `onMove`): a project joins the area whose rows are just above the drop, at that spot; dropped just below a collapsed area it goes last and the area opens. An area drags with its projects and, dropped inside another area, lands just after it. Other projects and the New Area row can't be dragged. Not undoable. Drop logic is pure in `SidebarRows` (`Models/Sidebar/`)
+- Area menu in the New Project dialog (starts on Other projects) and in the project header, as small grey text above the title; both list every area, Other projects included, then "New area…"
+  - "New area…" turns the menu into a name field; Escape brings the menu back
+  - Dialog: the new area is saved in the same transaction as the project, so Cancel leaves nothing behind; left unnamed, the area picked before it is used
+  - Header: picking an area moves the project to the end of it, and opens it if collapsed; Return or leaving the field creates the named area and moves the project in. Not undoable
 - In Calendar mode hovering an area row shows a neutral grey checkbox (`CalendarFilterCheckbox`, shared with project rows) that shows or hides all its projects in the month view; a dash when only some are shown, and clicking that shows them all. Hidden at rest so it isn't taken for a project's. Derived from the projects (`CalendarFilterState`), not stored. An empty area has none
 - Area operations in `ProjectStore+Areas.swift`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
 
 ## Projects
-- Sidebar list, in insertion order (`ORDER BY rowid`)
+- Sidebar list, grouped by area
 - Sidebar marks each project with a thin colour bar, like the header's
-- New Project dialog: name, description, colour from a fixed palette
-- Project page header: title, description, "Updated" date, delete behind a confirmation
+- New Project dialog: name, area, description, colour from a fixed palette
+- Project page header: area, title, description, "Updated" date, delete behind a confirmation
 - Header edits in place: title and description save on a typing pause (like content blocks), on Return and when the page is left; a blank title isn't saved and is put back when focus leaves
 - Thin colour bar before the title opens the swatch popover
 - Colour stored as a lowercase hex string

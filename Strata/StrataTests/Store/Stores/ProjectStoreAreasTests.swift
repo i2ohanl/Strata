@@ -131,6 +131,104 @@ struct ProjectStoreAreasTests {
         #expect(store.projects.map(\.id) == [first.id, second.id])
     }
 
+    @Test func aProjectCanBeCreatedInAnAreaWhichOpens() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+        let area = try #require(try store.createArea(title: "Health"))
+        let loose = try store.createProject(title: "Loose", color: .mint, description: "")
+        try store.setCollapsed(true, areaID: area.id)
+
+        let project = try store.createProject(title: "Run", color: .mint, description: "", in: .existing(area.id))
+
+        #expect(store.projects.map(\.id) == [project.id, loose.id])
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.areas.map(\.children) == [[project.id], [loose.id]])
+        #expect(reloaded.projects == store.projects)
+        #expect(reloaded.collapsedAreaIDs.isEmpty)
+    }
+
+    @Test func aNewAreaIsSavedWithTheProjectCreatedInIt() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+
+        let project = try store.createProject(title: "Run", color: .mint, description: "", in: .new(" Health "))
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.areas == store.areas)
+        #expect(reloaded.areas.map(\.areaTitle) == ["Health", "Other projects"])
+        #expect(reloaded.areas.first?.children == [project.id])
+    }
+
+    @Test func aProjectMovesLastIntoAnAreaOrIntoANewOne() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+        let a = try store.createProject(title: "A", color: .mint, description: "", in: .new("Health"))
+        let b = try store.createProject(title: "B", color: .mint, description: "")
+        let health = try #require(a.parentID)
+
+        try store.moveProject(id: b.id, to: .existing(health))
+        #expect(store.areas.map(\.children) == [[a.id, b.id], []])
+
+        try store.moveProject(id: a.id, to: .existing(health))
+        #expect(store.areas.first?.children == [a.id, b.id])
+
+        try store.moveProject(id: a.id, to: .new("Uni"))
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.areas.map(\.areaTitle) == ["Health", "Uni", "Other projects"])
+        #expect(reloaded.areas.map(\.children) == [[b.id], [a.id], []])
+    }
+
+    @Test func aFailedMoveLeavesNoNewAreaBehind() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+        let project = try store.createProject(title: "A", color: .mint, description: "")
+        try database.dbQueue.write { db in
+            try db.execute(sql: """
+                CREATE TRIGGER refuse BEFORE UPDATE ON blocks WHEN NEW.type = 'project'
+                BEGIN SELECT RAISE(ABORT, 'refused'); END
+                """)
+        }
+
+        #expect(throws: DatabaseError.self) { try store.moveProject(id: project.id, to: .new("Health")) }
+        #expect(throws: ProjectStoreError.areaNeedsName) { try store.moveProject(id: project.id, to: .new("  ")) }
+
+        #expect(store.areas.count == 1)
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.areas == store.areas)
+        #expect(try database.dbQueue.read { try $0.settingIDs(ProjectStore.areaOrderKey) }.isEmpty)
+    }
+
+    @Test func anAreasProjectsAreShownAndHiddenTogether() throws {
+        let database = try AppDatabase.inMemory()
+        let store = try ProjectStore(database: database)
+        try store.load()
+        let a = try store.createProject(title: "A", color: .mint, description: "", in: .new("Health"))
+        let health = try #require(a.parentID)
+        let b = try store.createProject(title: "B", color: .mint, description: "", in: .existing(health))
+        let loose = try store.createProject(title: "Loose", color: .mint, description: "")
+        let inArea = [a.id, b.id]
+        #expect(store.calendarFilterState(of: inArea) == .all)
+
+        try store.setShownOnCalendar(false, projectIDs: inArea)
+        #expect(store.calendarFilterState(of: inArea) == .none)
+        #expect(store.calendarFilterState(of: [loose.id]) == .all)
+
+        try store.setShownOnCalendar(true, projectIDs: [a.id])
+        #expect(store.calendarFilterState(of: inArea) == .some)
+
+        let reloaded = try ProjectStore(database: database)
+        try reloaded.load()
+        #expect(reloaded.hiddenCalendarProjectIDs == [b.id])
+    }
+
     @Test func reorderingInsideAnAreaKeepsEveryProjectOnce() throws {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         try store.load()

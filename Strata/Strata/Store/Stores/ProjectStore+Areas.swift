@@ -19,18 +19,11 @@ extension ProjectStore {
     /// A blank name isn't saved; the caller treats `nil` as cancelled.
     @discardableResult
     func createArea(title: String) throws -> Block? {
-        guard let title = title.trimmedOrNil else { return nil }
-        let area = Block(ownerID: ownerID, payload: .area(AreaContent(title: title)), updatedAt: .nowForStorage)
-        let order = userAreaIDs + [area.id]
-
-        let record = try BlockRecord(area)
-        try database.dbQueue.write { db in
-            try record.insert(db)
-            try db.setSettingIDs(Self.areaOrderKey, order)
-        }
-
-        areas.insert(area, at: max(areas.count - 1, 0))
-        return area
+        guard title.trimmedOrNil != nil else { return nil }
+        let target = try resolveArea(.new(title))
+        try database.dbQueue.write { db in try prepare(target, db) }
+        adopt(target)
+        return target.newArea
     }
 
     func renameArea(id: UUID, title: String) throws {
@@ -74,32 +67,42 @@ extension ProjectStore {
         collapsedAreaIDs = ids
     }
 
+    /// Goes last in the chosen area. Choosing the area it is already in changes nothing.
+    func moveProject(id: UUID, to choice: AreaChoice) throws {
+        let target = try resolveArea(choice)
+        guard projects.first(where: { $0.id == id })?.parentID != target.id else { return }
+        try moveProject(id: id, to: target, at: .max)
+    }
+
     /// `index` counts the target area's projects without the one being moved. Opens the target if collapsed.
     func moveProject(id: UUID, toArea areaID: UUID, at index: Int) throws {
+        try moveProject(id: id, to: try resolveArea(.existing(areaID)), at: index)
+    }
+
+    private func moveProject(id: UUID, to target: AreaTarget, at index: Int) throws {
+        let areaID = target.id
         guard var project = projects.first(where: { $0.id == id }), let fromID = project.parentID else {
             throw ProjectStoreError.notFound(id)
         }
-        guard areas.contains(where: { $0.id == areaID }) else { throw ProjectStoreError.notFound(areaID) }
         let now = Date.nowForStorage
         project.parentID = areaID
         project.updatedAt = now
-        let collapsed = collapsedAreaIDs.subtracting([areaID])
 
         let record = try BlockRecord(project)
         let (from, to) = try database.dbQueue.write { db in
+            try prepare(target, db)
             let from = try Self.editChildren(of: fromID, in: db, at: now) { $0.removeAll { $0 == id } }
             let to = try Self.editChildren(of: areaID, in: db, at: now) { children in
                 children.removeAll { $0 == id }
                 children.insert(id, at: min(max(index, 0), children.count))
             }
             try record.update(db)
-            try db.setSettingIDs(Self.collapsedAreasKey, areas.map(\.id).filter(collapsed.contains))
             return (from, to)
         }
 
+        adopt(target)
         replaceArea(from)
         replaceArea(to)
-        collapsedAreaIDs = collapsed
         projects = Self.projectsInAreaOrder(projects.map { $0.id == id ? project : $0 }, areas: areas)
     }
 
@@ -137,6 +140,43 @@ extension ProjectStore {
         let placed = areas.flatMap { $0.children.compactMap { byID[$0] } }
         let placedIDs = Set(placed.map(\.id))
         return placed + projects.filter { !placedIDs.contains($0.id) }
+    }
+
+    // MARK: - The area a project is going into
+
+    /// `prepare` writes what the area needs inside the caller's transaction; `adopt` follows once it has committed.
+    struct AreaTarget {
+        let id: UUID
+        var newArea: Block?
+    }
+
+    /// A blank new name is refused; the menus never offer one.
+    func resolveArea(_ choice: AreaChoice) throws -> AreaTarget {
+        switch choice {
+        case let .existing(id):
+            return AreaTarget(id: id)
+        case let .new(title):
+            guard let title = title.trimmedOrNil else { throw ProjectStoreError.areaNeedsName }
+            let area = Block(ownerID: ownerID, payload: .area(AreaContent(title: title)), updatedAt: .nowForStorage)
+            return AreaTarget(id: area.id, newArea: area)
+        }
+    }
+
+    /// Inserts a new area at the end of the user's, or opens a collapsed one so the project shows where it landed.
+    func prepare(_ target: AreaTarget, _ db: Database) throws {
+        if let newArea = target.newArea {
+            try BlockRecord(newArea).insert(db)
+            try db.setSettingIDs(Self.areaOrderKey, userAreaIDs + [target.id])
+        } else if collapsedAreaIDs.contains(target.id) {
+            try db.setSettingIDs(Self.collapsedAreasKey, areas.map(\.id).filter {
+                $0 != target.id && collapsedAreaIDs.contains($0)
+            })
+        }
+    }
+
+    func adopt(_ target: AreaTarget) {
+        if let newArea = target.newArea { areas.insert(newArea, at: max(areas.count - 1, 0)) }
+        collapsedAreaIDs.remove(target.id)
     }
 
     private var userAreaIDs: [UUID] {
