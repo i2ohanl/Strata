@@ -32,16 +32,7 @@ struct AreaMenuField: View {
             Menu {
                 AreaMenuItems(areas: areas, selection: $selection) { newAreaName = "" }
             } label: {
-                HStack(spacing: 6) {
-                    Text(areas.first { $0.id == selection }?.areaTitle ?? "")
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .fieldBox()
-                .contentShape(Rectangle())
+                MenuFieldLabel(text: areas.first { $0.id == selection }?.areaTitle ?? "")
             }
             .menuStyle(.button)
             .buttonStyle(.plain)

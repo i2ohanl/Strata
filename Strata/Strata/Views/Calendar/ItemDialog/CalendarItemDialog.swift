@@ -112,8 +112,9 @@ struct CalendarItemDialog: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 18) {
-            ItemTypeBar(selection: $draft.type, accent: accent,
-                        types: editing == nil ? CalendarItemDraft.ItemType.allCases : [draft.type])
+            // An item being edited keeps its type, so only that one is shown.
+            DialogTabBar(tabs: editing == nil ? CalendarItemDraft.ItemType.allCases : [draft.type],
+                         selection: $draft.type, accent: accent, label: \.label)
 
             VStack(alignment: .leading, spacing: 14) {
                 titleRow

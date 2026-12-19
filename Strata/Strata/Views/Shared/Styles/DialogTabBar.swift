@@ -1,26 +1,28 @@
 //
-//  ItemTypeBar.swift
+//  DialogTabBar.swift
 //  Strata
 //
 
 import SwiftUI
 
-struct ItemTypeBar: View {
-    @Binding var selection: CalendarItemDraft.ItemType
+struct DialogTabBar<Tab: Hashable>: View {
+    let tabs: [Tab]
+    @Binding var selection: Tab
     let accent: Color
-    /// An item being edited keeps its type, so only that one is shown.
-    var types = CalendarItemDraft.ItemType.allCases
+    /// Cmd-1 for the first tab, Cmd-2 for the second, and so on.
+    var hasNumberShortcuts = false
+    let label: (Tab) -> String
 
     private let shape = RoundedRectangle(cornerRadius: 6)
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(types, id: \.self) { type in
-                let isSelected = type == selection
+            ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
+                let isSelected = tab == selection
                 Button {
-                    selection = type
+                    selection = tab
                 } label: {
-                    Text(type.label)
+                    Text(label(tab))
                         .font(.body.weight(isSelected ? .semibold : .regular))
                         .foregroundStyle(isSelected ? AnyShapeStyle(accent.onFill) : AnyShapeStyle(.secondary))
                         .frame(maxWidth: .infinity)
@@ -29,6 +31,7 @@ struct ItemTypeBar: View {
                         .contentShape(shape)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(hasNumberShortcuts ? Self.numberShortcut(index + 1) : nil)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
@@ -37,5 +40,9 @@ struct ItemTypeBar: View {
             shape.fill(.fieldFill)
             shape.strokeBorder(.fieldBorder)
         }
+    }
+
+    private static func numberShortcut(_ number: Int) -> KeyboardShortcut {
+        KeyboardShortcut(KeyEquivalent(Character("\(number)")), modifiers: .command)
     }
 }

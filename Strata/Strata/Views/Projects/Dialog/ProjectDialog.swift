@@ -5,28 +5,40 @@
 
 import SwiftUI
 
+/// Creates a project, or an area from its second tab.
 struct ProjectDialog: View {
     let areas: [Block]
+    let defaultAreaID: UUID
     var onCancel: () -> Void
     var onCreate: (_ title: String, _ color: ColorPalette, _ description: String, _ area: AreaChoice) throws -> Void
+    var onCreateArea: (_ title: String, _ parentID: UUID?) throws -> Void
 
-    @State private var title: String
-    @State private var description: String
-    @State private var color: ColorPalette
+    private enum Tab: String, CaseIterable {
+        case project = "Project"
+        case area = "Area"
+    }
+
+    @State private var tab = Tab.project
+    @State private var title = ""
+    @State private var description = ""
+    @State private var color = ColorPalette.defaultSwatch
     @State private var areaID: UUID
     @State private var newAreaName: String?
+    @State private var parentAreaID: UUID?
     @State private var error: String?
+    /// The Area tab keeps the Project tab's height, so switching never moves the tabs or the buttons.
+    @State private var projectFieldsHeight: CGFloat = 0
 
-    init(areas: [Block], initialAreaID: UUID,
+    init(areas: [Block], defaultAreaID: UUID,
          onCancel: @escaping () -> Void,
-         onCreate: @escaping (_ title: String, _ color: ColorPalette, _ description: String, _ area: AreaChoice) throws -> Void) {
+         onCreate: @escaping (_ title: String, _ color: ColorPalette, _ description: String, _ area: AreaChoice) throws -> Void,
+         onCreateArea: @escaping (_ title: String, _ parentID: UUID?) throws -> Void) {
         self.areas = areas
+        self.defaultAreaID = defaultAreaID
         self.onCancel = onCancel
         self.onCreate = onCreate
-        _title = State(initialValue: "")
-        _description = State(initialValue: "")
-        _color = State(initialValue: .defaultSwatch)
-        _areaID = State(initialValue: initialAreaID)
+        self.onCreateArea = onCreateArea
+        _areaID = State(initialValue: defaultAreaID)
     }
 
     @FocusState private var isTitleFocused: Bool
@@ -49,52 +61,27 @@ struct ProjectDialog: View {
             dialog
         }
         .onAppear { isTitleFocused = true }
+        .onChange(of: tab) {
+            error = nil
+            isTitleFocused = true
+        }
     }
 
     private var dialog: some View {
         VStack(alignment: .leading, spacing: 18) {
+            DialogTabBar(tabs: Tab.allCases, selection: $tab, accent: .accentColor,
+                         hasNumberShortcuts: true, label: \.rawValue)
+
             VStack(alignment: .leading, spacing: 14) {
-                Text("New Project")
-                    .font(.title2.weight(.semibold))
+                nameField
 
-                VStack(alignment: .leading, spacing: 6) {
-                    fieldLabel("Name")
-                    HStack(spacing: 12) {
-                        TextField("", text: $title)
-                            .focused($isTitleFocused)
-                            .dialogField(focused: isTitleFocused)
-
-                        ColorCircleButton(shown: Color(color.assetName), selection: $color)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    fieldLabel("Area")
-                    AreaMenuField(areas: areas, selection: $areaID, newAreaName: $newAreaName, isNaming: $isNamingArea)
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        fieldLabel("Description")
-                        Text("optional")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
-                    }
-                    TextField("What this project is for…", text: $description, axis: .vertical)
-                        .lineLimit(3...6)
-                        .focused($isDescriptionFocused)
-                        .dialogField(focused: isDescriptionFocused)
-                        .onChange(of: description) { _, text in
-                            if text.count > Self.descriptionLimit {
-                                description = String(text.prefix(Self.descriptionLimit))
-                            }
-                        }
-
-                    Text("\(description.count)/\(Self.descriptionLimit)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(description.count >= Self.descriptionLimit
-                                         ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                switch tab {
+                case .project:
+                    projectFields
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { projectFieldsHeight = $0 }
+                case .area:
+                    parentAreaField
+                        .frame(minHeight: projectFieldsHeight, alignment: .top)
                 }
 
                 if let error {
@@ -104,22 +91,82 @@ struct ProjectDialog: View {
                 }
             }
 
-            HStack {
-                Spacer()
-                Button("Cancel", action: onCancel)
-                    // While an area is being named, Escape only brings its menu back.
-                    .keyboardShortcut(isNamingArea ? nil : .cancelAction)
-                    .buttonStyle(HoverButtonStyle())
-                Button("Create", action: create)
-                    .keyboardShortcut(.defaultAction)
-                    .buttonStyle(HoverButtonStyle(prominent: true))
-                    .disabled(!canCreate)
-            }
+            footer
         }
         .padding(20)
         .frame(width: 420)
         .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 12))
         .shadow(color: .dropShadow, radius: 24, y: 8)
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fieldLabel("Name")
+            HStack(spacing: 12) {
+                TextField("", text: $title)
+                    .focused($isTitleFocused)
+                    .dialogField(focused: isTitleFocused)
+
+                if tab == .project {
+                    ColorCircleButton(shown: Color(color.assetName), selection: $color)
+                }
+            }
+        }
+    }
+
+    private var projectFields: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                fieldLabel("Area")
+                AreaMenuField(areas: areas, selection: $areaID, newAreaName: $newAreaName, isNaming: $isNamingArea)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    fieldLabel("Description")
+                    Text("optional")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
+                TextField("What this project is for…", text: $description, axis: .vertical)
+                    .lineLimit(3...6)
+                    .focused($isDescriptionFocused)
+                    .dialogField(focused: isDescriptionFocused)
+                    .onChange(of: description) { _, text in
+                        if text.count > Self.descriptionLimit {
+                            description = String(text.prefix(Self.descriptionLimit))
+                        }
+                    }
+
+                Text("\(description.count)/\(Self.descriptionLimit)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(description.count >= Self.descriptionLimit
+                                     ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+    }
+
+    /// Other projects is left out: it holds no sub-areas.
+    private var parentAreaField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            fieldLabel("Inside")
+            ParentAreaMenuField(areas: areas.filter { $0.id != defaultAreaID }, selection: $parentAreaID)
+        }
+    }
+
+    private var footer: some View {
+        HStack {
+            Spacer()
+            Button("Cancel", action: onCancel)
+                // While an area is being named, Escape only brings its menu back.
+                .keyboardShortcut(isNamingArea ? nil : .cancelAction)
+                .buttonStyle(HoverButtonStyle())
+            Button("Create \(tab.rawValue.lowercased())", action: create)
+                .keyboardShortcut(.defaultAction)
+                .buttonStyle(HoverButtonStyle(prominent: true))
+                .disabled(!canCreate)
+        }
     }
 
     private func fieldLabel(_ text: String) -> some View {
@@ -137,9 +184,12 @@ struct ProjectDialog: View {
     private func create() {
         guard canCreate else { return }
         do {
-            try onCreate(title, color, description, areaChoice)
+            switch tab {
+            case .project: try onCreate(title, color, description, areaChoice)
+            case .area: try onCreateArea(title, parentAreaID)
+            }
         } catch {
-            self.error = "Couldn't create project: \(error.localizedDescription)"
+            self.error = "Couldn't create \(tab.rawValue.lowercased()): \(error.localizedDescription)"
         }
     }
 }

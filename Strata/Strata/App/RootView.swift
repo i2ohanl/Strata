@@ -79,6 +79,7 @@ struct RootView: View {
         }
         .toolbar(removing: .title)
         .focusedSceneValue(\.newItem, newItemAction)
+        .focusedSceneValue(\.newProjectOrArea, isShowingDialog ? nil : { isCreatingProject = true })
         .onChange(of: selectedProjectID) { _, newID in
             if newID != nil { mode = .project }
         }
@@ -90,9 +91,13 @@ struct RootView: View {
         .overlay {
             if isCreatingProject {
                 ProjectDialog(
-                    areas: store.areas, initialAreaID: store.defaultAreaID,
+                    areas: store.areas, defaultAreaID: store.defaultAreaID,
                     onCancel: { isCreatingProject = false },
-                    onCreate: createProject)
+                    onCreate: createProject,
+                    onCreateArea: { title, parentID in
+                        try store.createArea(title: title, in: parentID)
+                        isCreatingProject = false
+                    })
             } else if isCreatingItem, let project = selectedProject {
                 CalendarItemDialog(
                     projects: store.projects, initialProjectID: project.id,

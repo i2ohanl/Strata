@@ -1,12 +1,12 @@
 # Shift-Cmd-N: new project or area
 
-Status: planned 2026-12-20, nothing built yet.
+Status: built 2026-12-20.
 
 ## What it is
 
 Shift-Cmd-N opens one popup that creates a project or an area, with tabs like the calendar item popup's.
 
-## Proposed
+## Settled
 
 - **Shortcut**: works from anywhere, with no projects too; off while a dialog is open. Sits in the File menu under "New Item…" as "New Project or Area…".
 - **Project tab**: today's New Project fields, unchanged. The popup always opens here. Creating a project opens its page, as today.

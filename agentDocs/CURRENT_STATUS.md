@@ -32,7 +32,11 @@ What is built and working on `main`, by feature.
 ## Projects
 - Sidebar list, grouped by area
 - Sidebar marks each project with a thin colour bar, like the header's
-- New Project dialog: name, area, description, colour from a fixed palette
+- New Project dialog (`ProjectDialog`): a Project tab with name, area, description and colour from a fixed palette, and an Area tab with name and an "Inside" menu (None is the top level; Other projects isn't listed)
+  - Opens from "+ New" ▸ New Project, or Shift-Cmd-N (File ▸ New Project or Area…) from anywhere, with no projects too; off while a dialog is open
+  - Always starts on Project; Cmd-1 and Cmd-2 switch tabs, keeping the name
+  - Creating a project opens its page; creating an area stays where you were
+  - Its tabs and the calendar item popup's are one shared view, `DialogTabBar`
 - Project page header: area, title, description, "Updated" date, delete behind a confirmation
 - Header edits in place: title and description save on a typing pause (like content blocks), on Return and when the page is left; a blank title isn't saved and is put back when focus leaves
 - Thin colour bar before the title opens the swatch popover
