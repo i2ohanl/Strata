@@ -40,6 +40,8 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Description: The month grid shows only the weeks that hold a day of the month (since 2026-12-04, `MonthGrid`), so it runs 4 to 6 rows and drops the trailing week that's wholly in the next month. Add a toggle to show that week (or pad to a fixed 6 rows) again. Settle with the author: where the toggle lives (a dropdown, the View menu, or both) and whether it's remembered across launches. Later, not urgent
 1. Feature: Redesign the create-item dialog and popover
     - Description: Both views of `CalendarItemDialog` — the centered dialog (rail's "+", editing an item) and the compact popover from double-clicking a day in the month view (`Presentation.anchored`: no labels on Location, Project and Notes, fields filling the row, "optional" and the span in a fixed slot after the time). The popover's layout was tuned by hand in its first pass (2026-12-05); the author wants to redesign both screens. Settle the look with the author first. Later, not urgent
+1. Feature: "?" tooltips where the UI needs explaining
+    - Description: A small "?" beside certain controls that shows a short explanation. Settle with the author which places need one, and whether it opens on hover or on click
 1. Feature: Clouds in the month view
     - Description: Being rethought: untitled background, named only on hover
 1. Feature: Title on a month bar that wraps into the next week
