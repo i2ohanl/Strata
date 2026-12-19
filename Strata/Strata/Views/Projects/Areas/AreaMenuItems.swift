@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// The inside of every Area menu: the areas, the current one ticked, then "New area…".
+/// The inside of every Area menu: the areas, sub-areas indented and the current one ticked, then "New area…".
 struct AreaMenuItems: View {
     let areas: [Block]
     @Binding var selection: UUID
@@ -13,8 +13,8 @@ struct AreaMenuItems: View {
 
     var body: some View {
         Picker("Area", selection: $selection) {
-            ForEach(areas) { area in
-                Text(area.areaTitle ?? "").tag(area.id)
+            ForEach(AreaMenuEntry.entries(for: areas)) { entry in
+                Text(entry.title).tag(entry.id)
             }
         }
         .pickerStyle(.inline)

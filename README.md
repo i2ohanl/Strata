@@ -18,8 +18,8 @@ Strata is a calendar shaped around how one person actually plans, rather than a 
 
 Two ideas are borrowed from Notion:
 
-1. **Everything is a block.** Events, tasks, notes, to-dos and projects are all the same kind of thing, told apart by their type.
-2. **Blocks contain other blocks.** A project holds its events and notes, a note holds its text and to-dos, and so on down.
+1. **Everything is a block.** Events, tasks, notes, to-dos, projects and areas are all the same kind of thing, told apart by their type.
+2. **Blocks contain other blocks.** An area holds projects, a project holds its events and notes, a note holds its text and to-dos, and so on down.
 
 ### Types of block
 
@@ -27,13 +27,15 @@ Blocks fall into three groups:
 
 - **Calendar blocks** have a date, and usually a time — events (a span, like a meeting), tasks (a point in time you tick off) and clouds (a block of time set aside for an area of life, like study or self-care, which events can overlap).
 - **Content blocks** have no time and live inside another block — notes, to-dos, text and headings.
-- **Projects** are containers: something bounded with an end, like a course or a birthday, holding any kind of block.
+- **Containers** hold other blocks:
+  - **Projects** are bounded, with an end, like a course or a birthday. They hold calendar and content blocks.
+  - **Areas** are open-ended parts of life, like university or health. They group projects in the sidebar, and can hold other areas.
 
 ### How blocks behave
 
-- **One parent.** Every block sits inside exactly one other block, or at the top level. An event, task or cloud belongs to at most one project.
+- **One parent.** Every block sits inside exactly one other block, or at the top level. An event, task or cloud belongs to one project, and a project to one area.
 - **Colour follows the project.** A block shows its own colour if it has one, otherwise its project's. Events usually take their project's colour; clouds usually have their own.
-- **Deleting is permanent.** Deleting a block removes it and everything inside it.
+- **Deleting is permanent.** Deleting a block removes it and everything inside it. An area can only be deleted once it is empty.
 - **Clouds can't overlap.** No two clouds may share any time, in any project. Events, tasks and clouds of different kinds can overlap freely, and are shown side by side.
 
 ## Tech stack

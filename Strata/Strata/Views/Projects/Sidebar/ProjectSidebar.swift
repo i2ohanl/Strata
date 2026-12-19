@@ -15,7 +15,7 @@ struct ProjectSidebar: View {
 
     @State private var errorMessage: String?
     /// A fresh id per New Area, so the list never hands back the last attempt's row.
-    @State private var newAreaSession: UUID?
+    @State private var newArea: SidebarRows.NewArea?
     @State private var renamingAreaID: UUID?
     @State private var areaPendingDelete: Block?
 
@@ -25,6 +25,7 @@ struct ProjectSidebar: View {
                 let rows = sidebarRows
                 ForEach(rows.rows) { row in
                     rowView(row)
+                        .padding(.leading, CGFloat(rows.depths[row.id] ?? 0) * Self.indent)
                 }
                 .onMove { source, destination in
                     guard let first = source.first, let move = rows.move(from: first, to: destination) else { return }
@@ -43,7 +44,7 @@ struct ProjectSidebar: View {
 
             Menu {
                 Button("New Project", action: onNewProject)
-                Button("New Area") { newAreaSession = UUID() }
+                Button("New Area") { newArea = SidebarRows.NewArea(id: UUID()) }
             } label: {
                 Label("New", systemImage: "plus")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,11 +73,12 @@ struct ProjectSidebar: View {
             areas: store.areas.map { area in
                 SidebarRows.Area(
                     id: area.id,
+                    parentID: area.parentID,
                     projectIDs: store.projects(in: area).map(\.id),
                     isCollapsed: store.collapsedAreaIDs.contains(area.id))
             },
             defaultAreaID: store.defaultAreaID,
-            newArea: newAreaSession)
+            newArea: newArea)
     }
 
     @ViewBuilder
@@ -93,7 +95,6 @@ struct ProjectSidebar: View {
                 ProjectRow(
                     project: project,
                     isShownOnCalendar: mode == .calendar ? shownOnCalendar(project.id) : nil)
-                    .padding(.leading, Self.projectIndent)
                     .tag(project.id)
             }
         case .newArea:
@@ -106,14 +107,14 @@ struct ProjectSidebar: View {
         switch move {
         case let .project(id, areaID, index):
             try store.moveProject(id: id, toArea: areaID, at: index)
-        case let .area(id, index):
-            try store.moveArea(id: id, to: index)
+        case let .area(id, parentID, index):
+            try store.moveArea(id: id, into: parentID, at: index)
         }
     }
 
     private func areaRow(_ area: Block) -> some View {
         let isExpanded = !store.collapsedAreaIDs.contains(area.id)
-        let projectIDs = store.projects(in: area).map(\.id)
+        let projectIDs = store.projectsInBranch(of: area).map(\.id)
         return AreaRow(
             title: area.areaTitle ?? "",
             isExpanded: isExpanded,
@@ -126,24 +127,34 @@ struct ProjectSidebar: View {
             onToggle: { withAnimation(.snappy) { perform { try store.setCollapsed(isExpanded, areaID: area.id) } } },
             onRename: { name in perform { try store.renameArea(id: area.id, title: name) } },
             onDelete: { areaPendingDelete = area },
+            onNewAreaInside: { nameNewArea(inside: area) },
             onSetShown: { setShown($0, projectIDs) })
     }
 
     private var newAreaRow: some View {
-        AreaRow(
+        // Read now: the row clears `newArea` before it hands the name back.
+        let parentID = newArea?.parentID
+        return AreaRow(
             title: "",
             isExpanded: true,
             isFixed: true,
             isEmpty: true,
-            isRenaming: Binding(get: { newAreaSession != nil }, set: { if !$0 { newAreaSession = nil } }),
+            isRenaming: Binding(get: { newArea != nil }, set: { if !$0 { newArea = nil } }),
             onToggle: {},
-            onRename: { name in perform { try store.createArea(title: name) } },
+            onRename: { name in perform { try store.createArea(title: name, in: parentID) } },
             onDelete: {})
-            .id(newAreaSession)
+            .id(newArea?.id)
     }
 
-    /// Puts a project's colour bar under its area's name.
-    private static let projectIndent: CGFloat = 16
+    private func nameNewArea(inside area: Block) {
+        withAnimation(.snappy) {
+            perform { try store.setCollapsed(false, areaID: area.id) }
+            newArea = SidebarRows.NewArea(id: UUID(), parentID: area.id)
+        }
+    }
+
+    /// Per level: puts a row's colour bar or chevron under its area's name.
+    private static let indent: CGFloat = 16
 
     private func perform(_ action: () throws -> Void) {
         do {

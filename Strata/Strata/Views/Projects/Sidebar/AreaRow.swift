@@ -18,6 +18,7 @@ struct AreaRow: View {
     var onToggle: () -> Void
     var onRename: (String) -> Void
     var onDelete: () -> Void
+    var onNewAreaInside: () -> Void = {}
     var onSetShown: (Bool) -> Void = { _ in }
 
     @State private var isHovered = false
@@ -58,6 +59,8 @@ struct AreaRow: View {
         .selectionDisabled()
         .contextMenu {
             if !isFixed {
+                Button("New Area Inside", action: onNewAreaInside)
+                Divider()
                 Button("Rename") { isRenaming = true }
                 Button("Delete…", action: onDelete)
                     .disabled(!isEmpty)

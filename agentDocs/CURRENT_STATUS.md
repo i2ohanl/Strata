@@ -9,18 +9,24 @@ What is built and working on `main`, by feature.
 - `ProjectStore` for projects
 - `area` block type (Container group, `title` only) and the `areas` migration: one constant "Other projects" area holds every project, its id in `settings.default_area`; a new project goes into it unless another area is chosen, and a deleted one leaves its `children`
 
-## Areas (in progress, plan in `plans/AREAS.md`)
+## Areas (the area page is still to come, plan in `plans/AREAS.md`)
 - Sidebar groups projects by area. An area is a row like a project row (`AreaRow`), with a chevron in place of the colour bar; clicking the row collapses or opens it; projects are indented under it. Area rows are never selected. Collapsed state remembered (`settings.sidebar_collapsed_areas`)
 - Order: user areas in `settings.sidebar_area_order`, then Other projects, hidden while empty; projects follow their area's `children`
 - The sidebar's bottom button is a "+ New" menu: New Project, New Area
 - New Area and Rename edit the name inline (`AreaNameField`): Return or leaving the field saves, Escape cancels (caught on key press, since Escape otherwise ends editing and saves), a blank name isn't saved
-- Right-click a user area for Rename and Delete…; Delete is greyed out while it holds projects and asks for confirmation; Other projects has no menu
-- Drag in the sidebar (`List` `onMove`): a project joins the area whose rows are just above the drop, at that spot; dropped just below a collapsed area it goes last and the area opens. An area drags with its projects and, dropped inside another area, lands just after it. Other projects and the New Area row can't be dragged. Not undoable. Drop logic is pure in `SidebarRows` (`Models/Sidebar/`)
+- Right-click a user area for New Area Inside, Rename and Delete…; Delete is greyed out while it holds anything and asks for confirmation; Other projects has no menu
+- Drag in the sidebar (`List` `onMove`): a project joins the area whose rows are just above the drop, at that spot; dropped just below a collapsed area it goes last and the area opens. Other projects and the New Area row can't be dragged. Not undoable. Drop logic is pure in `SidebarRows` (`Models/Sidebar/`)
 - Area menu in the New Project dialog (starts on Other projects) and in the project header, as small grey text above the title; both list every area, Other projects included, then "New area…"
   - "New area…" turns the menu into a name field; Escape brings the menu back
   - Dialog: the new area is saved in the same transaction as the project, so Cancel leaves nothing behind; left unnamed, the area picked before it is used
   - Header: picking an area moves the project to the end of it, and opens it if collapsed; Return or leaving the field creates the named area and moves the project in. Not undoable
 - In Calendar mode hovering an area row shows a neutral grey checkbox (`CalendarFilterCheckbox`, shared with project rows) that shows or hides all its projects in the month view; a dash when only some are shown, and clicking that shows them all. Hidden at rest so it isn't taken for a project's. Derived from the projects (`CalendarFilterState`), not stored. An empty area has none
+- Nested areas: they nest to any depth; a sub-area's `parent_id` is its area, whose `children` lists sub-areas before projects. `createArea(in:)`, `moveArea(into:at:)`; putting something in a collapsed area opens it and the areas around it; Other projects holds no sub-areas
+  - Sidebar: each level is indented, sub-areas above their area's projects (`SidebarRows.depths`); collapsing an area hides everything under it
+  - Right-click a user area for New Area Inside: opens the area and names the new one in place, after its sub-areas
+  - An area's month filter checkbox covers the projects at every depth under it (`projectsInBranch`)
+  - An area drags with everything under it: just below an open area's row it goes inside as the first sub-area; below a collapsed area or a project it goes after that area, at its level. Dropped back in place, a row still joins an area ending just above it
+  - Both Area menus indent sub-areas under their area (`AreaMenuEntry`); the closed menu shows only the area's own name
 - Area operations in `ProjectStore+Areas.swift`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
 
 ## Projects

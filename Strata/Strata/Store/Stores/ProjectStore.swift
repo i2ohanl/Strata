@@ -7,14 +7,14 @@ import Foundation
 import GRDB
 import Observation
 
-/// `projects` is in sidebar order: area by area (`areas`), each area's projects in its `children` order.
+/// `projects` is in sidebar order: area by area, sub-areas' projects before the area's own.
 @Observable
 final class ProjectStore {
     let database: AppDatabase
 
     internal(set) var projects: [Block] = []
 
-    /// User areas in their stored order, then Other projects.
+    /// Every area, each followed by its sub-areas; Other projects last.
     internal(set) var areas: [Block] = []
 
     internal(set) var collapsedAreaIDs: Set<UUID> = []
@@ -155,7 +155,7 @@ final class ProjectStore {
         projects.removeAll { $0.id == id }
     }
 
-    /// An area's `children` and its projects' `parent_id` change in the same transaction (§5 invariant 1).
+    /// An area's `children` and its members' `parent_id` change in the same transaction (§5 invariant 1).
     static func editChildren(
         of areaID: UUID, in db: Database, at date: Date, _ change: (inout [UUID]) -> Void
     ) throws -> Block {
@@ -184,13 +184,17 @@ nonisolated enum ProjectStoreError: LocalizedError, Equatable {
     case areaNotEmpty(UUID)
     case areaNeedsName
     case defaultAreaIsFixed
+    case defaultAreaHoldsOnlyProjects
+    case areaInsideItself
 
     var errorDescription: String? {
         switch self {
         case .notFound: "This item no longer exists."
-        case .areaNotEmpty: "Move this area's projects out before deleting it."
+        case .areaNotEmpty: "Move everything out of this area before deleting it."
         case .areaNeedsName: "Give the new area a name."
         case .defaultAreaIsFixed: "Other projects can't be renamed or deleted."
+        case .defaultAreaHoldsOnlyProjects: "Other projects can't hold areas."
+        case .areaInsideItself: "An area can't go inside itself."
         }
     }
 }

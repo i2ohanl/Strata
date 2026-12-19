@@ -34,7 +34,11 @@ This file is for specific details on each block, divided by the group the belong
 
 #### Container
 
-1. **`project`** — a bounded, nameable thing with an end: "course XYZ homework", "someone's birthday". Explicitly **not** an open-ended life area — those are clouds. An openable page whose body is its child tree; can contain any block type.
+1. **`area`** — an open-ended part of life that groups projects in the sidebar: "University", "Health". For now it holds only areas and projects; its own page, notes and calendar blocks come later.
+- `content`: `title`
+- **Other projects** is a constant area, created by a migration, its id in `settings.default_area`. It holds every project with no chosen area, can't be renamed, moved or deleted, and holds no sub-areas.
+
+2. **`project`** — a bounded, nameable thing with an end: "course XYZ homework", "someone's birthday". Explicitly **not** open-ended — that is an area, or a cloud for time set aside on the calendar. An openable page whose body is its child tree; can contain any block type except `area` and `project`.
 - `content`: `title`, `color`, `description`
 
 ---
@@ -42,10 +46,13 @@ This file is for specific details on each block, divided by the group the belong
 ### Rules and derived behaviour for blocks
 
 **Parenting is containment.** Single parent via `parent_id`, cascading on delete and archive.
-- Events, tasks and clouds: `parent_id` is always their project; only projects have a `NULL` parent. This knowingly **fuses containment with project-membership** for events. The later multi-project migration untangles it into a link table.
+- Events, tasks and clouds: `parent_id` is always their project. This knowingly **fuses containment with project-membership** for events. The later multi-project migration untangles it into a link table.
+- Projects: parent is always an area (Other projects when none was chosen). Projects never nest.
+- Areas: parent is another area, to any depth, or `NULL` at the top level. Only top-level areas have a `NULL` parent. An area can't go inside itself or anything under it.
+- An area's `children` lists its sub-areas first, then its projects.
 - `note` / `todo` / `text` / `header_2`: parent is the containing note, project, event or cloud.
 
-**Project membership (v1):** a single project, expressed via `parent_id`. **No link table in v1.** Deleting or archiving a project cascades to its events.
+**Project membership (v1):** a single project, expressed via `parent_id`. **No link table in v1.** Deleting or archiving a project cascades to its events. An area is the exception: it can't be deleted while it holds anything.
 
 **Colour is derived:** displayed colour = the block's own `color` if set → else the project's colour → else a neutral default. For events, an own colour is a rare override (the project usually wins). For clouds, an own colour is normally set.
 

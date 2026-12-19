@@ -1,6 +1,6 @@
 # Areas
 
-Status: in development (started 2026-12-19, ahead of the cut-bar indicator and crossing off days).
+Status: the folders version, nesting included, is built (2026-12-19 to 2026-12-20). The area page is still to come.
 
 Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Models/Blocks/ContainerBlocks/`. Sidebar step done the same day: area rows, collapse, "+ New" menu, inline naming, right-click Rename/Delete.
 
@@ -10,7 +10,7 @@ Area menus in the New Project dialog and project header done the same day (`Area
 
 Month filter checkbox done the same day (`CalendarFilterCheckbox`, `CalendarFilterState`).
 
-Next: nested areas (see Open).
+Nested areas, store step done the same day (`createArea(in:)`, `moveArea(into:at:)`, depth-first `sidebarOrder` in `ProjectStore+Areas.swift`). Sidebar step done the same day (indented rows, New Area Inside, the checkbox covering a branch). Dragging areas into and out of each other done the same day (`SidebarRows.areaMove`). Area menus indented 2026-12-20 (`AreaMenuEntry`), which finishes nested areas. The rule documents were updated the same day.
 
 ## What it is
 
@@ -19,7 +19,7 @@ Projects sit flat in the sidebar with nothing to group them. An area is an open-
 ## Settled
 
 Earlier (2026-11-18):
-- Two levels only, area → project; projects never nest. The name is "Area".
+- Projects never nest. The name is "Area". ("Two levels only, area → project" was dropped 2026-12-19: areas nest.)
 - An area can't be deleted while it holds projects, like a folder.
 - Unticking an area in the month view filter hides its projects too.
 - Later, areas hold their own notes, clouds, events and tasks. An area's page lists its projects as rows at the top, then its own blocks. Its rail shows its own calendar blocks and every one of its projects', each in its own colour.
@@ -43,15 +43,26 @@ Earlier (2026-11-18):
 - **Dragging in the sidebar** (settled 2026-12-19, built before the Area menus): a dropped row lands between rows, never on one. A project joins the area whose rows are just above where it's dropped; dropped just below a collapsed area's row, it becomes that area's last project and the area opens. An area drags as one block with its projects; dropped inside another area's projects, it snaps to just after that area. Other projects can't be dragged and stays last. Moves aren't undoable, like other project-level changes.
 - **Settings keys**: `default_area`, the area order, and the collapsed groups. Hidden projects stay in `calendar_hidden_projects`.
 
-## Rules to update when built
+Nested areas (2026-12-19):
+- **Depth**: areas nest to any depth. It fits "blocks contain blocks" and needs no rules about which area can move where.
+- **Mixing**: an area can hold sub-areas and projects side by side. Its sub-areas are always listed first, then its own projects.
+- **New areas**: "+ New" and the Area menu's "New area…" create at the top level. Right-clicking an area adds "New Area Inside", which names the new one in place under it.
+- **Dragging an area**: dropped just below an open area's row, it goes inside as the first sub-area. Dropped below a collapsed area or a project, it goes after that area (for a project, the one holding it), at the same level. So collapsed areas still reorder without nesting by accident. To land after an open area whose last row belongs to a sub-area, collapse it first.
+- **Dragging a project** keeps today's rule: it joins the area of the row just above. Below an area's own row it becomes the first of that area's projects, so it shows after the sub-areas. A row dropped back in its own place follows the same rules, so one sitting just below a sub-area joins it; the list can't tell that drop from a real one, and refusing it would make the area just above unreachable.
+- **Deleting an area** is blocked while it holds anything, sub-areas included.
+- **Month filter**: an area's checkbox covers every project under it, at any depth; the dash means only some are shown.
+- **Area menus** list every area, with sub-areas indented under their parent.
+- **Storage**: a sub-area's `parent_id` is the area holding it, and that area's `children` holds its sub-areas first, then its projects. A top-level area's parent stays `NULL` and its order stays in `sidebar_area_order`, which lists only top-level areas. No migration.
+- **Other projects** holds no sub-areas. An area dropped among its projects becomes the last of the user's top-level areas.
+- **Build order**: store, then sidebar (indented rows, collapsing a branch, New Area Inside, the checkbox), then dragging, then the Area menus.
 
-- `CLAUDE.md` Groups: projects are no longer the only blocks with a `NULL` parent; areas are top-level containers and a project's parent is always an area.
+## Rules to update when built (done 2026-12-20)
+
+- `CLAUDE.md` Groups: projects are no longer the only blocks with a `NULL` parent; an area's parent is `NULL` or another area, and a project's parent is always an area.
 - `agentDocs/BLOCK_SPECIFICS.md`: add `area` under Container; update the parenting rules.
 - `agentDocs/DATABASE_DESIGN.md`: the new settings keys and the migration that creates Other projects.
 
 ## Open
-
-- **Nested areas**: wanted (2026-12-19), reversing "two levels only". Its own step, after the Area menus and drag. Settle then: how deep, whether an area holds projects and areas side by side, and where New Area puts the new one. The row look was chosen partly so rows can indent.
 
 - v2 sync: each device's migration would create its own Other projects with a different id. Settle with sync (for example a fixed, well-known id), alongside `owner_id`.
 - Later, settle with the author: turning Run Club and Strata To-Dos into areas once, or a lasting "Convert to area" action.

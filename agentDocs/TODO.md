@@ -26,8 +26,9 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
-1. Feature: Areas, to group projects in the sidebar
-    - Plan: `plans/AREAS.md` (in development)
+1. Feature: Area page
+    - Description: A page for an area: its projects as rows at the top, then its own notes, events, tasks and clouds, with a rail that also shows its projects' calendar blocks. Grouping projects in the sidebar, nesting included, is built. Settle the design with the author first
+    - Plan: `plans/AREAS.md`
 1. Feature: New indicator for colour view bars cut at the 08:00–22:00 window
     - Description: A bar in the month colour view that runs past 08:00 or 22:00 is cut square, left open on that side and hatched in its own colour (`MonthFillBand`). Since the elapsed-time hatching (`.elapsedHatch`) was added behind each day box, the two hatchings blur together. Replace the cut bar's hatching with a different indicator; settle its look with the author. Decide at the same time whether bars get a solid `.windowSurface` base under their tint, as pills did, so the day's hatching stops at their edges.
 1. Feature: Crossing off days in the month view

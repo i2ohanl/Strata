@@ -16,7 +16,7 @@ struct SidebarRowsTests {
             .init(id: health, projectIDs: [run, physio], isCollapsed: false),
             .init(id: uni, projectIDs: [thesis], isCollapsed: uniCollapsed),
             .init(id: other, projectIDs: otherProjects ?? [misc], isCollapsed: false),
-        ], defaultAreaID: other, newArea: newArea)
+        ], defaultAreaID: other, newArea: newArea.map { .init(id: $0) })
     }
 
     // Rows: 0 health, 1 run, 2 physio, 3 uni, 4 thesis, 5 other, 6 misc
@@ -69,9 +69,11 @@ struct SidebarRowsTests {
     }
 
     @Test func anAreaMovesWithItsProjectsAndSnapsPastAnotherArea() {
-        #expect(rows().move(from: 0, to: 5) == .area(health, toIndex: 1))
-        #expect(rows().move(from: 3, to: 0) == .area(uni, toIndex: 0))
-        #expect(rows().move(from: 3, to: 2) == .area(uni, toIndex: 1))
+        #expect(rows().move(from: 0, to: 5) == .area(health, into: nil, index: 1))
+        #expect(rows().move(from: 3, to: 0) == .area(uni, into: nil, index: 0))
+        #expect(rows().move(from: 3, to: 2) == nil)
+        #expect(rows().move(from: 0, to: 6) == .area(health, into: nil, index: 1))
+        #expect(rows().move(from: 0, to: 7) == .area(health, into: nil, index: 1))
         #expect(rows().move(from: 0, to: 2) == nil)
         #expect(rows().move(from: 0, to: 3) == nil)
     }
@@ -80,5 +82,92 @@ struct SidebarRowsTests {
         let naming = UUID()
         #expect(rows().move(from: 5, to: 0) == nil)
         #expect(rows(newArea: naming).move(from: 5, to: 0) == nil)
+    }
+
+    // MARK: - Nested areas
+
+    let semester = UUID(), math = UUID(), algebra = UUID()
+
+    // Rows: 0 uni, 1 semester, 2 math, 3 algebra, 4 thesis, 5 health, 6 run, 7 other, 8 misc
+    private func nestedRows(collapsed: Set<UUID> = [], newArea: SidebarRows.NewArea? = nil) -> SidebarRows {
+        SidebarRows(areas: [
+            .init(id: uni, projectIDs: [thesis], isCollapsed: collapsed.contains(uni)),
+            .init(id: semester, parentID: uni, projectIDs: [], isCollapsed: collapsed.contains(semester)),
+            .init(id: math, parentID: semester, projectIDs: [algebra], isCollapsed: collapsed.contains(math)),
+            .init(id: health, projectIDs: [run], isCollapsed: false),
+            .init(id: other, projectIDs: [misc], isCollapsed: false),
+        ], defaultAreaID: other, newArea: newArea)
+    }
+
+    @Test func subAreasAreIndentedAboveTheirAreasProjects() {
+        let rows = nestedRows()
+        #expect(rows.rows.map(\.id) == [uni, semester, math, algebra, thesis, health, run, other, misc])
+        #expect(rows.rows.map { rows.depths[$0.id] } == [0, 1, 2, 3, 1, 0, 1, 0, 1])
+    }
+
+    @Test func collapsingAnAreaHidesItsWholeBranch() {
+        #expect(nestedRows(collapsed: [uni]).rows.map(\.id) == [uni, health, run, other, misc])
+        #expect(nestedRows(collapsed: [semester]).rows.map(\.id) == [uni, semester, thesis, health, run, other, misc])
+    }
+
+    @Test func anAreaNamedInsideAnotherFollowsItsSubAreas() {
+        let naming = UUID()
+        let rows = nestedRows(newArea: .init(id: naming, parentID: uni))
+        #expect(rows.rows.map(\.id) == [uni, semester, math, algebra, naming, thesis, health, run, other, misc])
+        #expect(rows.depths[naming] == 1)
+    }
+
+    @Test func aProjectJoinsTheNestedAreaAboveTheDrop() {
+        #expect(nestedRows().move(from: 6, to: 4) == .project(run, toArea: math, index: 1))
+        #expect(nestedRows().move(from: 6, to: 1) == .project(run, toArea: uni, index: 0))
+        #expect(nestedRows(collapsed: [semester]).move(from: 4, to: 2) == .project(run, toArea: semester, index: 0))
+    }
+
+    @Test func aProjectJustBelowASubAreaJoinsItWhenDroppedInPlace() {
+        #expect(nestedRows().move(from: 4, to: 4) == .project(thesis, toArea: math, index: 1))
+        #expect(nestedRows().move(from: 4, to: 5) == .project(thesis, toArea: math, index: 1))
+    }
+
+    @Test func anAreaDroppedJustBelowAnOpenAreaGoesInsideItFirst() {
+        #expect(nestedRows().move(from: 5, to: 1) == .area(health, into: uni, index: 0))
+        #expect(nestedRows().move(from: 5, to: 3) == .area(health, into: math, index: 0))
+        #expect(nestedRows().move(from: 0, to: 6) == .area(uni, into: health, index: 0))
+    }
+
+    @Test func anAreaDroppedBelowACollapsedAreaGoesAfterIt() {
+        // Rows: 0 uni, 1 semester (collapsed), 2 thesis, 3 health, 4 run, 5 other, 6 misc
+        #expect(nestedRows(collapsed: [semester]).move(from: 3, to: 2) == .area(health, into: uni, index: 1))
+        // Rows: 0 uni (collapsed), 1 health, 2 run, 3 other, 4 misc
+        #expect(nestedRows(collapsed: [uni]).move(from: 1, to: 1) == nil)
+        #expect(nestedRows(collapsed: [uni]).move(from: 1, to: 0) == .area(health, into: nil, index: 0))
+    }
+
+    @Test func anAreaDroppedBelowAProjectGoesAfterThatProjectsArea() {
+        #expect(nestedRows().move(from: 5, to: 4) == .area(health, into: semester, index: 1))
+        #expect(nestedRows().move(from: 0, to: 7) == .area(uni, into: nil, index: 1))
+    }
+
+    @Test func aSubAreaComesBackOut() {
+        #expect(nestedRows().move(from: 1, to: 0) == .area(semester, into: nil, index: 0))
+        #expect(nestedRows().move(from: 1, to: 5) == .area(semester, into: nil, index: 1))
+        #expect(nestedRows().move(from: 2, to: 5) == .area(math, into: nil, index: 1))
+        #expect(nestedRows().move(from: 1, to: 9) == .area(semester, into: nil, index: 2))
+    }
+
+    @Test func anAreaCantBeDroppedInsideItsOwnBranchOrWhereItIs() {
+        for destination in 1...5 { #expect(nestedRows().move(from: 0, to: destination) == nil) }
+        for destination in 1...4 { #expect(nestedRows().move(from: 1, to: destination) == nil) }
+        #expect(nestedRows().move(from: 5, to: 7) == nil)
+    }
+
+    @Test func anAreaJustBelowAnEmptyOneGoesInsideWhenDroppedInPlace() {
+        let empty = UUID()
+        let rows = SidebarRows(areas: [
+            .init(id: empty, projectIDs: [], isCollapsed: false),
+            .init(id: health, projectIDs: [run], isCollapsed: false),
+        ], defaultAreaID: other)
+        #expect(rows.move(from: 1, to: 1) == .area(health, into: empty, index: 0))
+        #expect(rows.move(from: 1, to: 2) == .area(health, into: empty, index: 0))
+        #expect(rows.move(from: 1, to: 3) == nil)
     }
 }

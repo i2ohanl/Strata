@@ -249,12 +249,12 @@ struct ProjectStoreAreasTests {
         let health = try #require(try store.createArea(title: "Health"))
         let uni = try #require(try store.createArea(title: "Uni"))
 
-        try store.moveArea(id: health.id, to: 5)
+        try store.moveArea(id: health.id, into: nil, at: 5)
 
         let reloaded = try ProjectStore(database: database)
         try reloaded.load()
         #expect(reloaded.areas.map(\.id) == [uni.id, health.id, store.defaultAreaID])
-        #expect(throws: ProjectStoreError.defaultAreaIsFixed) { try store.moveArea(id: store.defaultAreaID, to: 0) }
+        #expect(throws: ProjectStoreError.defaultAreaIsFixed) { try store.moveArea(id: store.defaultAreaID, into: nil, at: 0) }
     }
 
     @Test func anAreaMissingFromTheStoredOrderFollowsInRowidOrder() {

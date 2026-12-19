@@ -23,7 +23,7 @@ Every type belongs to one of three groups. The group decides what a block carrie
 
 - **Calendar blocks** carry a `time` blob as well as `content`, and are what the calendar draws. A placed one has a date, a time and an IANA `timezone`; an unplaced one has only a date (and, where the type needs it, a length), with the time keys absent. Their parent is always their project, so the parent pointer doubles as project membership. A calendar block never has a `NULL` parent.
 - **Content blocks** have `time` = `NULL`, only `content`. They live inside another block's tree — a project, a calendar block, or a content block that can hold others. A content block that holds others may hold only content blocks, never calendar blocks.
-- **Containers** have no `time` and sit at the top level (`parent_id` = `NULL`). They can hold any type, and they are what every calendar block belongs to. Projects are the only blocks with a `NULL` parent.
+- **Containers** have no `time`. There are two: areas and projects. An area holds other areas, to any depth, and projects; its parent is another area, or `NULL` at the top level. A project can hold any type except containers, and is what every calendar block belongs to; its parent is always an area. Top-level areas are the only blocks with a `NULL` parent.
 
 The specifics of each type are in @agentDocs/BLOCK_SPECIFICS.md. When a new type is added, add its details there to keep it up to date. That file also holds the rules that apply across blocks.
 
@@ -63,7 +63,7 @@ The Xcode project is `Strata/Strata.xcodeproj`. Run these from the `Strata/` fol
 ## Supporting files
 
 Note: Do not write to any files (apart from @agentDocs/CURRENT_STATUS.md
-) without explicit user confirmation.
+and the feature plans in plans/) without explicit user confirmation.
 These are supporting files for decision making. All files are present in the @agentDocs folder. Only read relevant files based on their descriptions, except the coding standards, which are always read before coding.
 
 ### Coding standards

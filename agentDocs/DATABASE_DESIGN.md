@@ -24,13 +24,20 @@ Deliberately omitted:
 - **No index on `owner_id`.** A single constant value has zero selectivity. Add it in v2 when the column actually discriminates.
 - **No index on date/time fields.** Day and week queries are overlap tests on instants reassembled from inside the blob, which a single-column index would not serve anyway. At solo scale these scan in well under a millisecond. Revisit with generated columns only if a real dataset ever feels slow.
 
+### Migrations
+
+1. **`v1`** — the schema below and its seed settings.
+2. **`areas`** — no schema change. Creates the Other projects area, moves every project with a `NULL` parent into it, and stores its id in `settings.default_area`.
+
+Nested areas needed no migration: a sub-area is an `area` row whose `parent_id` is another area.
+
 ### Invariants for anyone writing code against this
 
 1. **`children` and `parent_id` are updated together, in one transaction.** `children` wins on ordering.
 3. **Delete is hard, and removes the full subtree.** `Database.deleteSubtree(rootedAt:)` finds the block and everything under it by walking `parent_id`, and removes them in one `DELETE` statement — the foreign key is checked when the statement ends, so no depth-first ordering is needed. Removing the id from the parent's `children` is the caller's, in the same transaction (invariant 1). Nothing is tombstoned in v1 and nothing writes `deleted_at`; the few places that still read it (notifications) see it as always `NULL`. v2 sync is where tombstones and a reaper come back.
 4. **Day and week fetches are overlap queries on both bounds** — `start < range_end AND end > range_start`. Never start-date equality; that silently drops multi-day spans.
 5. **`PRAGMA foreign_keys = ON` on every connection.** SQLite defaults it off per-connection.
-7. **Every write that changes blocks inside a project goes through `BlockStore`'s undo capture.** A new kind of edit must record what it changes (`UndoCapture`), or it can't be undone and the history after it is no longer trustworthy. The exception is the project rows themselves: `ProjectStore` creates, renames, recolours and deletes them directly, and those changes are not undoable (deleting a project clears the journal). Undo restores rows exactly as stored, and a parent's `children` (and `updated_at`) only — never the rest of the parent's row — so it can't revert a project rename.
+7. **Every write that changes blocks inside a project goes through `BlockStore`'s undo capture.** A new kind of edit must record what it changes (`UndoCapture`), or it can't be undone and the history after it is no longer trustworthy. The exception is the project and area rows themselves: `ProjectStore` creates, edits, moves and deletes them directly, and those changes are not undoable (deleting a project clears the journal). Undo restores rows exactly as stored, and a parent's `children` (and `updated_at`) only — never the rest of the parent's row — so it can't revert a project rename.
 
 ### Undo journal
 
@@ -77,7 +84,11 @@ CREATE INDEX idx_blocks_parent ON blocks(parent_id);
 -- viewing IANA zone, copied into each placed block's time blob at creation).
 -- Written later: calendar_hidden_projects (JSON array of project ids unticked in
 -- the calendar sidebar; absent = all shown), last_used_project (id of the project
--- an item was last created in; the month view's new-item popover starts there).
+-- an item was last created in; the month view's new-item popover starts there),
+-- sidebar_area_order (JSON array of top-level area ids, without Other projects, which
+-- is always last; a sub-area's order is in its parent's children), sidebar_collapsed_areas
+-- (JSON array of the collapsed areas' ids).
+-- Written by the "areas" migration: default_area (id of the Other projects area).
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT
