@@ -3,7 +3,7 @@
 Settled in the readability pass (2026-10). Follow them when adding or changing code, and don't let files drift back.
 
 **Folders** (under `Strata/Strata/`; the Xcode target uses synchronized folders, so a file placed in a folder is in the target — no project edits):
-- `App/` — entry point, root view and app-level wiring (`StrataApp`, `RootView`, the menu commands `UndoCommands` and `MonthViewCommands`, `RunEnvironment`), and the view-state enums `RootView` holds (`MainMode`, `MonthViewStyle`).
+- `App/` — entry point, root view and app-level wiring (`StrataApp`, `RootView`, `RunEnvironment`), and the view-state enums `RootView` holds (`MainMode`, `MonthViewStyle`). `App/Commands/` is the menu commands (`AreaCommands`, `MonthViewCommands`, `NewItemCommands`, `UndoCommands`) and the focused values behind New Item and New Project or Area; a focused value that belongs to a feature view sits in that view's folder.
 - `Services/` — code that talks to something outside the app. `Services/Notifications/` is the system side of reminders: the scheduler, the sync that watches the `blocks` table, and the wrappers around `UNUserNotificationCenter`. The pure planning logic is in `Models/Reminders/`.
 - `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette, `RailTimelineGroups`, and notification planning. If a type has no UI in it, it lives here, not in `Views/`.
 - `Store/` — everything that touches SQLite or GRDB, plus the stores built on it.

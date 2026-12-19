@@ -125,6 +125,20 @@ struct ProjectStoreNestedAreasTests {
         try expectReloadMatches()
     }
 
+    @Test func severalAreasCollapseAndOpenTogether() throws {
+        let uni = try area("Uni")
+        let semester = try area("Semester 1", in: uni)
+        let health = try area("Health")
+
+        try store.setCollapsed(true, areaIDs: [uni.id, semester.id, store.defaultAreaID])
+        #expect(store.collapsedAreaIDs == [uni.id, semester.id, store.defaultAreaID])
+        try expectReloadMatches()
+
+        try store.setCollapsed(false, areaIDs: [semester.id, health.id, store.defaultAreaID])
+        #expect(store.collapsedAreaIDs == [uni.id])
+        try expectReloadMatches()
+    }
+
     @Test func puttingSomethingInANestedAreaOpensTheWholeBranch() throws {
         let uni = try area("Uni")
         let semester = try area("Semester 1", in: uni)

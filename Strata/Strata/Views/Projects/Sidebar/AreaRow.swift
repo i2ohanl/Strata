@@ -14,6 +14,7 @@ struct AreaRow: View {
     let isEmpty: Bool
     /// `nil` outside the calendar, and for an area with nothing to show.
     var filterState: CalendarFilterState?
+    var isHighlighted = false
     @Binding var isRenaming: Bool
     var onToggle: () -> Void
     var onRename: (String) -> Void
@@ -42,16 +43,12 @@ struct AreaRow: View {
             }
             Spacer(minLength: 0)
             if let filterState {
-                // Only on hover, so it isn't taken for one of the projects' checkboxes.
+                // Only on hover or highlight, so it isn't taken for one of the projects' checkboxes.
                 CalendarFilterCheckbox(color: .areaCheckbox, state: filterState, onSet: onSetShown)
-                    .opacity(isHovered ? 1 : 0)
+                    .opacity(isHovered || isHighlighted ? 1 : 0)
             }
         }
-        .padding(.vertical, 4)
-        .padding(.horizontal, 6)
-        .background(isHovered ? Color.rowHoverHighlight : .clear, in: RoundedRectangle(cornerRadius: 6))
-        .padding(.horizontal, -6)
-        .padding(.vertical, -4)
+        .sidebarRowBox(isHovered: isHovered, isHighlighted: isHighlighted)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .pointerStyle(.link)

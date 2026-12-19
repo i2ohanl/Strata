@@ -8,6 +8,7 @@ import SwiftUI
 struct ProjectRow: View {
     let project: Block
     var isShownOnCalendar: Binding<Bool>?
+    var isHighlighted = false
 
     @State private var isHovered = false
 
@@ -28,11 +29,7 @@ struct ProjectRow: View {
                         onSet: { isShownOnCalendar.wrappedValue = $0 })
                 }
             }
-            .padding(.vertical, 4)
-            .padding(.horizontal, 6)
-            .background(isHovered ? Color.rowHoverHighlight : .clear, in: RoundedRectangle(cornerRadius: 6))
-            .padding(.horizontal, -6)
-            .padding(.vertical, -4)
+            .sidebarRowBox(isHovered: isHovered, isHighlighted: isHighlighted)
             .contentShape(Rectangle())
             .onHover { isHovered = $0 }
             .pointerStyle(.link)

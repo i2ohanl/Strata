@@ -77,6 +77,40 @@ nonisolated struct SidebarRows: Equatable {
         self.defaultAreaID = defaultAreaID
     }
 
+    // MARK: Moving the keyboard highlight
+
+    /// `nil` at the end, and for a row that isn't shown.
+    func rowID(after id: UUID) -> UUID? { rowID(id, offsetBy: 1) }
+
+    func rowID(before id: UUID) -> UUID? { rowID(id, offsetBy: -1) }
+
+    var firstRowID: UUID? { highlightableIDs.first }
+    var lastRowID: UUID? { highlightableIDs.last }
+
+    /// The row itself, or the closest area around it that isn't hidden by a collapsed one.
+    func nearestShownRowID(to id: UUID) -> UUID? {
+        var candidate: UUID? = id
+        while let current = candidate, !highlightableIDs.contains(current) {
+            candidate = areas.first { $0.projectIDs.contains(current) }?.id ?? area(current)?.parentID
+        }
+        return candidate
+    }
+
+    private func rowID(_ id: UUID, offsetBy offset: Int) -> UUID? {
+        let ids = highlightableIDs
+        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + offset) else { return nil }
+        return ids[index + offset]
+    }
+
+    /// The row being named is left out: its text field has the keyboard.
+    private var highlightableIDs: [UUID] {
+        rows.compactMap { row in
+            if case .newArea = row { nil } else { row.id }
+        }
+    }
+
+    // MARK: Dragging
+
     /// `destination` is the list's insertion offset, counted before the source row is removed.
     /// The list reports the lines just above and below the source as the same one, so a row dropped there
     /// still joins an area ending just above it.

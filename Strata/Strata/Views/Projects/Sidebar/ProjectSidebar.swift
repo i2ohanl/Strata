@@ -6,39 +6,58 @@
 import SwiftUI
 
 struct ProjectSidebar: View {
-    @Environment(ProjectStore.self) private var store
+    @Environment(ProjectStore.self) var store
 
     let mode: MainMode
     @Binding var selection: UUID?
+    /// Off while a dialog is open.
+    var allowsShortcuts = true
     var onOpenProject: (UUID) -> Void
     var onNewProject: () -> Void
 
     @State private var errorMessage: String?
     /// A fresh id per New Area, so the list never hands back the last attempt's row.
-    @State private var newArea: SidebarRows.NewArea?
-    @State private var renamingAreaID: UUID?
-    @State private var areaPendingDelete: Block?
+    @State var newArea: SidebarRows.NewArea?
+    @State var renamingAreaID: UUID?
+    @State var areaPendingDelete: Block?
+    @FocusState var isListFocused: Bool
+    @State var highlight = SidebarHighlight()
 
     var body: some View {
         VStack(spacing: 0) {
-            List(selection: rowSelection) {
-                let rows = sidebarRows
-                ForEach(rows.rows) { row in
-                    rowView(row)
-                        .padding(.leading, CGFloat(rows.depths[row.id] ?? 0) * Self.indent)
-                }
-                .onMove { source, destination in
-                    guard let first = source.first, let move = rows.move(from: first, to: destination) else { return }
-                    withAnimation(.snappy) { perform { try apply(move) } }
-                }
+            let rows = sidebarRows
+            ScrollViewReader { proxy in
+                List(selection: rowSelection) {
+                    ForEach(rows.rows) { row in
+                        rowView(row)
+                            .padding(.leading, CGFloat(rows.depths[row.id] ?? 0) * Self.indent)
+                    }
+                    .onMove { source, destination in
+                        guard let first = source.first, let move = rows.move(from: first, to: destination) else { return }
+                        withAnimation(.snappy) { perform { try apply(move) } }
+                    }
 
-                if let errorMessage {
-                    Text(errorMessage)
-                        .font(.callout)
-                        .foregroundStyle(.danger)
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.callout)
+                            .foregroundStyle(.danger)
+                    }
+                }
+                .listStyle(.sidebar)
+                .focused($isListFocused)
+                .onKeyPress(phases: [.down, .repeat]) { handleKey($0, in: rows) }
+                .onChange(of: isListFocused) { _, focused in
+                    if focused, NSApp.currentEvent?.type == .keyDown {
+                        highlight.enter(at: startRowID(in: rows))
+                    }
+                }
+                .onChange(of: rows) { _, rows in
+                    highlight.follow(rows)
+                }
+                .onChange(of: highlight.shownRowID) { _, id in
+                    if let id { proxy.scrollTo(id) }
                 }
             }
-            .listStyle(.sidebar)
 
             Divider()
 
@@ -54,6 +73,7 @@ struct ProjectSidebar: View {
             .buttonStyle(HoverButtonStyle())
             .padding(10)
         }
+        .focusedSceneValue(\.areaActions, areaActions)
         .onAppear(perform: load)
         .alert(
             "Delete “\(areaPendingDelete?.areaTitle ?? "")”?",
@@ -81,28 +101,6 @@ struct ProjectSidebar: View {
             newArea: newArea)
     }
 
-    @ViewBuilder
-    private func rowView(_ row: SidebarRows.Row) -> some View {
-        switch row {
-        case let .area(id):
-            if let area = store.areas.first(where: { $0.id == id }) {
-                // Not `.moveDisabled` for Other projects: that also refuses drops just above it, under an empty area.
-                // `SidebarRows` ignores a drag of Other projects instead.
-                areaRow(area)
-            }
-        case let .project(id, _):
-            if let project = store.projects.first(where: { $0.id == id }) {
-                ProjectRow(
-                    project: project,
-                    isShownOnCalendar: mode == .calendar ? shownOnCalendar(project.id) : nil)
-                    .tag(project.id)
-            }
-        case .newArea:
-            newAreaRow
-                .moveDisabled(true)
-        }
-    }
-
     private func apply(_ move: SidebarRows.Move) throws {
         switch move {
         case let .project(id, areaID, index):
@@ -112,41 +110,12 @@ struct ProjectSidebar: View {
         }
     }
 
-    private func areaRow(_ area: Block) -> some View {
-        let isExpanded = !store.collapsedAreaIDs.contains(area.id)
-        let projectIDs = store.projectsInBranch(of: area).map(\.id)
-        return AreaRow(
-            title: area.areaTitle ?? "",
-            isExpanded: isExpanded,
-            isFixed: area.id == store.defaultAreaID,
-            isEmpty: area.children.isEmpty,
-            filterState: filterState(of: projectIDs),
-            isRenaming: Binding(
-                get: { renamingAreaID == area.id },
-                set: { renamingAreaID = $0 ? area.id : nil }),
-            onToggle: { withAnimation(.snappy) { perform { try store.setCollapsed(isExpanded, areaID: area.id) } } },
-            onRename: { name in perform { try store.renameArea(id: area.id, title: name) } },
-            onDelete: { areaPendingDelete = area },
-            onNewAreaInside: { nameNewArea(inside: area) },
-            onSetShown: { setShown($0, projectIDs) })
+    func toggleCollapsed(_ areaID: UUID) {
+        let isCollapsed = store.collapsedAreaIDs.contains(areaID)
+        withAnimation(.snappy) { perform { try store.setCollapsed(!isCollapsed, areaID: areaID) } }
     }
 
-    private var newAreaRow: some View {
-        // Read now: the row clears `newArea` before it hands the name back.
-        let parentID = newArea?.parentID
-        return AreaRow(
-            title: "",
-            isExpanded: true,
-            isFixed: true,
-            isEmpty: true,
-            isRenaming: Binding(get: { newArea != nil }, set: { if !$0 { newArea = nil } }),
-            onToggle: {},
-            onRename: { name in perform { try store.createArea(title: name, in: parentID) } },
-            onDelete: {})
-            .id(newArea?.id)
-    }
-
-    private func nameNewArea(inside area: Block) {
+    func nameNewArea(inside area: Block) {
         withAnimation(.snappy) {
             perform { try store.setCollapsed(false, areaID: area.id) }
             newArea = SidebarRows.NewArea(id: UUID(), parentID: area.id)
@@ -156,7 +125,7 @@ struct ProjectSidebar: View {
     /// Per level: puts a row's colour bar or chevron under its area's name.
     private static let indent: CGFloat = 16
 
-    private func perform(_ action: () throws -> Void) {
+    func perform(_ action: () throws -> Void) {
         do {
             try action()
             errorMessage = nil
@@ -169,23 +138,29 @@ struct ProjectSidebar: View {
     private var rowSelection: Binding<UUID?> {
         switch mode {
         case .project:
-            $selection
+            Binding(get: { selection }, set: { id in
+                highlight.noteClick(on: id)
+                selection = id
+            })
         case .calendar:
-            Binding(get: { nil }, set: { id in if let id { onOpenProject(id) } })
+            Binding(get: { nil }, set: { id in
+                highlight.noteClick(on: id)
+                if let id { onOpenProject(id) }
+            })
         }
     }
 
-    private func filterState(of projectIDs: [UUID]) -> CalendarFilterState? {
+    func filterState(of projectIDs: [UUID]) -> CalendarFilterState? {
         mode == .calendar && !projectIDs.isEmpty ? store.calendarFilterState(of: projectIDs) : nil
     }
 
-    private func shownOnCalendar(_ projectID: UUID) -> Binding<Bool> {
+    func shownOnCalendar(_ projectID: UUID) -> Binding<Bool> {
         Binding(
             get: { !store.hiddenCalendarProjectIDs.contains(projectID) },
             set: { setShown($0, [projectID]) })
     }
 
-    private func setShown(_ shown: Bool, _ projectIDs: [UUID]) {
+    func setShown(_ shown: Bool, _ projectIDs: [UUID]) {
         do {
             try store.setShownOnCalendar(shown, projectIDs: projectIDs)
             errorMessage = nil

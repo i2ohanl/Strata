@@ -43,6 +43,7 @@ struct StrataApp: App {
             NewItemCommands()
             UndoCommands()
             MonthViewCommands()
+            AreaCommands()
         }
     }
 }

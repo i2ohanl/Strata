@@ -27,7 +27,14 @@ What is built and working on `main`, by feature.
   - An area's month filter checkbox covers the projects at every depth under it (`projectsInBranch`)
   - An area drags with everything under it: just below an open area's row it goes inside as the first sub-area; below a collapsed area or a project it goes after that area, at its level. Dropped back in place, a row still joins an area ending just above it
   - Both Area menus indent sub-areas under their area (`AreaMenuEntry`); the closed menu shows only the area's own name
-- Area operations in `ProjectStore+Areas.swift`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
+- Keyboard in the sidebar (`plans/Sidebar traversal/`): Tab, Shift-Tab and the arrows move a tint-bordered highlight between rows, areas included, without opening anything
+  - Tab leaves at either end; in the calendar, where nothing else takes focus, it goes round. The arrows stop at the ends
+  - Hidden after a click, but the next key press carries on from the clicked row
+  - Enter on the highlighted row: on the project page it opens the project, or opens or closes an area, and the sidebar keeps the keyboard; in the calendar it does what the row's checkbox does. An area's checkbox also shows while its row is highlighted
+  - Typing a letter does nothing: the list would otherwise open a project whose name starts with it
+  - Cmd + (the "=" key) opens the highlighted area; Cmd - closes it, or the area holding the highlighted project, whose row then takes the highlight. View ▸ Open Area and Close Area, greyed out when there is nothing to do
+  - Shift-Cmd + and Shift-Cmd - open and close every area, sub-areas and Other projects included, from anywhere but a dialog. View ▸ Open All Areas and Close All Areas
+- Area operations in `ProjectStore+Areas.swift`, moves in `+Moves`, ordering in `+SidebarOrder`, the area a project goes into in `+AreaTarget`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
 
 ## Projects
 - Sidebar list, grouped by area

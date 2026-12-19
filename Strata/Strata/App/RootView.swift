@@ -10,9 +10,6 @@ struct RootView: View {
     @State private var isCreatingItem = false
     @State private var editingItem: Block?
     @State private var newItemDays: NewItemDays?
-    @State private var newItemDraft: CalendarItemDraft?
-    /// One id for the placeholder, so it isn't redrawn as a new item on every keystroke.
-    @State private var newItemPlaceholderID = UUID()
     @State private var itemsRevision = 0
     @State private var mode = MainMode.calendar
     @State private var calendarItems: [Block] = []
@@ -32,29 +29,23 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            ProjectSidebar(mode: mode, selection: $selectedProjectID, onOpenProject: openProject) {
+            ProjectSidebar(
+                mode: mode, selection: $selectedProjectID, allowsShortcuts: !isShowingDialog, onOpenProject: openProject
+            ) {
                 isCreatingProject = true
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
             switch mode {
             case .calendar:
-                MonthCalendarView(
-                    blocks: calendarItems.filter { block in
-                        block.parentID.map { !store.hiddenCalendarProjectIDs.contains($0) } ?? true
-                    } + newItemPlaceholder,
-                    projects: store.projects,
+                CalendarPane(
+                    items: calendarItems,
                     style: monthViewStyle,
-                    onSelectItem: { if $0.id != newItemPlaceholderID { editingItem = $0 } },
-                    onToggleTaskDone: { if $0.id != newItemPlaceholderID { toggleTaskDone($0) } },
-                    newItemDays: Binding(
-                        get: { newItemDays },
-                        set: { days in
-                            guard days == nil || !store.projects.isEmpty, editingItem == nil else { return }
-                            newItemDays = days
-                            if days == nil { newItemDraft = nil }
-                        }),
-                    newItemForm: newItemForm(on:))
+                    allowsNewItem: editingItem == nil,
+                    newItemDays: $newItemDays,
+                    onSelectItem: { editingItem = $0 },
+                    onToggleTaskDone: toggleTaskDone,
+                    onCreateItem: createCalendarItem)
                 .focusedSceneValue(\.monthViewStyle, isShowingDialog ? nil : $monthViewStyle)
             case .project:
                 projectDetail
@@ -147,41 +138,11 @@ struct RootView: View {
         }
     }
 
-    @ViewBuilder
-    private func newItemForm(on days: NewItemDays) -> some View {
-        if let project = store.newItemProject {
-            CalendarItemDialog(
-                projects: store.projects, initialProjectID: project.id, type: .event,
-                day: days.first, through: days.last, blankTimes: days.hasBlankTimes,
-                presentation: .anchored,
-                calendarBlocks: { _ in [] },
-                onCancel: closeNewItem,
-                onSave: { payload, projectID in
-                    try store.blocks.insertChild(payload, inParent: projectID, after: nil)
-                    closeNewItem()
-                    store.blocks.journal.clear()
-                    itemsRevision += 1
-                    rememberProject(projectID)
-                },
-                onDraftChange: { newItemDraft = $0 })
-        }
-    }
-
-    /// The new item drawn in the month as it will look, until it is created or dropped.
-    /// While a drag is under way there is no form yet, so the draft comes from the dragged days.
-    private var newItemPlaceholder: [Block] {
-        let dragDraft = newItemDays.flatMap { days in
-            store.newItemProject.map {
-                CalendarItemDraft(type: .event, projectID: $0.id, on: days.first, through: days.last,
-                                  blankTimes: days.hasBlankTimes)
-            }
-        }
-        guard let draft = newItemDraft ?? dragDraft,
-              case let .project(content)? = store.projects.first(where: { $0.id == draft.projectID })?.payload,
-              let payload = draft.previewPayload(projectColor: content.color)
-        else { return [] }
-        return [Block(id: newItemPlaceholderID, ownerID: newItemPlaceholderID, parentID: draft.projectID,
-                      payload: payload, updatedAt: Date())]
+    private func createCalendarItem(_ payload: BlockPayload, inProject projectID: UUID) throws {
+        try store.blocks.insertChild(payload, inParent: projectID, after: nil)
+        store.blocks.journal.clear()
+        itemsRevision += 1
+        rememberProject(projectID)
     }
 
     /// The item is already saved, so a failure here is reported on its own rather than as a failed create.
@@ -200,11 +161,6 @@ struct RootView: View {
     private func startNewItemToday() {
         mode = .calendar
         newItemDays = NewItemDays(on: CalendarDate(Date()), hasBlankTimes: true)
-    }
-
-    private func closeNewItem() {
-        newItemDays = nil
-        newItemDraft = nil
     }
 
     private struct CalendarReload: Equatable {

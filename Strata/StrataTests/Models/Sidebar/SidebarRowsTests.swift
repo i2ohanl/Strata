@@ -37,6 +37,37 @@ struct SidebarRowsTests {
         #expect(rows(otherProjects: [], newArea: naming).rows.last == .newArea(naming))
     }
 
+    @Test func stepsThroughShownRowsAndStopsAtTheEnds() {
+        #expect(rows().rowID(after: health) == run)
+        #expect(rows().rowID(after: physio) == uni)
+        #expect(rows().rowID(before: uni) == physio)
+        #expect(rows(uniCollapsed: true).rowID(after: uni) == other)
+        #expect(rows().rowID(before: health) == nil)
+        #expect(rows().rowID(after: misc) == nil)
+        #expect(rows().firstRowID == health)
+        #expect(rows().lastRowID == misc)
+    }
+
+    @Test func steppingSkipsTheRowBeingNamed() {
+        let rows = rows(newArea: UUID())
+        #expect(rows.rowID(after: thesis) == other)
+        #expect(rows.rowID(before: other) == thesis)
+    }
+
+    @Test func aHiddenRowFallsBackToTheNearestShownArea() {
+        let semester = UUID(), essay = UUID()
+        func nested(uniCollapsed: Bool, semesterCollapsed: Bool) -> SidebarRows {
+            SidebarRows(areas: [
+                .init(id: uni, projectIDs: [thesis], isCollapsed: uniCollapsed),
+                .init(id: semester, parentID: uni, projectIDs: [essay], isCollapsed: semesterCollapsed),
+            ], defaultAreaID: other)
+        }
+        #expect(nested(uniCollapsed: false, semesterCollapsed: false).nearestShownRowID(to: essay) == essay)
+        #expect(nested(uniCollapsed: false, semesterCollapsed: true).nearestShownRowID(to: essay) == semester)
+        #expect(nested(uniCollapsed: true, semesterCollapsed: false).nearestShownRowID(to: essay) == uni)
+        #expect(nested(uniCollapsed: false, semesterCollapsed: false).nearestShownRowID(to: UUID()) == nil)
+    }
+
     @Test func reordersWithinAnArea() {
         #expect(rows().move(from: 1, to: 3) == .project(run, toArea: health, index: 1))
         #expect(rows().move(from: 2, to: 1) == .project(physio, toArea: health, index: 0))
