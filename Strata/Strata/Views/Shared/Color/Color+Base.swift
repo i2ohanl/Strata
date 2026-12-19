@@ -23,6 +23,9 @@ extension ShapeStyle where Self == Color {
     /// The month colour view's count of a day's items it can't draw.
     static var hiddenItemsBadge: Color { Color(white: 0.4) }
 
+    /// An area's calendar checkbox; areas have no colour of their own.
+    static var areaCheckbox: Color { Color(white: 0.65) }
+
     // MARK: Surfaces
 
     /// The window's own background, for a tinted fill that must hide what's behind it.

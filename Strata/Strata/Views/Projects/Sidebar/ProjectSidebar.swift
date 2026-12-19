@@ -113,17 +113,20 @@ struct ProjectSidebar: View {
 
     private func areaRow(_ area: Block) -> some View {
         let isExpanded = !store.collapsedAreaIDs.contains(area.id)
+        let projectIDs = store.projects(in: area).map(\.id)
         return AreaRow(
             title: areaTitle(area),
             isExpanded: isExpanded,
             isFixed: area.id == store.defaultAreaID,
             isEmpty: area.children.isEmpty,
+            filterState: filterState(of: projectIDs),
             isRenaming: Binding(
                 get: { renamingAreaID == area.id },
                 set: { renamingAreaID = $0 ? area.id : nil }),
             onToggle: { withAnimation(.snappy) { perform { try store.setCollapsed(isExpanded, areaID: area.id) } } },
             onRename: { name in perform { try store.renameArea(id: area.id, title: name) } },
-            onDelete: { areaPendingDelete = area })
+            onDelete: { areaPendingDelete = area },
+            onSetShown: { setShown($0, projectIDs) })
     }
 
     private var newAreaRow: some View {
@@ -166,17 +169,23 @@ struct ProjectSidebar: View {
         }
     }
 
+    private func filterState(of projectIDs: [UUID]) -> CalendarFilterState? {
+        mode == .calendar && !projectIDs.isEmpty ? store.calendarFilterState(of: projectIDs) : nil
+    }
+
     private func shownOnCalendar(_ projectID: UUID) -> Binding<Bool> {
         Binding(
             get: { !store.hiddenCalendarProjectIDs.contains(projectID) },
-            set: { shown in
-                do {
-                    try store.setShownOnCalendar(shown, projectID: projectID)
-                    errorMessage = nil
-                } catch {
-                    errorMessage = "Couldn't save the calendar filter: \(error.localizedDescription)"
-                }
-            })
+            set: { setShown($0, [projectID]) })
+    }
+
+    private func setShown(_ shown: Bool, _ projectIDs: [UUID]) {
+        do {
+            try store.setShownOnCalendar(shown, projectIDs: projectIDs)
+            errorMessage = nil
+        } catch {
+            errorMessage = "Couldn't save the calendar filter: \(error.localizedDescription)"
+        }
     }
 
     private func load() {

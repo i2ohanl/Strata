@@ -6,7 +6,9 @@ Built so far: the `area` type, the migration creating Other projects, and `Proje
 
 Sidebar drag done the same day (`SidebarRows` in `Models/Sidebar/`, `moveProject` and `moveArea` in `ProjectStore+Areas.swift`).
 
-Next: the Area menus in the New Project dialog and project header, then the month filter checkbox.
+Month filter checkbox done the same day (`CalendarFilterCheckbox`, `CalendarFilterState`).
+
+Next: the Area menus in the New Project dialog and project header.
 
 ## What it is
 
@@ -30,7 +32,7 @@ Earlier (2026-11-18):
 - **Putting a project in an area**: an Area menu in the New Project dialog, an Area menu in the project header, and dragging in the sidebar. All three list Other projects, so a project can be moved there while the group is hidden.
 - **Sidebar**: each area collapses, projects indented under it. Collapsed state is remembered across launches.
 - **Order**: projects in an area follow the area's `children`. Areas are top-level, so their order is a settings key. Both are draggable in this version. The agent is not meant to reorder the sidebar, so order living in settings costs it nothing.
-- **Month filter**: each area has a checkbox that ticks or unticks all its projects; each project can still be ticked on its own. The area's tick is derived from its projects (all, none, some), not stored.
+- **Month filter**: each area has a checkbox that ticks or unticks all its projects; each project can still be ticked on its own. The area's tick is derived from its projects (all, none, some), not stored. Partly ticked shows a dash, and clicking it ticks them all. An empty area has no checkbox. The checkbox shows only while its row is hovered (revised the same day: two kinds of checkbox in one column were hard to tell apart; an eye icon was tried and rejected).
 - **Sidebar look** (revised 2026-12-19, replacing native section headers): an area is a row laid out like a project row, with a disclosure chevron where the colour bar goes. Its projects are indented so their colour bars sit under the area's name. Clicking anywhere on the row toggles it; later, once the area page exists, the click may open the page and only the chevron toggle.
 - **Naming**: inline in the sidebar. New Area adds a header whose name is ready to type; Rename makes the name editable in place. Return saves, Escape cancels; a blank name isn't saved.
 - **Buttons**: the sidebar's bottom button becomes a "+" menu with New Project and New Area.

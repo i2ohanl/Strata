@@ -12,26 +12,39 @@ struct AreaRow: View {
     /// Other projects has no menu: it can't be renamed or deleted.
     let isFixed: Bool
     let isEmpty: Bool
+    /// `nil` outside the calendar, and for an area with nothing to show.
+    var filterState: CalendarFilterState?
     @Binding var isRenaming: Bool
     var onToggle: () -> Void
     var onRename: (String) -> Void
     var onDelete: () -> Void
+    var onSetShown: (Bool) -> Void = { _ in }
 
     @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 6) {
             AreaChevron(isExpanded: isExpanded)
+                .accessibilityHidden(true)
             if isRenaming {
                 AreaNameField(initialName: title, onSave: { name in
                     isRenaming = false
                     onRename(name)
                 }, onCancel: { isRenaming = false })
             } else {
+                // On the name, not the row: there it would also replace the checkbox's own press.
                 Text(title)
                     .lineLimit(1)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, onToggle)
+                    .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
             }
             Spacer(minLength: 0)
+            if let filterState {
+                // Only on hover, so it isn't taken for one of the projects' checkboxes.
+                CalendarFilterCheckbox(color: .areaCheckbox, state: filterState, onSet: onSetShown)
+                    .opacity(isHovered ? 1 : 0)
+            }
         }
         .padding(.vertical, 4)
         .padding(.horizontal, 6)
@@ -50,9 +63,6 @@ struct AreaRow: View {
                     .disabled(!isEmpty)
             }
         }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if !isRenaming { onToggle() } }
-        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
     }
 }
 

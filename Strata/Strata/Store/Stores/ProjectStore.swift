@@ -77,10 +77,16 @@ final class ProjectStore {
             ?? projects.first
     }
 
+    func calendarFilterState(of projectIDs: [UUID]) -> CalendarFilterState {
+        CalendarFilterState(
+            shown: projectIDs.filter { !hiddenCalendarProjectIDs.contains($0) }.count,
+            of: projectIDs.count)
+    }
+
     /// Only ids of current projects are written, so a deleted project's id drops out here.
-    func setShownOnCalendar(_ shown: Bool, projectID: UUID) throws {
+    func setShownOnCalendar(_ shown: Bool, projectIDs: [UUID]) throws {
         var hidden = hiddenCalendarProjectIDs
-        if shown { hidden.remove(projectID) } else { hidden.insert(projectID) }
+        if shown { hidden.subtract(projectIDs) } else { hidden.formUnion(projectIDs) }
         let kept = projects.map(\.id).filter(hidden.contains)
 
         try database.dbQueue.write { db in try db.setSettingIDs(Self.hiddenCalendarProjectsKey, kept) }

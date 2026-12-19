@@ -22,7 +22,10 @@ struct ProjectRow: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let isShownOnCalendar {
-                    ProjectFilterCheckbox(color: Color(stored: content.color), isOn: isShownOnCalendar)
+                    CalendarFilterCheckbox(
+                        color: Color(stored: content.color),
+                        state: isShownOnCalendar.wrappedValue ? .all : .none,
+                        onSet: { isShownOnCalendar.wrappedValue = $0 })
                 }
             }
             .padding(.vertical, 4)

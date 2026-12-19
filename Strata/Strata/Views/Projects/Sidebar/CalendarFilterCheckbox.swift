@@ -1,26 +1,27 @@
 //
-//  ProjectFilterCheckbox.swift
+//  CalendarFilterCheckbox.swift
 //  Strata
 //
 
 import SwiftUI
 
-struct ProjectFilterCheckbox: View {
+struct CalendarFilterCheckbox: View {
     let color: Color
-    @Binding var isOn: Bool
+    let state: CalendarFilterState
+    var onSet: (_ shown: Bool) -> Void
 
     private let shape = RoundedRectangle(cornerRadius: 4)
 
     var body: some View {
         Button {
-            isOn.toggle()
+            onSet(state.showsAfterClick)
         } label: {
             shape
-                .fill(isOn ? color : .clear)
+                .fill(state == .none ? .clear : color)
                 .overlay(shape.strokeBorder(color, lineWidth: 1.5))
                 .overlay {
-                    if isOn {
-                        Image(systemName: "checkmark")
+                    if state != .none {
+                        Image(systemName: state == .all ? "checkmark" : "minus")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.onLightFill)
                     }
@@ -30,8 +31,16 @@ struct ProjectFilterCheckbox: View {
         }
         .buttonStyle(.plain)
         .pointerStyle(.link)
-        .help(isOn ? "Hide on calendar" : "Show on calendar")
+        .help(state.showsAfterClick ? "Show on calendar" : "Hide on calendar")
         .accessibilityLabel("Show on calendar")
-        .accessibilityValue(isOn ? "On" : "Off")
+        .accessibilityValue(accessibilityValue)
+    }
+
+    private var accessibilityValue: String {
+        switch state {
+        case .all: "On"
+        case .some: "Mixed"
+        case .none: "Off"
+        }
     }
 }

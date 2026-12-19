@@ -188,9 +188,9 @@ struct ProjectStoreTests {
         let hidden = try store.createProject(title: "Hidden", color: .mint, description: "")
         let shown = try store.createProject(title: "Shown", color: .coral, description: "")
 
-        try store.setShownOnCalendar(false, projectID: hidden.id)
-        try store.setShownOnCalendar(false, projectID: shown.id)
-        try store.setShownOnCalendar(true, projectID: shown.id)
+        try store.setShownOnCalendar(false, projectIDs: [hidden.id])
+        try store.setShownOnCalendar(false, projectIDs: [shown.id])
+        try store.setShownOnCalendar(true, projectIDs: [shown.id])
 
         let reloaded = try ProjectStore(database: database)
         try reloaded.load()
@@ -201,10 +201,10 @@ struct ProjectStoreTests {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let deleted = try store.createProject(title: "Deleted", color: .mint, description: "")
         let other = try store.createProject(title: "Other", color: .coral, description: "")
-        try store.setShownOnCalendar(false, projectID: deleted.id)
+        try store.setShownOnCalendar(false, projectIDs: [deleted.id])
 
         try store.deleteProject(id: deleted.id)
-        try store.setShownOnCalendar(false, projectID: other.id)
+        try store.setShownOnCalendar(false, projectIDs: [other.id])
 
         #expect(store.hiddenCalendarProjectIDs == [other.id])
     }
@@ -215,7 +215,7 @@ struct ProjectStoreTests {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let unticked = try store.createProject(title: "Unticked", color: .mint, description: "")
         let ticked = try store.createProject(title: "Ticked", color: .coral, description: "")
-        try store.setShownOnCalendar(false, projectID: unticked.id)
+        try store.setShownOnCalendar(false, projectIDs: [unticked.id])
 
         #expect(store.newItemProject?.id == ticked.id)
     }
@@ -237,7 +237,7 @@ struct ProjectStoreTests {
         try store.createProject(title: "First", color: .mint, description: "")
         let used = try store.createProject(title: "Used", color: .coral, description: "")
         try store.setLastUsedProject(used.id)
-        try store.setShownOnCalendar(false, projectID: used.id)
+        try store.setShownOnCalendar(false, projectIDs: [used.id])
 
         #expect(store.newItemProject?.id == used.id)
     }
