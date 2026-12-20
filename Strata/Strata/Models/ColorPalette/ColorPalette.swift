@@ -14,6 +14,13 @@ nonisolated enum ColorPalette: String, CaseIterable, Sendable {
     case salmon = "#ffaaa5"
     case rose = "#ff8b94"
     case coral = "#ff7480"
+    case lemon = "#ffe48a"
+    case tangerine = "#ffb26b"
+    case aqua = "#7ddcec"
+    case sky = "#8cc4ff"
+    case periwinkle = "#a3aefc"
+    case lavender = "#cdb0ff"
+    case orchid = "#f5a8de"
 
     static let defaultSwatch: ColorPalette = .mint
 
@@ -28,6 +35,13 @@ nonisolated enum ColorPalette: String, CaseIterable, Sendable {
         case .salmon: "Palette/Salmon"
         case .rose: "Palette/Rose"
         case .coral: "Palette/Coral"
+        case .lemon: "Palette/Lemon"
+        case .tangerine: "Palette/Tangerine"
+        case .aqua: "Palette/Aqua"
+        case .sky: "Palette/Sky"
+        case .periwinkle: "Palette/Periwinkle"
+        case .lavender: "Palette/Lavender"
+        case .orchid: "Palette/Orchid"
         }
     }
 

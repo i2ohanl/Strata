@@ -9,9 +9,10 @@ import Testing
 
 struct ColorPaletteTests {
 
-    @Test func hasTheSevenSwatchesInPickerOrder() {
+    @Test func hasTheSwatchesInPickerOrder() {
         #expect(ColorPalette.allCases.map(\.hex) ==
-                ["#84e3c8", "#a8e6cf", "#dcedc1", "#ffd3b6", "#ffaaa5", "#ff8b94", "#ff7480"])
+                ["#84e3c8", "#a8e6cf", "#dcedc1", "#ffd3b6", "#ffaaa5", "#ff8b94", "#ff7480",
+                 "#ffe48a", "#ffb26b", "#7ddcec", "#8cc4ff", "#a3aefc", "#cdb0ff", "#f5a8de"])
         #expect(ColorPalette.defaultSwatch.hex == "#84e3c8")
     }
 

@@ -9,8 +9,10 @@ struct PalettePicker: View {
     @Binding var selection: ColorPalette
     var onPick: () -> Void
 
+    private let columns = Array(repeating: GridItem(.fixed(28), spacing: 12), count: 7)
+
     var body: some View {
-        HStack(spacing: 12) {
+        LazyVGrid(columns: columns, spacing: 12) {
             ForEach(ColorPalette.allCases, id: \.self) { swatch in
                 Button {
                     selection = swatch
@@ -26,6 +28,7 @@ struct PalettePicker: View {
                 .accessibilityAddTraits(swatch == selection ? .isSelected : [])
             }
         }
+        .fixedSize()
         .padding(14)
     }
 }

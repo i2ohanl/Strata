@@ -20,7 +20,7 @@ What is built and working on `main`, by feature.
   - "New area…" turns the menu into a name field; Escape brings the menu back
   - Dialog: the new area is saved in the same transaction as the project, so Cancel leaves nothing behind; left unnamed, the area picked before it is used
   - Header: picking an area moves the project to the end of it, and opens it if collapsed; Return or leaving the field creates the named area and moves the project in. Not undoable
-- In Calendar mode hovering an area row shows a neutral grey checkbox (`CalendarFilterCheckbox`, shared with project rows) that shows or hides all its projects in the month view; a dash when only some are shown, and clicking that shows them all. Hidden at rest so it isn't taken for a project's. Derived from the projects (`CalendarFilterState`), not stored. An empty area has none
+- In Calendar mode hovering an area row shows a neutral grey checkbox (`CalendarFilterCheckbox`, shared with project rows) that shows or hides all its projects in the month view; a dash when only some are shown, and clicking that shows them all. At rest it stays visible on a collapsed area that is checked or dashed; an open area's is hidden so it isn't taken for a project's, and so is an unchecked one. Derived from the projects (`CalendarFilterState`), not stored. An empty area has none
 - Nested areas: they nest to any depth; a sub-area's `parent_id` is its area, whose `children` lists sub-areas before projects. `createArea(in:)`, `moveArea(into:at:)`; putting something in a collapsed area opens it and the areas around it; Other projects holds no sub-areas
   - Sidebar: each level is indented, sub-areas above their area's projects (`SidebarRows.depths`); collapsing an area hides everything under it
   - Right-click a user area for New Area Inside: opens the area and names the new one in place, after its sub-areas
@@ -47,6 +47,7 @@ What is built and working on `main`, by feature.
 - Project page header: area, title, description, "Updated" date, delete behind a confirmation
 - Header edits in place: title and description save on a typing pause (like content blocks), on Return and when the page is left; a blank title isn't saved and is put back when focus leaves
 - Thin colour bar before the title opens the swatch popover
+- Fixed palette of 14 colours (`ColorPalette`), picked from two rows of seven (`PalettePicker`); calendar items use the same picker
 - Colour stored as a lowercase hex string
 - No edit dialog
 

@@ -43,9 +43,8 @@ struct AreaRow: View {
             }
             Spacer(minLength: 0)
             if let filterState {
-                // Only on hover or highlight, so it isn't taken for one of the projects' checkboxes.
                 CalendarFilterCheckbox(color: .areaCheckbox, state: filterState, onSet: onSetShown)
-                    .opacity(isHovered || isHighlighted ? 1 : 0)
+                    .opacity(showsCheckbox(for: filterState) ? 1 : 0)
             }
         }
         .sidebarRowBox(isHovered: isHovered, isHighlighted: isHighlighted)
@@ -63,6 +62,11 @@ struct AreaRow: View {
                     .disabled(!isEmpty)
             }
         }
+    }
+
+    /// Hidden at rest while open, so it isn't taken for one of the projects' checkboxes.
+    private func showsCheckbox(for state: CalendarFilterState) -> Bool {
+        isHovered || isHighlighted || (!isExpanded && state != .none)
     }
 }
 
