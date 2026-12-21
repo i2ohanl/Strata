@@ -73,17 +73,42 @@ extension ProjectSidebar {
         if !moved, leavesAtEnd { leave(direction, in: rows) }
     }
 
-    /// The list keeps Tab to itself, so the window is asked to move focus on.
-    /// With nothing else to take focus, as in the calendar, the highlight goes round.
+    /// The list keeps Tab to itself, so focus is moved on for it: to the streak card below, or by the window.
+    /// With nothing else to take focus, as in the calendar, it goes round to the other end.
     private func leave(_ direction: SidebarHighlight.Direction, in rows: SidebarRows) {
+        let stops = streakStore.cardFocusOrder.stops
+        switch direction {
+        case .next:
+            if let first = stops.first { streakCardFocus = first } else { leaveDownwards(in: rows) }
+        case .previous:
+            highlight.forgetRow()
+            let window = NSApp.keyWindow
+            let list = window?.firstResponder
+            window?.selectPreviousKeyView(nil)
+            guard window?.firstResponder === list else { return }
+            if let last = stops.last { streakCardFocus = last } else { highlight.wrapRound(.previous, in: rows) }
+        }
+    }
+
+    func leaveStreakCard(_ direction: SidebarHighlight.Direction, in rows: SidebarRows) {
+        switch direction {
+        case .next:
+            leaveDownwards(in: rows)
+        case .previous:
+            highlight.wrapRound(.previous, in: rows)
+            isListFocused = true
+        }
+    }
+
+    private func leaveDownwards(in rows: SidebarRows) {
         highlight.forgetRow()
         let window = NSApp.keyWindow
-        let list = window?.firstResponder
-        switch direction {
-        case .next: window?.selectNextKeyView(nil)
-        case .previous: window?.selectPreviousKeyView(nil)
+        let previous = window?.firstResponder
+        window?.selectNextKeyView(nil)
+        if window?.firstResponder === previous || window?.firstResponder is NSTableView {
+            highlight.wrapRound(.next, in: rows)
+            isListFocused = true
         }
-        if window?.firstResponder === list { highlight.wrapRound(direction, in: rows) }
     }
 }
 
@@ -95,7 +120,7 @@ private extension KeyPress {
     }
 }
 
-private extension KeyEquivalent {
+extension KeyEquivalent {
     /// What Shift-Tab arrives as.
     static let backTab = KeyEquivalent("\u{19}")
 }

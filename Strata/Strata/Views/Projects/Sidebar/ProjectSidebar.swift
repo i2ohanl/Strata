@@ -7,6 +7,7 @@ import SwiftUI
 
 struct ProjectSidebar: View {
     @Environment(ProjectStore.self) var store
+    @Environment(StreakStore.self) var streakStore
 
     let mode: MainMode
     @Binding var selection: UUID?
@@ -21,6 +22,7 @@ struct ProjectSidebar: View {
     @State var renamingAreaID: UUID?
     @State var areaPendingDelete: Block?
     @FocusState var isListFocused: Bool
+    @FocusState var streakCardFocus: StreakCardFocus?
     @State var highlight = SidebarHighlight()
 
     var body: some View {
@@ -58,6 +60,10 @@ struct ProjectSidebar: View {
                     if let id { proxy.scrollTo(id) }
                 }
             }
+
+            StreakCard(
+                allowsHidingBadges: mode == .calendar, focus: $streakCardFocus,
+                onLeave: { leaveStreakCard($0, in: rows) })
 
             Divider()
 

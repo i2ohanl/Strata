@@ -230,4 +230,5 @@ struct RootView: View {
     return RootView()
         .environment(store)
         .environment(store.blocks)
+        .environment(try! StreakStore(database: store.database))
 }

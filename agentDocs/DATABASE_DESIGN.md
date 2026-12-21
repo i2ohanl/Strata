@@ -2,7 +2,7 @@
 
 ### Shape
 
-**One table for all block types.**: `parent_id` must be able to point at *any* block regardless of type, and per-type tables cannot express that cleanly. A `type` discriminator plus two JSON blobs carries the per-type variation.
+**One table for all block types** (streaks aren't blocks; see below)**.**: `parent_id` must be able to point at *any* block regardless of type, and per-type tables cannot express that cleanly. A `type` discriminator plus two JSON blobs carries the per-type variation.
 
 `type` is **free text**, validated by a code-side type registry rather than a DB `CHECK`. Adding a type later is then a code change, never a table rebuild.
 
@@ -16,6 +16,17 @@ Metadata timestamps (`updated_at`, `deleted_at`, `archived_at`) are epoch-millis
 
 `created_at` was deliberately dropped. It is not load-bearing.
 
+### Streaks
+
+The one feature outside `blocks`, decided 2026-12-21. A streak holds nothing, sits inside nothing and has no project, and it must be removable without touching the rest. Everything is in `Streaks/`, and `StreakStore` is the only code that reads or writes these tables.
+
+- **`streaks`** has a row per streak. `targets` is a JSON list of `{ start_date, days_per_week }`, one entry per change, so earlier days are still judged by the target they had. It is a list, not a table, because targets change too rarely for two devices to conflict over them.
+- **`streak_marks`** has a row per marked day, with the badge's place in its day box as `x` and `y` from 0 to 1. A row per day, rather than a list in the streak, so marks made on two devices both survive v2's last-write-wins.
+- **The count is never stored**; `StreakProgress` works it out from the marks.
+- `icon` and `color` are names from `StreakCatalog` (`Streaks/Appearance/`), which lists every symbol and hex code, so either can be changed without touching saved streaks. A name missing from it still loads, with a stand-in look.
+- Deleting a streak deletes its marks, by `ON DELETE CASCADE`. Streak edits never go through the undo journal.
+- v2 sync has to cover both tables, and will need to record deletions.
+
 ### Indexes
 
 One index, on `parent_id`. Tree walks — a project's children, a subtree for cascade or archive — are the hot query, and SQLite does not auto-index foreign key columns.
@@ -28,6 +39,8 @@ Deliberately omitted:
 
 1. **`v1`** — the schema below and its seed settings.
 2. **`areas`** — no schema change. Creates the Other projects area, moves every project with a `NULL` parent into it, and stores its id in `settings.default_area`.
+
+3. **`streaks`** — adds `streaks` and `streak_marks`; nothing else changes. Registered from `Streaks/Store/DatabaseMigrator+Streaks.swift`.
 
 Nested areas needed no migration: a sub-area is an `area` row whose `parent_id` is another area.
 
@@ -88,10 +101,34 @@ CREATE INDEX idx_blocks_parent ON blocks(parent_id);
 -- sidebar_area_order (JSON array of top-level area ids, without Other projects, which
 -- is always last; a sub-area's order is in its parent's children), sidebar_collapsed_areas
 -- (JSON array of the collapsed areas' ids).
+-- streak_card_size and streak_badges_hidden (how the sidebar's streak card was left).
 -- Written by the "areas" migration: default_area (id of the Other projects area).
 CREATE TABLE settings (
     key   TEXT PRIMARY KEY,
     value TEXT
+);
+
+-- Added by the "streaks" migration.
+CREATE TABLE streaks (
+    id         TEXT    PRIMARY KEY,          -- UUID
+    owner_id   TEXT    NOT NULL,             -- the same constant id as blocks
+    name       TEXT    NOT NULL,
+    icon       TEXT    NOT NULL,             -- by name, from StreakCatalog
+    color      TEXT    NOT NULL,             -- by name, from StreakCatalog
+    targets    TEXT    NOT NULL CHECK (json_valid(targets)),
+                                             -- JSON array of { start_date, days_per_week }
+    position   INTEGER NOT NULL,             -- order on the card
+    updated_at INTEGER NOT NULL              -- epoch ms; last-write-wins for v2 sync
+);
+
+CREATE TABLE streak_marks (
+    streak_id  TEXT    NOT NULL REFERENCES streaks(id) ON DELETE CASCADE,
+    date       TEXT    NOT NULL,             -- YYYY-MM-DD
+    x          REAL    NOT NULL CHECK (x BETWEEN 0 AND 1),
+    y          REAL    NOT NULL CHECK (y BETWEEN 0 AND 1),
+                                             -- the badge's place in its day box
+    updated_at INTEGER NOT NULL,             -- epoch ms
+    PRIMARY KEY (streak_id, date)
 );
 ```
 

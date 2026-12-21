@@ -1,6 +1,6 @@
 # Streaks
 
-Status: behaviour settled 2026-12-21. Nothing built. The table design is agreed in step 2, and the card's remaining details before step 3.
+Status: behaviour settled 2026-12-21. Steps 1 to 3 built the same day: the rule (`Streaks/Rule/`), storage (`Streaks/Store/`) and the card with its popup (`Streaks/Card/`, `Streaks/Appearance/`). Next: step 4, badges on the calendar. Until then the card's checkbox is saved but has nothing to hide.
 
 ## What it is
 
@@ -20,6 +20,7 @@ From the author, 2026-12-21:
 - **Removable**: streaks are a self-contained feature that could be taken out without the rest of the app feeling different to use. So they add nothing to the New Project or Area dialog (that is for containers only), the "+ New" menu or the item dialogs.
 - **No ending or retiring**: a streak no longer needed is deleted. Retiring is designed only if the need comes up.
 - **Storage**: tables of their own, outside `blocks`. A deliberate exception to "everything is a block": it keeps the feature removable, and with a row per marked day, marks made on two devices both survive v2 sync. Considered: one block per streak with its marked days as a list in `content`; last-write-wins per row would lose one side's marks unless the lists were merged.
+- **Tables** (2026-12-21): `streaks`, a row per streak, and `streak_marks`, a row per marked day with the badge's place. A streak's targets are a JSON list in its row, `[{ "start_date", "days_per_week" }]`, the author's simplification of a third table: they change too rarely for v2 sync to lose one. Icon and colour are stored by name, so a symbol or shade can change without touching saved streaks. The limit of 4 is in code. No `deleted_at`; v2 adds it if sync needs it.
 - **Creating**: a "+" on the card opens a popup to define the streak's details. If more than 4 streaks are ever allowed, the same popup is where the ones in focus are chosen.
 - **How many**: at most 4 running at a time.
 - **Sidebar**: a card in the corner showing every running streak. Replaces the first idea of pinning 2 to 3, so there is no pinning and no separate list of running streaks. The author designs its look later.
@@ -41,7 +42,9 @@ If day 9 is marked, days 10 and 11 must be too.
 ### What the rule needs in code
 
 - Only 7-day stretches that begin on or after the streak's first marked day are judged. Otherwise a new streak could not count 1 and 2 on the way to 3.
-- A stretch is judged once its last day is over, so an unmarked today never breaks a streak.
+- An unmarked today never breaks a streak, since the day isn't over.
+- A streak breaks as soon as a 7-day stretch can no longer reach the target, not when the stretch ends: at 3 a week, on the 5th rest day in it. Found while building. Otherwise a new daily streak that missed day 2 would keep counting until day 7. Once a first week is complete, both give the same result (tested for every way to mark 12 days).
+- Marking again after a break starts a new run at 1.
 
 ## Settled details
 
@@ -65,11 +68,11 @@ Proposed by the agent, agreed by the author 2026-12-21.
 | Purple | `#8a4be8` | lavender |
 | Pink | `#d83aa6` | orchid |
 
-- The popup's fields: name, icon, colour, days a week. The "+" is greyed out while 4 are running. With no streaks the card shows only its title and the "+".
+- The popup's fields: icon, colour, name, days a week; its look is under Popup design. The "+" is greyed out while 4 are running. With no streaks the card shows only its title and the "+".
 - Editing: right-click a streak on the card for Edit, which opens the same popup.
 - Delete: right-click a streak on the card, behind a confirmation that says its badges go too.
 - In Project mode the card stays, and clicking still marks today. Dragging does nothing, as there is no calendar to drop on.
-- Code: its own folders, with one small hook each in the sidebar (the card) and the day box (a layer of badges over it).
+- Code: everything in `Streaks/` (`Rule/`, `Store/`, `Appearance/`, `Card/`, `Form/`, `Badges/`), tests in `StrataTests/Streaks/`. Outside it, only one small hook each in the sidebar (the card) and the day box (a layer of badges over it), and the migration, which has to sit in the app's one ordered list.
 - Store only the habit and its marked days; work out the count from those.
 - Any past day can be marked, future days can't. Marking a forgotten day can repair a broken streak.
 - No longest streak: the author doesn't need it, so it is neither calculated nor shown.
@@ -85,26 +88,34 @@ From the author, 2026-12-21, starting from their Figma design:
 - **A checkbox** shows or hides all streak badges on the calendar, in both views, like the sidebar's area and project checkboxes.
 - **Marks on a badge's corner**, on the card only: a small white tick once today is marked, an orange dot when today is the last day to mark it before the streak breaks.
 
-Drawn by the agent on top of that, to confirm:
+Drawn by the agent on top of that, agreed by the author 2026-12-21:
 - The header holds, from the left: chevron, "Streaks", a button switching between grid and list, "+", checkbox. The last one lines up with the other checkboxes. Collapsed, only the chevron, name and checkbox show.
 - Clicking the header collapses the card from either size. It always reopens as the grid. The size is remembered across launches.
 - A dark panel instead of cream. Counts use the pale palette colour each badge colour comes from.
-- Grid: count above the name; deadline on hover. List: "By Thu" or "Due today" under the name.
+- Grid: count above the name; deadline on hover. List: "By Thu", "Due today", or "Start today" with nothing running, under the name.
 - The checkbox shows in Calendar mode only and is remembered across launches. Hiding badges never changes a streak, and clicking a streak still marks today. Dropping a badge while they are hidden shows them again.
+
+## Popup design
+
+Redesigned by the author 2026-12-21; the first version, rows of icon and colour circles, was rejected.
+- **Two reels**, like a slot machine's: icons on the left, colours on the right, with a large badge between them combining the two. Each is a dark track of large circles that loops round. A white ring marks the selected one; the circles above and below fade and are cut off by the track's edge, so it doesn't look as if there are only three. Scroll, drag, click a neighbour, or use the up and down arrows.
+- **Name** under the reels.
+- **Days a week** is a slider with seven stops, in the badge's colour, under the words "3 days a week". No line about rest days.
+- **A round "?"** at the bottom left, level with Cancel and Save, only brightens on hover. What it explains is still to be decided.
 
 ## Build order
 
 Each step is checked by the author before the next.
 
-1. **The rule**: pure logic in `Models/`, with tests. From marked days and targets it works out the current count and the day the next mark is due.
-2. **Storage**: table design agreed first, then the migration and a streak store (create, edit, delete, mark, move and remove a badge), with tests.
-3. **The card and its popup**: create, edit, delete, and click to mark today. Follows Card design above.
+1. **The rule** (done 2026-12-21): pure logic, with tests. From marked days and targets it works out the current count and the day the next mark is due.
+2. **Storage** (done 2026-12-21): the migration and a streak store (create, edit, delete, mark, move and remove a badge), with tests.
+3. **The card and its popup** (done 2026-12-21): create, edit, delete, and click to mark today. Follows Card design above.
 4. **Badges on the calendar**: drawn in both views at their saved place, right-click to remove, and the card's checkbox to hide them all.
 5. **Dragging**: from the card onto a day, then moving badges within and between days. Try the clash with `newItemDrag` first.
 
 ## Rules to update when built (each needs the author's OK)
 
-- `CLAUDE.md` and `agentDocs/DATABASE_DESIGN.md`: streaks have their own tables, and why. v2 sync has to cover them.
+- Done: `CLAUDE.md` and `agentDocs/DATABASE_DESIGN.md`: streaks have their own tables, and why. v2 sync has to cover them.
 - `agentDocs/TODO.md`: an item pointing here, from now until it is built.
 
 ## Notes for building
@@ -113,3 +124,5 @@ From reading the month view on 2026-12-21, nothing tried yet:
 - The card is in the sidebar and the days are in the calendar pane, so this needs system drag and drop (`draggable` and `dropDestination`), which the app doesn't use yet. The drop point inside the day box gives the position.
 - `MonthCalendarView.newItemDrag` already turns a drag between days into a new multi-day item. Dragging a badge must take priority over it. Check this in the running app first; it is the main risk.
 - `brain.head.profile` is hard to make out at 20 pt. Check it at the real badge size; `brain.fill` is a possible swap, if the author agrees.
+- Every icon and colour is one line in `StreakCatalog` (`Streaks/Appearance/`); add a line to add one.
+- The keyboard treats the card as the sidebar's last rows: the list's Tab goes on into it (`ProjectSidebar+Keyboard`). To check Tab past its ends, Strata has to be the active app: in the background it has no key window, and leaving the card falls back to going round.

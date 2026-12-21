@@ -36,6 +36,19 @@ What is built and working on `main`, by feature.
   - Shift-Cmd + and Shift-Cmd - open and close every area, sub-areas and Other projects included, from anywhere but a dialog. View ▸ Open All Areas and Close All Areas
 - Area operations in `ProjectStore+Areas.swift`, moves in `+Moves`, ordering in `+SidebarOrder`, the area a project goes into in `+AreaTarget`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
 
+## Streaks (badges on the calendar are still to come, plan in `plans/STREAKS.md`)
+- A habit marked by day, with a target of 1 to 7 days a week: any 7 days in a row must hold the target, or the count goes back to 0 (`StreakProgress`)
+- Not blocks: own tables (`streaks`, `streak_marks`) and own folder, `Streaks/`
+- `StreakCard` at the bottom of the sidebar, in both modes; at most 4 streaks, all shown
+  - Three sizes: collapsed, a 2×2 grid and a list. The header collapses or opens it, always as the grid; the size is remembered (`settings.streak_card_size`). With no streaks, only the title and "+"
+  - Clicking a streak marks today, clicking again removes it
+  - A white tick on the badge means marked today, an orange dot due today; the list also says "By Thu", "Due today" or "Start today"
+  - "+" opens `StreakForm` (`Streaks/Form/`) in a popover: looping reels for icon and colour (`StreakReel`) with the badge between them, the name, and a slider for days a week. Its "?" (`HelpMark`) has no text yet. Right-click a streak for Edit and Delete; Delete asks first
+  - Calendar mode adds a checkbox for showing badges on the calendar (`settings.streak_badges_hidden`); it has no effect until the badges are built
+  - Keyboard: Tab and the arrows go on from the sidebar's last row through the card; Space or Return does what a click does
+- The 8 icons and 8 colours are listed in `StreakCatalog`
+- Not undoable
+
 ## Projects
 - Sidebar list, grouped by area
 - Sidebar marks each project with a thin colour bar, like the header's
@@ -180,3 +193,4 @@ What is built and working on `main`, by feature.
 - Calendar preview layout
 - Month grid, day entries and week layout
 - Notifications
+- Streaks: the rule, storage, the card's texts and keyboard order, the catalogue

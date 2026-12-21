@@ -5,6 +5,7 @@ import SwiftUI
 @main
 struct StrataApp: App {
     @State private var projectStore: ProjectStore
+    @State private var streakStore: StreakStore
     @State private var notificationSync: NotificationSync?
 
     init() {
@@ -12,6 +13,7 @@ struct StrataApp: App {
         do {
             let store = try ProjectStore(database: try AppDatabase.onDisk())
             _projectStore = State(initialValue: store)
+            _streakStore = State(initialValue: try StreakStore(database: store.database))
             _notificationSync = State(initialValue: Self.startNotifications(database: store.blocks.database))
         } catch {
             fatalError("Could not open the calendar database: \(error)")
@@ -36,6 +38,7 @@ struct StrataApp: App {
             RootView()
                 .environment(projectStore)
                 .environment(projectStore.blocks)
+                .environment(streakStore)
                 // Dark only: the colour tiers are tuned for it.
                 .preferredColorScheme(.dark)
         }

@@ -133,6 +133,8 @@ nonisolated struct AppDatabase {
                 arguments: [areaID])
         }
 
+        migrator.registerStreaks()
+
         return migrator
     }()
 }

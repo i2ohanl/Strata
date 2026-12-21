@@ -26,7 +26,7 @@ struct AreaRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            AreaChevron(isExpanded: isExpanded)
+            SidebarChevron(isExpanded: isExpanded)
                 .accessibilityHidden(true)
             if isRenaming {
                 AreaNameField(initialName: title, onSave: { name in
@@ -67,18 +67,5 @@ struct AreaRow: View {
     /// Hidden at rest while open, so it isn't taken for one of the projects' checkboxes.
     private func showsCheckbox(for state: CalendarFilterState) -> Bool {
         isHovered || isHighlighted || (!isExpanded && state != .none)
-    }
-}
-
-/// As wide as `ProjectRow`'s colour bar, so names line up.
-private struct AreaChevron: View {
-    let isExpanded: Bool
-
-    var body: some View {
-        Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-            .frame(width: 10, height: 19)
     }
 }

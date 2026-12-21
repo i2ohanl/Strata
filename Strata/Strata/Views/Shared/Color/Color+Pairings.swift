@@ -34,6 +34,8 @@ extension ShapeStyle where Self == Color {
     /// A hovered sidebar row, quieter than a hovered button.
     static var rowHoverHighlight: Color { Color.shadeLight.opacity(.trace) }
 
+    static var helpMark: Color { Color.shadeLight.opacity(.subtle) }
+
     static var pressShade: Color { Color.shadeDark.opacity(.subtle) }
 
     // MARK: Text on a fill
