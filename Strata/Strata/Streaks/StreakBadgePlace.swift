@@ -15,15 +15,20 @@ nonisolated struct StreakBadgePlace: Equatable, Sendable {
         self.y = min(max(y, 0), 1)
     }
 
-    /// Along the bottom edge, which events fill last: the spot farthest from any other badge, leftmost first.
-    static func clear(of others: [StreakBadgePlace]) -> StreakBadgePlace {
-        let spots = (0...3).map { StreakBadgePlace(x: Double($0) / 3, y: 1) }
+    /// Where badges placed from the card go: the box's top-left corner, a little larger than a ninth of it, kept about 12 pt off its walls.
+    static let scatterX = 0.1...0.4
+    static let scatterY = 0.1...0.4
+
+    /// A random spot in `scatterX` and `scatterY`, as clear of the day's other badges as a few tries allow.
+    static func scattered(
+        among others: [StreakBadgePlace], using generator: inout some RandomNumberGenerator
+    ) -> StreakBadgePlace {
+        let tries = (0..<12).map { _ in
+            StreakBadgePlace(x: .random(in: scatterX, using: &generator), y: .random(in: scatterY, using: &generator))
+        }
         func room(at spot: StreakBadgePlace) -> Double {
             others.map { hypot($0.x - spot.x, $0.y - spot.y) }.min() ?? .infinity
         }
-        let enough = 0.2
-        return spots.first { room(at: $0) >= enough }
-            ?? spots.max { room(at: $0) < room(at: $1) }
-            ?? spots[0]
+        return tries.max { room(at: $0) < room(at: $1) } ?? tries[0]
     }
 }

@@ -34,6 +34,8 @@ struct MonthDayCell<Items: View>: View {
         .padding(.horizontal, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .topTrailing) { dayNumber }
+        .overlay { DayStreakBadges(day: day) }
+        .streakBadgeDropTarget(on: day)
         .background { elapsedHatch }
         .background(alignment: .leading) { Rectangle().fill(.gridLine).frame(width: 1) }
         .contentShape(Rectangle())

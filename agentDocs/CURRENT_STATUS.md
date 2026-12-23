@@ -36,7 +36,7 @@ What is built and working on `main`, by feature.
   - Shift-Cmd + and Shift-Cmd - open and close every area, sub-areas and Other projects included, from anywhere but a dialog. View ▸ Open All Areas and Close All Areas
 - Area operations in `ProjectStore+Areas.swift`, moves in `+Moves`, ordering in `+SidebarOrder`, the area a project goes into in `+AreaTarget`; settings reads and writes are on `Database` (`Database+Settings.swift`) so they share a transaction with the blocks
 
-## Streaks (badges on the calendar are still to come, plan in `plans/STREAKS.md`)
+## Streaks (plan in `plans/STREAKS.md`)
 - A habit marked by day, with a target of 1 to 7 days a week: any 7 days in a row must hold the target, or the count goes back to 0 (`StreakProgress`)
 - Not blocks: own tables (`streaks`, `streak_marks`) and own folder, `Streaks/`
 - `StreakCard` at the bottom of the sidebar, in both modes; at most 4 streaks, all shown
@@ -44,7 +44,13 @@ What is built and working on `main`, by feature.
   - Clicking a streak marks today, clicking again removes it
   - A white tick on the badge means marked today, an orange dot due today; the list also says "By Thu", "Due today" or "Start today"
   - "+" opens `StreakForm` (`Streaks/Form/`) in a popover: looping reels for icon and colour (`StreakReel`) with the badge between them, the name, and a slider for days a week. Its "?" (`HelpMark`) has no text yet. Right-click a streak for Edit and Delete; Delete asks first
-  - Calendar mode adds a checkbox for showing badges on the calendar (`settings.streak_badges_hidden`); it has no effect until the badges are built
+  - Calendar mode adds a checkbox for showing badges on the calendar (`settings.streak_badges_hidden`)
+- Badges on the calendar (`Streaks/Badges/`): each marked day shows the streak's badge, 22 pt, at its saved place anywhere in the day box, in both month views, over events and the day number (`DayStreakBadges`, the one hook in `MonthDayCell`)
+  - Clicking a streak on the card adds or removes today's badge at once, at a random spot in the box's top-left corner (0.1 to 0.4 each way), about 12 pt off its walls, apart from the others (`StreakBadgePlace.scattered`)
+  - Each leans up to 30° either way, worked out from the streak and the day, not stored (`StreakBadgeTilt`)
+  - Hover shows the streak's name; a click does nothing, and a double-click doesn't open the new-item popover
+  - Right-click for Remove, without asking first
+- Dragging badges (`StreakBadgeDragging`, a layer over the window from `RootView`): drag a streak from the card onto a day to mark it, or a badge within or between days to move it. The badge itself lifts out, follows the pointer and lands exactly where it's let go, leaning as it will on the day under it. Starting on a badge never starts the new-item drag. A future day, or anywhere off the days, doesn't take it. Dropping turns hidden badges back on. In Project mode nothing is picked up
   - Keyboard: Tab and the arrows go on from the sidebar's last row through the card; Space or Return does what a click does
 - The 8 icons and 8 colours are listed in `StreakCatalog`
 - Not undoable
@@ -193,4 +199,4 @@ What is built and working on `main`, by feature.
 - Calendar preview layout
 - Month grid, day entries and week layout
 - Notifications
-- Streaks: the rule, storage, the card's texts and keyboard order, the catalogue
+- Streaks: the rule, storage, the card's texts and keyboard order, the catalogue, badges' places, scattering and tilt, and each day's badges

@@ -115,6 +115,7 @@ struct StreakCard: View {
     ) -> some View {
         label()
             .streakCardControl(.streak(streak.id), focus: focus) { perform { try store.toggleToday(streak.id, today: today) } }
+            .streakBadgeDrag(streak) { errorMessage = $0 }
             .help(progress.isMarkedToday ? "Remove today’s mark" : "Mark today · \(progress.dueText(today: today))")
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(streak.name), \(progress.count)")

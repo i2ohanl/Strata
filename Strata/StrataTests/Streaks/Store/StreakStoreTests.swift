@@ -242,7 +242,7 @@ struct StreakStoreTests {
         #expect(throws: StreakStoreError.notFound) { try store.delete(id: streak.id) }
     }
 
-    @Test func toggleTodayMarksClearOfOtherBadgesThenTakesItBack() throws {
+    @Test func toggleTodayMarksApartFromOtherBadgesThenTakesItBack() throws {
         let first = try createGym()
         let second = try createGym()
 

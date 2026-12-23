@@ -125,12 +125,14 @@ final class StreakStore {
         marks[id, default: [:]][day] = place
     }
 
-    /// Marks today, clear of the day's other badges, or takes today's mark back.
+    /// Marks today, scattered among the day's other badges, or takes today's mark back.
     func toggleToday(_ id: Streak.ID, today: CalendarDate) throws {
         if marks[id]?[today] != nil {
             try unmark(id, on: today)
         } else {
-            try mark(id, on: today, at: .clear(of: marks.values.compactMap { $0[today] }), today: today)
+            var generator = SystemRandomNumberGenerator()
+            let place = StreakBadgePlace.scattered(among: marks.values.compactMap { $0[today] }, using: &generator)
+            try mark(id, on: today, at: place, today: today)
         }
     }
 

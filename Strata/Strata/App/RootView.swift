@@ -51,6 +51,7 @@ struct RootView: View {
                 projectDetail
             }
         }
+        .streakBadgeDragLayer()
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("View", selection: $mode) {

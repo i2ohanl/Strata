@@ -1,6 +1,6 @@
 # Streaks
 
-Status: behaviour settled 2026-12-21. Steps 1 to 3 built the same day: the rule (`Streaks/Rule/`), storage (`Streaks/Store/`) and the card with its popup (`Streaks/Card/`, `Streaks/Appearance/`). Next: step 4, badges on the calendar. Until then the card's checkbox is saved but has nothing to hide.
+Status: behaviour settled 2026-12-21. Steps 1 to 3 built the same day: the rule (`Streaks/Rule/`), storage (`Streaks/Store/`) and the card with its popup (`Streaks/Card/`, `Streaks/BadgeCatalog/`). Steps 4 and 5, badges on the calendar and dragging them (`Streaks/Badges/`), built the same day. All five steps are built.
 
 ## What it is
 
@@ -52,9 +52,9 @@ Proposed by the agent, agreed by the author 2026-12-21.
 
 - **Keeping a badge's place**: store x and y from 0 to 1 with each marked day, where 0 and 1 put the badge right against an edge. Nothing is stored in points, so a badge keeps its relative place when the window is resized or the month has 4, 5 or 6 rows, and is never cut off. The same place is used in the pill and colour views.
 - Badges are drawn over events and move only when dragged, even if they cover something. Badges in one day may overlap.
-- Dragging a badge within its day moves it; onto another day moves the mark there. Dropped on a day that already has that streak, the existing badge moves to the drop point. A drop on a future day is refused.
+- Dragging a badge within its day moves it; onto another day moves the mark there. Dropped on a day that already has that streak, the existing badge moves to the drop point. A drop on a future day, or off the days, is refused without a message, and the badge stays where it was.
 - Right-clicking a badge offers Remove.
-- A click on the card places today's badge in a free part of the box. Clicking again removes it. The same action is the way to mark today from the keyboard.
+- A click on the card places today's badge at random in the top-left corner of the box, from 0.1 to 0.4 each way (a little more than its 3×3 grid's corner), about 12 pt off the walls, apart from the day's other badges. Changed by the author 2026-12-21, from the bottom edge, then the top-left quarter: marking is an end-of-day habit, and badges should look pinned by hand. Clicking again removes it. The same action is the way to mark today from the keyboard.
 - Badge colours: 8, not 14, because neighbours such as salmon, rose and coral look the same once saturated. Each has at least 3.5:1 contrast with white.
 
 | Badge colour | Hex | From |
@@ -72,7 +72,7 @@ Proposed by the agent, agreed by the author 2026-12-21.
 - Editing: right-click a streak on the card for Edit, which opens the same popup.
 - Delete: right-click a streak on the card, behind a confirmation that says its badges go too.
 - In Project mode the card stays, and clicking still marks today. Dragging does nothing, as there is no calendar to drop on.
-- Code: everything in `Streaks/` (`Rule/`, `Store/`, `Appearance/`, `Card/`, `Form/`, `Badges/`), tests in `StrataTests/Streaks/`. Outside it, only one small hook each in the sidebar (the card) and the day box (a layer of badges over it), and the migration, which has to sit in the app's one ordered list.
+- Code: everything in `Streaks/` (`Rule/`, `Store/`, `BadgeCatalog/`, `Card/`, `Form/`, `Badges/`), tests in `StrataTests/Streaks/`. Outside it, only one small hook each in the sidebar (the card), the day box (a layer of badges over it, and where it is for a drop) and `RootView` (the layer a carried badge is drawn in, over the whole window), and the migration, which has to sit in the app's one ordered list.
 - Store only the habit and its marked days; work out the count from those.
 - Any past day can be marked, future days can't. Marking a forgotten day can repair a broken streak.
 - No longest streak: the author doesn't need it, so it is neither calculated nor shown.
@@ -95,6 +95,14 @@ Drawn by the agent on top of that, agreed by the author 2026-12-21:
 - Grid: count above the name; deadline on hover. List: "By Thu", "Due today", or "Start today" with nothing running, under the name.
 - The checkbox shows in Calendar mode only and is remembered across launches. Hiding badges never changes a streak, and clicking a streak still marks today. Dropping a badge while they are hidden shows them again.
 
+## Badges on the calendar
+
+From the author, 2026-12-21:
+- 22 pt, anywhere in the day box, the day number included.
+- A plain click does nothing, and a double-click on a badge doesn't open the new-item popup. Hovering shows the streak's name.
+- Remove, from the right-click menu, doesn't ask first.
+- Each badge leans up to 30° either way, like a pin. The angle comes from the streak and the day, so it never changes and isn't stored.
+
 ## Popup design
 
 Redesigned by the author 2026-12-21; the first version, rows of icon and colour circles, was rejected.
@@ -110,8 +118,8 @@ Each step is checked by the author before the next.
 1. **The rule** (done 2026-12-21): pure logic, with tests. From marked days and targets it works out the current count and the day the next mark is due.
 2. **Storage** (done 2026-12-21): the migration and a streak store (create, edit, delete, mark, move and remove a badge), with tests.
 3. **The card and its popup** (done 2026-12-21): create, edit, delete, and click to mark today. Follows Card design above.
-4. **Badges on the calendar**: drawn in both views at their saved place, right-click to remove, and the card's checkbox to hide them all.
-5. **Dragging**: from the card onto a day, then moving badges within and between days. Try the clash with `newItemDrag` first.
+4. **Badges on the calendar** (done 2026-12-21): drawn in both views at their saved place, right-click to remove, and the card's checkbox to hide them all.
+5. **Dragging** (done 2026-12-21): from the card onto a day, then moving badges within and between days. Try the clash with `newItemDrag` first.
 
 ## Rules to update when built (each needs the author's OK)
 
@@ -121,8 +129,8 @@ Each step is checked by the author before the next.
 ## Notes for building
 
 From reading the month view on 2026-12-21, nothing tried yet:
-- The card is in the sidebar and the days are in the calendar pane, so this needs system drag and drop (`draggable` and `dropDestination`), which the app doesn't use yet. The drop point inside the day box gives the position.
-- `MonthCalendarView.newItemDrag` already turns a drag between days into a new multi-day item. Dragging a badge must take priority over it. Check this in the running app first; it is the main risk.
+- Tried system drag and drop (`draggable` and `dropDestination`) first; the author found it clunky: a copy is picked up while the original stays, and it lands off from where it was let go. Replaced with a plain drag gesture (`StreakBadgeDragging`): the badge itself is lifted, follows the pointer from the point it was grabbed, and lands exactly where it is let go. It is drawn in a layer over the whole window, so it can cross from the card to the calendar; each day box reports where it is on screen.
+- `MonthCalendarView.newItemDrag` turns a drag between days into a new multi-day item. A drag that starts on a badge takes priority over it (checked in the app 2026-12-21).
 - `brain.head.profile` is hard to make out at 20 pt. Check it at the real badge size; `brain.fill` is a possible swap, if the author agrees.
-- Every icon and colour is one line in `StreakCatalog` (`Streaks/Appearance/`); add a line to add one.
+- Every icon and colour is one line in `StreakCatalog` (`Streaks/BadgeCatalog/`); add a line to add one.
 - The keyboard treats the card as the sidebar's last rows: the list's Tab goes on into it (`ProjectSidebar+Keyboard`). To check Tab past its ends, Strata has to be the active app: in the background it has no key window, and leaving the card falls back to going round.
