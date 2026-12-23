@@ -11,25 +11,21 @@ Items are sorted in phase order. Within phases, items are maintained in priority
 ## Bugs
 Known bugs, whatever the phase. Ranked by severity, worst first: losing data, then failing silently, then looking wrong. Add every new bug found here.
 
-1. Bug: Invalid text in a time field overwrites the time
-    - Description: `ClockTimeField` saves each valid prefix as it is typed, so text that ends up invalid keeps the last prefix instead of going back to the original time. Editing a 17:00 task and typing "7pm" saves 07:00; "25:00" saves 02:00. Affects every item dialog. Remember the time when the field gains focus and restore it if the final text isn't a time, Create and Save included. Found in code review 2026-12-19, not reproduced in the app
-2. Bug: Typing a start time after the end time moves the end hours later
-    - Description: In the Cmd-N popover, with Ends at 15:00, typing 14:00 in Starts reads "1" as 01:00 first, then `CalendarItemDraft.moveStart` keeps that 14h length and the end becomes 04:00 the next day. The same happens when a start is cleared with Backspace and retyped. Move the end only once the start is committed, or keep the length from when the field gained focus. Add a test that types the start digit by digit. Found in code review 2026-12-19, not reproduced in the app
-3. Bug: A new area's name can be lost on leaving the project page
+1. Bug: A new area's name can be lost on leaving the project page
     - Description: `AreaNameField` in the project header saves on Return or when focus leaves, but may not when the page itself goes away first (Cmd-N, or Calendar in the toolbar, while typing), so no area is created and the project doesn't move. Confirm in the app first, since it depends on SwiftUI's focus handling; if real, save from the field's `onDisappear` too. Found in code review 2026-12-19
-4. Bug: A streak reel crashes the app when stepped above its first row
+2. Bug: A streak reel crashes the app when stepped above its first row
     - Description: In the streak popup (`StreakReel`), the up arrow and VoiceOver's adjust action call `spin(to: centeredRow - 1)` unchecked. At row 0 that asks for row -1, and `ReelRows.item(at: -1)` is `-1 % 8` = -1, an index out of range, so the app traps and the popup's input is lost. Reached by holding the up arrow for about 400 rows. Clamp the row in `spin(to:)` (or re-centre to the middle turn when idle) and make `item(at:)` safe for negative rows. Found in code review 2026-12-21, not reproduced in the app
-5. Bug: Streaks that fail to load show an empty card that still allows creating
+3. Bug: Streaks that fail to load show an empty card that still allows creating
     - Description: `StreakCard` runs `store.load()` on appear; if it throws (one undecodable row fails them all), the alert says "Couldn't save that change" and the card shows no streaks. `canCreate` and the next `position` then come from the empty list, so a new streak clashes on position 0 and the total can pass 4. Give loading its own alert and keep `canCreate` false until a load succeeds. Found in code review 2026-12-21, not reproduced in the app
-6. Bug: Marking a forgotten earlier day can lower a streak's count
+4. Bug: Marking a forgotten earlier day can lower a streak's count
     - Description: `StreakProgress.currentRun` always starts at the oldest mark, and after a break restarts only at the next mark after it, so marks before the break are dropped even when they start a valid run. At 3 a week with days 4 and 8 marked, the count is 2; marking day 0 too drops it to 1 (confirmed by running the rule). Not reachable until badges can be dropped on past days (`plans/STREAKS.md` steps 4 and 5). Settle with the author what a break restarts from, and add a test that an extra mark never lowers the count. Found in code review 2026-12-21
-7. Bug: A streak reel can skip steps or pick a row it was only passing
+5. Bug: A streak reel can skip steps or pick a row it was only passing
     - Description: `StreakReel.spin(to:)` sets the target at once, but its own animated scroll is a non-idle phase, so `onScrollGeometryChange` calls `center(row)` for each row it passes and overwrites the target. Holding an arrow can then move backwards or lose presses, and Return mid-spin can save the icon or colour being passed. Pick from geometry only while the user scrolls or drags, not in `.animating`. Found in code review 2026-12-21, not reproduced in the app
-8. Bug: Crowded Calendar preview
+6. Bug: Crowded Calendar preview
     - Description: Side-by-side blocks compress text to "..."
-9. Bug: A weekly streak marked today shows today's weekday as its deadline
+7. Bug: A weekly streak marked today shows today's weekday as its deadline
     - Description: At 1 day a week, the next mark is due exactly 7 days later, and `StreakProgress.dueText` formats it as "EEE" only, so on a Monday the list says "By Mon" beside today's tick. Say "By next Mon" or add the date when `nextDue` is a week away, and test it. Found in code review 2026-12-21
-10. Bug: Month view style toggle gives no feedback on an empty month
+8. Bug: Month view style toggle gives no feedback on an empty month
     - Description: With no calendar blocks showing, Cmd-T (Show Colours / Show Pills) changes nothing visible, so there's no sign it worked or which view is on. Seen 2026-12-04. Settle together with how the colour view is toggled in the UI (Day overview item)
 
 ## Phase v0

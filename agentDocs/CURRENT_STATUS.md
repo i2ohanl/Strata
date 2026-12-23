@@ -177,6 +177,7 @@ What is built and working on `main`, by feature.
   - An event left blank is saved as untimed (30 min); one time alone, or blank times across several days, blocks Create with a message; a cloud needs both times
   - Off while a dialog is open or with no projects. Replaces the system's New Window
 - Time fields are read as they are typed, in every item dialog, so a time still being edited counts when Create is clicked (`ClockTimeField`)
+  - Only 24-hour `hh:mm` or `hhmm` counts (`09:30`, `0930`); anything else is ignored and the last valid time comes back on leaving the field
 
 ## Notifications
 - Events and tasks raise a system notification
