@@ -38,14 +38,14 @@ What is built and working on `main`, by feature.
 
 ## Streaks (plan in `plans/STREAKS.md`)
 - A habit marked by day, with a target of 1 to 7 days a week: any 7 days in a row must hold the target, or the count goes back to 0 (`StreakProgress`)
-- Not blocks: own tables (`streaks`, `streak_marks`) and own folder, `Streaks/`
+- Not blocks: own tables (`streaks`, `streak_marks`) and own folder, `Features/Streaks/`
 - `StreakCard` at the bottom of the sidebar, in both modes; at most 4 streaks, all shown
   - Three sizes: collapsed, a 2×2 grid and a list. The header collapses or opens it, always as the grid; the size is remembered (`settings.streak_card_size`). With no streaks, only the title and "+"
   - Clicking a streak marks today, clicking again removes it
   - A white tick on the badge means marked today, an orange dot due today; the list also says "By Thu", "Due today" or "Start today"
-  - "+" opens `StreakForm` (`Streaks/Form/`) in a popover: looping reels for icon and colour (`StreakReel`) with the badge between them, the name, and a slider for days a week. Its "?" (`HelpMark`) has no text yet. Right-click a streak for Edit and Delete; Delete asks first
+  - "+" opens `StreakForm` (`Features/Streaks/Form/`) in a popover: looping reels for icon and colour (`StreakReel`) with the badge between them, the name, and a slider for days a week. Its "?" (`HelpMark`) has no text yet. Right-click a streak for Edit and Delete; Delete asks first
   - Calendar mode adds a checkbox for showing badges on the calendar (`settings.streak_badges_hidden`)
-- Badges on the calendar (`Streaks/Badges/`): each marked day shows the streak's badge, 22 pt, at its saved place anywhere in the day box, in both month views, over events and the day number (`DayStreakBadges`, the one hook in `MonthDayCell`)
+- Badges on the calendar (`Features/Streaks/Badges/`): each marked day shows the streak's badge, 22 pt, at its saved place anywhere in the day box, in both month views, over events and the day number (`DayStreakBadges`, the one hook in `MonthDayCell`)
   - Clicking a streak on the card adds or removes today's badge at once, at a random spot in the box's top-left corner (0.1 to 0.4 each way), about 12 pt off its walls, apart from the others (`StreakBadgePlace.scattered`)
   - Each leans up to 30° either way, worked out from the streak and the day, not stored (`StreakBadgeTilt`)
   - Hover shows the streak's name; a click does nothing, and a double-click doesn't open the new-item popover
@@ -179,7 +179,7 @@ What is built and working on `main`, by feature.
 - Time fields are read as they are typed, in every item dialog, so a time still being edited counts when Create is clicked (`ClockTimeField`)
   - Only 24-hour `hh:mm` or `hhmm` counts (`09:30`, `0930`); anything else is ignored and the last valid time comes back on leaving the field
 
-## Notifications
+## Notifications (`Features/Reminders/`)
 - Events and tasks raise a system notification
 - 30 minutes before a placed one starts, or at 08:00 on its day when it has no time
 - Clouds and content blocks never notify

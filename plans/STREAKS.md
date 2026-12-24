@@ -1,6 +1,6 @@
 # Streaks
 
-Status: behaviour settled 2026-12-21. Steps 1 to 3 built the same day: the rule (`Streaks/Rule/`), storage (`Streaks/Store/`) and the card with its popup (`Streaks/Card/`, `Streaks/BadgeCatalog/`). Steps 4 and 5, badges on the calendar and dragging them (`Streaks/Badges/`), built the same day. All five steps are built.
+Status: behaviour settled 2026-12-21. Steps 1 to 3 built the same day: the rule (`Features/Streaks/Rule/`), storage (`Features/Streaks/Store/`) and the card with its popup (`Features/Streaks/Card/`, `Features/Streaks/BadgeCatalog/`). Steps 4 and 5, badges on the calendar and dragging them (`Features/Streaks/Badges/`), built the same day. All five steps are built.
 
 ## What it is
 
@@ -72,7 +72,7 @@ Proposed by the agent, agreed by the author 2026-12-21.
 - Editing: right-click a streak on the card for Edit, which opens the same popup.
 - Delete: right-click a streak on the card, behind a confirmation that says its badges go too.
 - In Project mode the card stays, and clicking still marks today. Dragging does nothing, as there is no calendar to drop on.
-- Code: everything in `Streaks/` (`Rule/`, `Store/`, `BadgeCatalog/`, `Card/`, `Form/`, `Badges/`), tests in `StrataTests/Streaks/`. Outside it, only one small hook each in the sidebar (the card), the day box (a layer of badges over it, and where it is for a drop) and `RootView` (the layer a carried badge is drawn in, over the whole window), and the migration, which has to sit in the app's one ordered list.
+- Code: everything in `Features/Streaks/` (`Rule/`, `Store/`, `BadgeCatalog/`, `Card/`, `Form/`, `Badges/`), tests in `StrataTests/Features/Streaks/`. Outside it, only one small hook each in the sidebar (the card), the day box (a layer of badges over it, and where it is for a drop) and `RootView` (the layer a carried badge is drawn in, over the whole window), and the migration, which has to sit in the app's one ordered list.
 - Store only the habit and its marked days; work out the count from those.
 - Any past day can be marked, future days can't. Marking a forgotten day can repair a broken streak.
 - No longest streak: the author doesn't need it, so it is neither calculated nor shown.
@@ -132,5 +132,5 @@ From reading the month view on 2026-12-21, nothing tried yet:
 - Tried system drag and drop (`draggable` and `dropDestination`) first; the author found it clunky: a copy is picked up while the original stays, and it lands off from where it was let go. Replaced with a plain drag gesture (`StreakBadgeDragging`): the badge itself is lifted, follows the pointer from the point it was grabbed, and lands exactly where it is let go. It is drawn in a layer over the whole window, so it can cross from the card to the calendar; each day box reports where it is on screen.
 - `MonthCalendarView.newItemDrag` turns a drag between days into a new multi-day item. A drag that starts on a badge takes priority over it (checked in the app 2026-12-21).
 - `brain.head.profile` is hard to make out at 20 pt. Check it at the real badge size; `brain.fill` is a possible swap, if the author agrees.
-- Every icon and colour is one line in `StreakCatalog` (`Streaks/BadgeCatalog/`); add a line to add one.
+- Every icon and colour is one line in `StreakCatalog` (`Features/Streaks/BadgeCatalog/`); add a line to add one.
 - The keyboard treats the card as the sidebar's last rows: the list's Tab goes on into it (`ProjectSidebar+Keyboard`). To check Tab past its ends, Strata has to be the active app: in the background it has no key window, and leaving the card falls back to going round.

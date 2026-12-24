@@ -18,12 +18,12 @@ Metadata timestamps (`updated_at`, `deleted_at`, `archived_at`) are epoch-millis
 
 ### Streaks
 
-The one feature outside `blocks`, decided 2026-12-21. A streak holds nothing, sits inside nothing and has no project, and it must be removable without touching the rest. Everything is in `Streaks/`, and `StreakStore` is the only code that reads or writes these tables.
+The one feature outside `blocks`, decided 2026-12-21. A streak holds nothing, sits inside nothing and has no project, and it must be removable without touching the rest. Everything is in `Features/Streaks/`, and `StreakStore` is the only code that reads or writes these tables.
 
 - **`streaks`** has a row per streak. `targets` is a JSON list of `{ start_date, days_per_week }`, one entry per change, so earlier days are still judged by the target they had. It is a list, not a table, because targets change too rarely for two devices to conflict over them.
 - **`streak_marks`** has a row per marked day, with the badge's place in its day box as `x` and `y` from 0 to 1. A row per day, rather than a list in the streak, so marks made on two devices both survive v2's last-write-wins.
 - **The count is never stored**; `StreakProgress` works it out from the marks.
-- `icon` and `color` are names from `StreakCatalog` (`Streaks/BadgeCatalog/`), which lists every symbol and hex code, so either can be changed without touching saved streaks. A name missing from it still loads, with a stand-in look.
+- `icon` and `color` are names from `StreakCatalog` (`Features/Streaks/BadgeCatalog/`), which lists every symbol and hex code, so either can be changed without touching saved streaks. A name missing from it still loads, with a stand-in look.
 - Deleting a streak deletes its marks, by `ON DELETE CASCADE`. Streak edits never go through the undo journal.
 - v2 sync has to cover both tables, and will need to record deletions.
 
@@ -40,7 +40,7 @@ Deliberately omitted:
 1. **`v1`** — the schema below and its seed settings.
 2. **`areas`** — no schema change. Creates the Other projects area, moves every project with a `NULL` parent into it, and stores its id in `settings.default_area`.
 
-3. **`streaks`** — adds `streaks` and `streak_marks`; nothing else changes. Registered from `Streaks/Store/DatabaseMigrator+Streaks.swift`.
+3. **`streaks`** — adds `streaks` and `streak_marks`; nothing else changes. Registered from `Features/Streaks/Store/DatabaseMigrator+Streaks.swift`.
 
 Nested areas needed no migration: a sub-area is an `area` row whose `parent_id` is another area.
 

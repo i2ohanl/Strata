@@ -33,7 +33,7 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
 1. Cleanup: Folders by feature
-    - Description: Highest priority once the streaks feature is built (`plans/STREAKS.md`), not before. Give each existing feature its own top-level folder, as `Streaks/` has: Calendar, Projects, Sidebar, Reminders. Code they share stays in a core (blocks, dates, database, stores, undo) and shared UI (colours, styles, swatches). One feature at a time, as changes that only move files, tests included. Agree the exact folders with the author first, then update the layout rules in `agentDocs/CODING_STANDARDS.md` and the layout in `README.md`
+    - Description: Highest priority once the streaks feature is built (`plans/STREAKS.md`), not before. Give each existing feature its own folder, as Streaks and Reminders have in `Features/` (Reminders moved 2026-12-25): Calendar, Projects and Sidebar are left. Code they share stays in a core (blocks, dates, database, stores, undo) and shared UI (colours, styles, swatches). One feature at a time, as changes that only move files, tests included. Agree the exact folders with the author first, then update the layout rules in `agentDocs/CODING_STANDARDS.md` and the layout in `README.md`
 1. Feature: Area page
     - Description: A page for an area: its projects as rows at the top, then its own notes, events, tasks and clouds, with a rail that also shows its projects' calendar blocks. Grouping projects in the sidebar, nesting included, is built. Settle the design with the author first
     - Plan: `plans/AREAS.md`

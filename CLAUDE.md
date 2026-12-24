@@ -17,7 +17,7 @@ The purpose and the business logic of the app can be found in @README.md. Read i
 
 Every block is a row in the one `blocks` table. A block has a `type`, a `parent_id`, an ordered `children` array, and two JSON blobs: `time` and `content`. What varies between types lives in the blobs, never in extra columns or extra tables.
 
-**Streaks are the one exception.** A streak (a habit marked by day) is not a block: it has its own tables and its own `Streaks/` folder, so the feature can be removed cleanly. Details in @agentDocs/DATABASE_DESIGN.md. Don't store new things outside `blocks` without the author deciding it.
+**Streaks are the one exception.** A streak (a habit marked by day) is not a block: it has its own tables and its own `Features/Streaks/` folder, so the feature can be removed cleanly. Details in @agentDocs/DATABASE_DESIGN.md. Don't store new things outside `blocks` without the author deciding it.
 
 ### Groups
 
