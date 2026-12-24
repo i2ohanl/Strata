@@ -19,6 +19,7 @@ struct StreakCardHeader<NewForm: View>: View {
     @ViewBuilder let newForm: NewForm
 
     @State private var isHovered = false
+    @State private var isHighlighted = false
 
     private var isExpanded: Bool { size != .collapsed }
 
@@ -28,7 +29,9 @@ struct StreakCardHeader<NewForm: View>: View {
                 title
             } else {
                 title
-                    .streakCardControl(.header, focus: focus) { onSetSize(size.afterHeaderClick) }
+                    .streakCardControl(.header, focus: focus, onHighlightChange: { isHighlighted = $0 }) {
+                        onSetSize(size.afterHeaderClick)
+                    }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Streaks")
                     .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
@@ -48,6 +51,7 @@ struct StreakCardHeader<NewForm: View>: View {
             }
         }
         .frame(height: 19)
+        .sidebarRowBox(isHovered: false, isHighlighted: isHighlighted && !isEmpty)
         .onHover { isHovered = $0 }
     }
 

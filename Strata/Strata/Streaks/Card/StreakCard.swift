@@ -46,7 +46,7 @@ struct StreakCard: View {
             .padding(.horizontal, 10)
             .padding(.vertical, size == .collapsed ? 4 : 10)
             .background(.streakCard)
-            .clipShape(RoundedRectangle(cornerRadius: size == .collapsed ? 6 : 10))
+            .clipShape(RoundedRectangle.standardBox)
             .geometryGroup()
         }
         .onKeyPress(phases: [.down, .repeat], action: handleKey)

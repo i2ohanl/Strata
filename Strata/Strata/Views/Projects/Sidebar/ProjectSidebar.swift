@@ -76,8 +76,9 @@ struct ProjectSidebar: View {
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
-            .buttonStyle(HoverButtonStyle())
-            .padding(10)
+            .buttonStyle(HoverButtonStyle(shape: .standardBox))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 10)
         }
         .focusedSceneValue(\.areaActions, areaActions)
         .onAppear(perform: load)

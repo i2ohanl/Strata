@@ -8,20 +8,20 @@ import SwiftUI
 struct HoverButtonStyle: ButtonStyle {
     var prominent = false
     var fill: Color?
+    var shape = RoundedRectangle(cornerRadius: 6)
 
     func makeBody(configuration: Configuration) -> some View {
-        HoverButton(configuration: configuration, prominent: prominent, fill: fill)
+        HoverButton(configuration: configuration, prominent: prominent, fill: fill, shape: shape)
     }
 
     private struct HoverButton: View {
         let configuration: Configuration
         let prominent: Bool
         let fill: Color?
+        let shape: RoundedRectangle
 
         @Environment(\.isEnabled) private var isEnabled
         @State private var isHovered = false
-
-        private let shape = RoundedRectangle(cornerRadius: 6)
 
         var body: some View {
             configuration.label

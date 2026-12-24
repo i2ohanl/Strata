@@ -54,4 +54,11 @@ Settled 2026-10-15, so that a later visual overhaul means editing a few definiti
 - Need the bare colour, and no role says what it is? Add a **tier-one** role, named for its meaning, with a comment.
 - Don't tune a combination for one view (`.scrim.opacity(0.6)`); if a view really needs different, that is a second combination.
 - **Out of scope for the tiers:** the project palette and anything derived from a block's own colour (`Color(stored:)`, `Block.ownColor`, `Color.neutralDefault`) — that is the user's data, not interface colour — and system styles that already adapt (`.primary`, `.secondary`, `.tint`, `.quaternary`, materials). A `1` or `0` that means shown or hidden (`BlockRow`'s visibility) is not a strength.
-- Spacing, corner radii and type sizes are still literals. The same layering is planned for them only when the design overhaul is close.
+- Spacing and type sizes are still literals. The same layering is planned for them only when the design overhaul is close.
+
+### Corner radius
+---
+
+Settled 2026-12-24. Boxes the size of a row or button, or larger (rows, buttons, cards, highlights), use the shared 10 pt shape, `RoundedRectangle.standardBox` (`Views/Shared/Styles/`), never a literal radius. Smaller marks, such as checkboxes and project colour bars, keep their own smaller radius.
+
+Some older views still use a literal 6 (dialog buttons, fields and tabs, the month header's buttons, icon buttons). Move them over when working on them, and check them on screen.
