@@ -33,10 +33,10 @@ The specifics of each type are in @agentDocs/BLOCK_SPECIFICS.md. When a new type
 
 The list of types is in the code, not here, so this file changes only when a group is added:
 
-- `Models/Blocks/` holds the registry of types, which says which group each is in. The `type` column is free text with no DB `CHECK`; an unknown type is rejected when a row is decoded.
-- `Models/Blocks/` also holds the union of types, one case per type, carrying exactly that type's blobs.
+- `Core/Foundation/BlockTypes/` holds the registry of types, which says which group each is in. The `type` column is free text with no DB `CHECK`; an unknown type is rejected when a row is decoded.
+- `Core/Foundation/BlockTypes/` also holds the union of types, one case per type, carrying exactly that type's blobs.
 - Each type's `time` and `content` shapes are one file each, in the `CalendarBlocks/` and `ContentBlocks/` folders there.
-- The row encoding is in `Store/Database/`.
+- The row encoding is in `Core/Foundation/Database/`.
 
 Adding a type is a code change and never a table rebuild: a case in the registry and the union, its shapes, and its encoding in the row record.
 

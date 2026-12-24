@@ -36,7 +36,7 @@ As planned:
 
 ### 3. Open and close one area (done 2026-12-20)
 
-- The highlight's state is in `SidebarHighlight` (`Models/Sidebar/`), pure and tested.
+- The highlight's state is in `SidebarHighlight` (`Core/Sidebar/`), pure and tested.
 - The menu items are Open Area and Close Area in the View menu. The focused value is `areaActions`.
 - SwiftUI's `keyboardShortcut` keeps the "=" and "-" bindings as tested below.
 

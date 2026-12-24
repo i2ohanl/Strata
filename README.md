@@ -74,10 +74,13 @@ xcodebuild test -project Strata/Strata.xcodeproj -scheme Strata -destination 'pl
 ```
 Strata/Strata/
   App/            Entry point, root view, Undo commands
-  Models/         Pure values and logic: blocks, time, schedule
-  Store/          SQLite and GRDB: database, BlockStore, ProjectStore, undo journal
+  Core/           The calendar and organiser itself
+    Foundation/   Block types, dates, palette, database, stores, undo
+    UICatalog/    Shared colours, styles, swatches
+    CalendarView/ Month view, item dialog, shared day layout
+    Blocks/       Block editor, project page, areas, upcoming rail
+    Sidebar/      Areas and projects list
   Features/       Self-contained features: Reminders, Streaks
-  Views/          SwiftUI: Blocks, Calendar, Projects, Shared
 Strata/StrataTests/   Unit tests, mirroring the source folders
 CLAUDE.md             Context for AI coding agents
 ```

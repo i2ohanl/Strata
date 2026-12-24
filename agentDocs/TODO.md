@@ -32,8 +32,6 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
-1. Cleanup: Folders by feature
-    - Description: Highest priority once the streaks feature is built (`plans/STREAKS.md`), not before. Give each existing feature its own folder, as Streaks and Reminders have in `Features/` (Reminders moved 2026-12-25): Calendar, Projects and Sidebar are left. Code they share stays in a core (blocks, dates, database, stores, undo) and shared UI (colours, styles, swatches). One feature at a time, as changes that only move files, tests included. Agree the exact folders with the author first, then update the layout rules in `agentDocs/CODING_STANDARDS.md` and the layout in `README.md`
 1. Feature: Area page
     - Description: A page for an area: its projects as rows at the top, then its own notes, events, tasks and clouds, with a rail that also shows its projects' calendar blocks. Grouping projects in the sidebar, nesting included, is built. Settle the design with the author first
     - Plan: `plans/AREAS.md`
@@ -73,7 +71,7 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 4. Cleanup: Month pill project lookups
     - Description: each pill calls `MonthCalendarView`'s `project(for:)` and `color(for:)`, and both scan `projects` linearly on every render. Build a `[UUID: ProjectContent]` once per body, or pass the project into `color`
 4. Cleanup: Shared `Block.projectContent` accessor
-    - Description: the `guard case let .project(content)? = …payload` step is repeated in `MonthCalendarView`, `CalendarItemDialog.chosenProjectContent`, `ProjectMenuField`, `ProjectRow` and `ProjectPage`. One accessor in `Models/Blocks/`
+    - Description: the `guard case let .project(content)? = …payload` step is repeated in `MonthCalendarView`, `CalendarItemDialog.chosenProjectContent`, `ProjectMenuField`, `ProjectRow` and `ProjectPage`. One accessor in `Core/Foundation/BlockTypes/`
 4. Cleanup: Rename `CalendarPreviewLayout`
     - Description: It now lays out both the create-item preview and the month colour view (`within:` a window), so "Preview" no longer fits. Something like `DayTimelineLayout`. Touches the preview, `MonthCalendarView`, the layout's tests and the docs; agree the name with the author first
 4. Cleanup: Month view edits skip undo at the store

@@ -2,9 +2,9 @@
 
 Status: the folders version, nesting included, is built (2026-12-19 to 2026-12-20). The area page is still to come.
 
-Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Models/Blocks/ContainerBlocks/`. Sidebar step done the same day: area rows, collapse, "+ New" menu, inline naming, right-click Rename/Delete.
+Built so far: the `area` type, the migration creating Other projects, and `ProjectStore` parenting projects under it (2026-12-19). `AreaContent` and `ProjectContent` live in `Core/Foundation/BlockTypes/ContainerBlocks/`. Sidebar step done the same day: area rows, collapse, "+ New" menu, inline naming, right-click Rename/Delete.
 
-Sidebar drag done the same day (`SidebarRows` in `Models/Sidebar/`, `moveProject` and `moveArea` in `ProjectStore+Areas.swift`).
+Sidebar drag done the same day (`SidebarRows` in `Core/Sidebar/`, `moveProject` and `moveArea` in `ProjectStore+Areas.swift`).
 
 Area menus in the New Project dialog and project header done the same day (`AreaMenuField`, `ProjectAreaMenu`, `AreaChoice`).
 

@@ -4,14 +4,39 @@ Settled in the readability pass (2026-10). Follow them when adding or changing c
 
 **Folders** (under `Strata/Strata/`; the Xcode target uses synchronized folders, so a file placed in a folder is in the target — no project edits):
 - `App/` — entry point, root view and app-level wiring (`StrataApp`, `RootView`, `RunEnvironment`), and the view-state enums `RootView` holds (`MainMode`, `MonthViewStyle`). `App/Commands/` is the menu commands (`AreaCommands`, `MonthViewCommands`, `NewItemCommands`, `UndoCommands`) and the focused values behind New Item and New Project or Area; a focused value that belongs to a feature view sits in that view's folder.
-- `Features/` — one folder per self-contained feature (`Reminders/`, `Streaks/`), holding everything only that feature uses. `Features/Reminders/` splits into `Planning/` (the pure logic that decides what to send and when), `Notifications/` (the scheduler, the sync that watches the `blocks` table, and the wrappers around `UNUserNotificationCenter`) and `Store/` (the query behind them).
-- `Models/` — pure values and logic with no SwiftUI or GRDB: blocks, content and time types, dates, palette and `RailTimelineGroups`. If a type has no UI in it, it lives here, not in `Views/`, unless only one feature in `Features/` uses it.
-- `Store/` — everything that touches SQLite or GRDB, plus the stores built on it, apart from what only one feature in `Features/` uses.
-- `Views/Blocks/`, `Views/Calendar/`, `Views/Projects/` — feature views. `Views/Calendar/Month/` is the month view: the shared frame (`MonthCalendarView`, `MonthDayCell`) at its top, the pill view's files in `Pills/` and the colour view's in `Fill/`. `Views/Calendar/ItemDialog/` is the create-item popup, with the calendar preview in its `CalendarPreview/` folder. `Views/Shared/` — views, styles and extensions used across features, split into `Color/` (the three-tier colour system and the colour helpers), `Swatches/` (the palette-picking views) and `Styles/` (button and dialog-field styling, and drawn patterns such as `Hatching`).
-- A view with several private subviews of its own gets a folder named after it (`Views/Projects/UpcomingRail/`), with one file per subview.
-- **Folders are split again by how the files are used**, so no folder holds more than about ten files. `Models/` → `Blocks/` (`CalendarBlocks/`, `ContentBlocks/`: one file per type's content and time), `Time/`, `Text/`, `ColorPalette/`, `Schedule/` (`Rail/`, `Month/`, `ItemDraft/`; what the rail, preview and month view share — `BlockOnDay`, `CalendarPreviewLayout` — sits at its top), `Undo/`. `Store/` → `Database/` (connection, record, subtree delete), `Stores/` (`BlockStore`, `ProjectStore`), `Undo/` (journal and capture). `Views/Blocks/` → `ContentBlocks/` (one view per content block type), `Rows/` (the row and gutter), `Editing/` (text field, caret, focus, save flushing), `SlashMenu/`; `BlockList` sits at the top. `Views/Projects/` → `Page/`, `Sidebar/`, `Dialog/`, `UpcomingRail/`. Put a new file in the folder whose purpose it serves; add a folder only when a group has no home.
-- **New features get their own folder**, decided 2026-12-21: everything only that feature uses (logic, store, views) sits together in a folder named after it in `Features/` (at the top level until 2026-12-25), split by purpose inside. `Features/Streaks/` was the first: `Rule/`, `Store/`, `BadgeCatalog/`, `Card/`, `Form/`, `Badges/`. Code that several features share stays in the folders above. Existing features move later (`agentDocs/TODO.md`), so the two layouts side by side are deliberate; don't move them piecemeal.
-- **Tests** mirror the same sub-folders (`StrataTests/Store/Stores/BlockStoreTests.swift`); `Support/` stays flat.
+- `Core/` — the canvas: everything the app needs to be a complete calendar and organiser. Its layout is below. Within a folder, logic with no SwiftUI or GRDB in it stays in its own files, beside the views that use it.
+- `Features/` — what plugs into the canvas: one folder per self-contained feature (`Reminders/`, `Streaks/`), holding everything only that feature uses. If the app would still be complete without it, it's a feature; otherwise it's core. `Features/Reminders/` splits into `Planning/` (the pure logic that decides what to send and when), `Notifications/` (the scheduler, the sync that watches the `blocks` table, and the wrappers around `UNUserNotificationCenter`) and `Store/` (the query behind them).
+- `Core/UICatalog/` — views, styles and extensions used across features, split into `Color/` (the three-tier colour system and the colour helpers), `Swatches/` (the palette-picking views) and `Styles/` (button and dialog-field styling, and drawn patterns such as `Hatching`).
+- `Core/CalendarView/` — `CalendarPane` at its top puts the month view and the item popover together. `DayLayout/` is what the month view, preview and rail share: the logic (`BlockOnDay`, `CalendarPreviewLayout`, `RailScale`) and the views the preview and rail both draw with (`UpcomingRow`, `GroupHeader`). `MonthView/` has the shared frame (`MonthCalendarView`, `MonthDayCell`) and the month's own logic at its top, the pill view's files in `Pills/` and the colour view's in `Fill/`. `ItemDialog/` is the create-item popup and its draft, with the calendar preview in `CalendarPreview/`.
+- `Core/Blocks/` — `BlockEditor/` is the block list and everything for editing in it. `ContainerBlocks/Projects/` has the project page (`Page/`), the New Project dialog (`Dialog/`) and the rail with its own logic (`UpcomingRail/`); `ContainerBlocks/Areas/` has the area menu's rows and the name field.
+- `Core/Sidebar/` — the sidebar, its keyboard handling and its logic (`SidebarRows`, `SidebarHighlight`) at the top, and the area and project rows with their parts in `Rows/`.
+- A view with several private subviews of its own gets a folder named after it (`Core/Blocks/ContainerBlocks/Projects/UpcomingRail/`), with one file per subview.
+- **Folders are split again by how the files are used**, so no folder holds more than about ten files. `Core/Foundation/` → `BlockTypes/` (`CalendarBlocks/`, `ContainerBlocks/`, `ContentBlocks/`: one file per type's content and time), `Time/`, `Text/`, `ColorPalette/`, `Database/` (connection, record, settings, subtree delete), `Stores/` (`BlockStore`, `ProjectStore` and the values they take or return), `Undo/` (journal and capture). `Core/Blocks/BlockEditor/` → `ContentBlocks/` (one view per content block type), `Rows/` (the row and gutter), `Editing/` (text field, caret, focus, save flushing, where the caret goes after an undo), `SlashMenu/`; `BlockList` sits at the top. Put a new file in the folder whose purpose it serves; add a folder only when a group has no home.
+- **New features get their own folder**, decided 2026-12-21: everything only that feature uses (logic, store, views) sits together in a folder named after it in `Features/` (at the top level until 2026-12-25), split by purpose inside. `Features/Streaks/` was the first: `Rule/`, `Store/`, `BadgeCatalog/`, `Card/`, `Form/`, `Badges/`. Code that several features share stays in the folders above.
+- **Tests** mirror the same sub-folders (`StrataTests/Core/Foundation/Stores/BlockStoreTests.swift`); `Support/` stays flat.
+
+**Core layout**, settled 2026-12-25:
+
+```
+Core/
+  Foundation/          block types, dates, palette, database, stores, undo
+  UICatalog/           colours, styles, swatches
+  CalendarView/
+    DayLayout/         placing and drawing blocks in a day, shared by the month view, dialog preview and rail
+    MonthView/
+    WeekView/          when it is built
+    ItemDialog/        create and edit events, tasks and clouds
+  Blocks/
+    ContainerBlocks/
+      Projects/        project page, project dialog, upcoming rail
+      Areas/           area menus and name field, later the area page
+    BlockEditor/       text, headings, to-dos, notes
+  Sidebar/
+```
+
+- `Foundation/` has no views and uses nothing else in `Core/`. `UICatalog/` and `BlockEditor/` build on it, and the screens build on those.
+- `Features/` may use anything in `Core/`. `Core/` refers to a feature only at small hooks: the streak card in the sidebar, the badges in the month's day cell, the streaks migration in `AppDatabase`.
+- `Blocks/` is for blocks you open or write in. Events, tasks and clouds have their screens in `CalendarView/`; every type's stored shape is in `Foundation/BlockTypes/`.
 
 **One primary type per file.** The file is named after the type (`BlockGutter.swift` holds `BlockGutter`). An extension is named `Type+Purpose.swift` (`View+SlashMenuHost.swift`).
 - A type nested inside another stays with it (`RailDayRows.Row`, `RailDayRows.OverlapGroup`, `OverlapGroupRow.Placed`).
@@ -42,7 +67,7 @@ There should be no comment slop. Code and it's responsibilities should be readab
 
 **Dark mode only.** The app is for one person who only uses dark mode, decided 2026-10-15. Light mode is out of scope: don't design for it, check it, or add `colorScheme` branches or light variants. Literal-looking choices such as white borders and highlights are fine. Verify and screenshot UI in dark.
 
-Settled 2026-10-15, so that a later visual overhaul means editing a few definitions, not every view. **No view contains a literal interface colour (`.red`, `.black`) or a bare opacity number (`0.25`).** The three tiers live in `Views/Shared/Color/`, and each file's header comment repeats its own usage rules:
+Settled 2026-10-15, so that a later visual overhaul means editing a few definitions, not every view. **No view contains a literal interface colour (`.red`, `.black`) or a bare opacity number (`0.25`).** The three tiers live in `Core/UICatalog/Color/`, and each file's header comment repeats its own usage rules:
 
 1. **Colours** — `Color+Base.swift`. Opaque colours only, named for what they represent (`.danger`, `.draftBorder`, `.onDarkFill`), plus the shade bases (`.shadeDark`, `.shadeLight`, `.shadeNeutral`) that tier three builds on. **Never any opacity.** Views don't use the shade bases bare.
 2. **Strengths** — `Strength.swift`. Named opacity levels with no colour, ordered quiet to loud: `trace` 0.04 (added 2026-11-12 for the sidebar row hover), `faint` 0.08, `subtle` 0.15, `soft` 0.25, `medium` 0.5, `firm` 0.65, `strong` 0.8. Write `.opacity(.soft)`, never `.opacity(0.25)`. `nil` means fully opaque (`.opacity(isHovered ? .strong : nil)`). The scale is deliberately short: a value between two levels snaps to the nearer one; add a level only when something really can't live on the scale.
@@ -59,6 +84,6 @@ Settled 2026-10-15, so that a later visual overhaul means editing a few definiti
 ### Corner radius
 ---
 
-Settled 2026-12-24. Boxes the size of a row or button, or larger (rows, buttons, cards, highlights), use the shared 10 pt shape, `RoundedRectangle.standardBox` (`Views/Shared/Styles/`), never a literal radius. Smaller marks, such as checkboxes and project colour bars, keep their own smaller radius.
+Settled 2026-12-24. Boxes the size of a row or button, or larger (rows, buttons, cards, highlights), use the shared 10 pt shape, `RoundedRectangle.standardBox` (`Core/UICatalog/Styles/`), never a literal radius. Smaller marks, such as checkboxes and project colour bars, keep their own smaller radius.
 
 Some older views still use a literal 6 (dialog buttons, fields and tabs, the month header's buttons, icon buttons). Move them over when working on them, and check them on screen.
