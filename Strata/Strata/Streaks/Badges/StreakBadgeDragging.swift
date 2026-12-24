@@ -4,6 +4,7 @@
 //
 
 import CoreGraphics
+import Foundation
 import Observation
 
 /// A badge being carried from the card or a day to another day, and where the days are on screen.
@@ -32,6 +33,7 @@ final class StreakBadgeDragging {
 
     private(set) var drag: Drag?
     @ObservationIgnored private var dayFrames: [CalendarDate: CGRect] = [:]
+    @ObservationIgnored private var frameOwners: [CalendarDate: UUID] = [:]
 
     init(badgeSize: CGFloat) {
         self.badgeSize = badgeSize
@@ -39,12 +41,16 @@ final class StreakBadgeDragging {
 
     // MARK: - Days
 
-    func setFrame(_ frame: CGRect, of day: CalendarDate) {
+    func setFrame(_ frame: CGRect, of day: CalendarDate, by owner: UUID) {
         dayFrames[day] = frame
+        frameOwners[day] = owner
     }
 
-    func forgetFrame(of day: CalendarDate) {
+    /// Only the box that set a day's frame can forget it: a box on its way out can disappear after its replacement appeared.
+    func forgetFrame(of day: CalendarDate, by owner: UUID) {
+        guard frameOwners[day] == owner else { return }
         dayFrames[day] = nil
+        frameOwners[day] = nil
     }
 
     func day(at point: CGPoint) -> CalendarDate? {

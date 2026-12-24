@@ -17,9 +17,12 @@ struct StreakBadgeDraggingTests {
         id: UUID(), ownerID: UUID(), name: "Gym", icon: .named("gym"), color: .named("red"),
         target: StreakTarget(daysPerWeek: 3, from: CalendarDate("2026-12-01")!), position: 0, updatedAt: .now)
 
+    private let mondayBox = UUID()
+    private let tuesdayBox = UUID()
+
     init() {
-        dragging.setFrame(CGRect(x: 100, y: 0, width: 120, height: 100), of: monday)
-        dragging.setFrame(CGRect(x: 220, y: 0, width: 120, height: 100), of: tuesday)
+        dragging.setFrame(CGRect(x: 100, y: 0, width: 120, height: 100), of: monday, by: mondayBox)
+        dragging.setFrame(CGRect(x: 220, y: 0, width: 120, height: 100), of: tuesday, by: tuesdayBox)
     }
 
     @Test func aBadgeLandsWhereItIsLetGoNotUnderThePointer() {
@@ -49,12 +52,22 @@ struct StreakBadgeDraggingTests {
     }
 
     @Test func nothingIsPickedUpWithNoDaysOnScreen() {
-        dragging.forgetFrame(of: monday)
-        dragging.forgetFrame(of: tuesday)
+        dragging.forgetFrame(of: monday, by: mondayBox)
+        dragging.forgetFrame(of: tuesday, by: tuesdayBox)
 
         dragging.begin(streak, from: nil, place: nil, at: .zero)
 
         #expect(dragging.drag == nil)
+    }
+
+    @Test func aBoxGoingAwayDoesNotForgetItsReplacement() {
+        let newMondayBox = UUID()
+        dragging.setFrame(CGRect(x: 100, y: 0, width: 120, height: 100), of: monday, by: newMondayBox)
+
+        dragging.forgetFrame(of: monday, by: mondayBox)
+        dragging.begin(streak, from: nil, place: nil, at: .zero)
+
+        #expect(dragging.finish(at: CGPoint(x: 160, y: 50))?.day == monday)
     }
 
     @Test func onlyTheCarriedBadgeIsHidden() {
