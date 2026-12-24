@@ -60,6 +60,20 @@ An in-memory stack of edits (`UndoJournal`: undo side and redo side, capped at 1
 - **Captured inside the edit's transaction** (`UndoCapture`: watch the rows before writing, read them again after), and recorded once the transaction commits. An edit that changed nothing records nothing.
 - **Applied in one transaction** (`BlockStore.undo()` / `redo()`), with foreign keys deferred to commit so rows can go back in any order. Restored rows and parents get `updated_at` = now, not the old value: an undo is a new change, and v2's last-write-wins would otherwise rank it older than the edit it reverses. If a parent is missing, nothing is written and the entry stays.
 
+**Where it is.** Paths are under `Strata/Strata/`.
+
+- The mechanism, in reading order:
+  1. `Core/Foundation/Undo/UndoEntry.swift` — what one undo step holds
+  2. `Core/Foundation/Undo/UndoCapture.swift` — how an edit records what it changed; every edit in `BlockStore.swift` uses it
+  3. `Core/Foundation/Undo/UndoJournal.swift` — the undo and redo stacks
+  4. `Core/Foundation/Stores/BlockStore+Undo.swift` — applies a step and returns an `UndoOutcome`
+- From Cmd-Z to the screen:
+  1. `App/Commands/UndoCommands.swift` — the menu items; with no page taking them, they fall through to the system's undo
+  2. `PageUndo.swift` in `Core/Blocks/ContainerBlocks/Projects/Page/` — what the open page hands the menu
+  3. `ProjectPage.swift`, same folder — `undoOrRedo` and `performUndoStep` run the step and refresh the page
+  4. `Core/Blocks/BlockEditor/Editing/UndoCaretTarget.swift` — where the caret goes afterwards
+- The journal is cleared in `ProjectPage` (leaving the page), `ProjectStore` (deleting a project) and `RootView` (after month view edits).
+
 ### Schema
 
 ```sql
