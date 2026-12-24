@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Tier two of the colour system (CLAUDE.md): named opacity levels, ordered quiet to loud.
+/// Tier two of the colour system (CODING_STANDARDS.md): named opacity levels, ordered quiet to loud.
 enum Strength: Double {
     case trace = 0.04
     case faint = 0.08

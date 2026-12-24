@@ -251,7 +251,7 @@ final class BlockStore {
         return parent.children.compactMap { byID[$0] }
     }
 
-    /// Loads every unarchived cloud and compares in code; no index is needed at this scale (§4).
+    /// Loads every unarchived cloud and compares in code; no index is needed at this scale.
     private static func checkNoCloudOverlap(_ time: CloudTime, excluding id: UUID? = nil,
                                             _ db: Database) throws {
         let clouds = try BlockRecord

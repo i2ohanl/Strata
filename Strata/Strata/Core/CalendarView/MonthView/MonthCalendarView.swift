@@ -41,7 +41,7 @@ struct MonthCalendarView<NewItemForm: View>: View {
                                 switch style {
                                 case .pills:
                                     MonthDayCell(day: day, isInMonth: grid.isInMonth(day), isToday: day == today,
-                                                 passedFraction: passage.passedFraction(of: MonthFillBands.window, on: day)) {
+                                                 passedFraction: passage.passedFraction(of: MonthDayWindow.minutes, on: day)) {
                                         MonthPillStack(
                                             slots: layout.rowsByDay[column], color: color(for:), hover: hover,
                                             onSelect: onSelectItem, onToggleDone: onToggleTaskDone)
@@ -49,11 +49,11 @@ struct MonthCalendarView<NewItemForm: View>: View {
                                     .onTapGesture(count: 2) { newItemDays = NewItemDays(on: day) }
                                     .background { newItemPopover(on: day, column: column) }
                                 case .fill:
-                                    let dayEvents = CalendarPreviewLayout(blocks: events, on: day, within: MonthFillBands.window)
-                                    let dayTasks = CalendarPreviewLayout(blocks: tasks, on: day, within: MonthFillBands.window)
+                                    let dayEvents = CalendarPreviewLayout(blocks: events, on: day, within: MonthDayWindow.minutes)
+                                    let dayTasks = CalendarPreviewLayout(blocks: tasks, on: day, within: MonthDayWindow.minutes)
                                     MonthDayCell(
                                         day: day, isInMonth: grid.isInMonth(day), isToday: day == today,
-                                        passedFraction: passage.passedFraction(of: MonthFillBands.window, on: day),
+                                        passedFraction: passage.passedFraction(of: MonthDayWindow.minutes, on: day),
                                         hiddenCount: [dayEvents, dayTasks].map { $0.untimed.count + $0.outsideWindow.count }
                                             .reduce(0, +),
                                         labelFloatsOverItems: true

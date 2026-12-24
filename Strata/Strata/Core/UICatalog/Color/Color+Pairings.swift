@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-// Tier three of the colour system (CLAUDE.md): a tier-one colour plus a strength, named for the job it does.
+// Tier three of the colour system (CODING_STANDARDS.md): a tier-one colour plus a strength, named for the job it does.
 extension ShapeStyle where Self == Color {
     // MARK: Layers above the content
 

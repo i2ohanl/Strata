@@ -97,7 +97,7 @@ final class ProjectStore {
         try projects.flatMap { try blocks.calendarChildren(of: $0) }
     }
 
-    /// A blank description is stored as `nil` (absent), as unset fields are elsewhere (§4).
+    /// A blank description is stored as `nil` (absent), as unset fields are elsewhere.
     /// With no area chosen it goes into Other projects. A new area is saved in the same transaction.
     @discardableResult
     func createProject(title: String, color: ColorPalette, description: String,
@@ -155,7 +155,7 @@ final class ProjectStore {
         projects.removeAll { $0.id == id }
     }
 
-    /// An area's `children` and its members' `parent_id` change in the same transaction (§5 invariant 1).
+    /// An area's `children` and its members' `parent_id` change in the same transaction (DATABASE_DESIGN.md invariant 1).
     static func editChildren(
         of areaID: UUID, in db: Database, at date: Date, _ change: (inout [UUID]) -> Void
     ) throws -> Block {

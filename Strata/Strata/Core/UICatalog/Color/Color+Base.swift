@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-// Tier one of the colour system (CLAUDE.md): opaque colours named for what they represent, never with opacity.
+// Tier one of the colour system (CODING_STANDARDS.md): opaque colours named for what they represent, never with opacity.
 extension ShapeStyle where Self == Color {
     // MARK: Status
 

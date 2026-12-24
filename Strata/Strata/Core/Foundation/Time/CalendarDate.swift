@@ -5,7 +5,7 @@
 
 import Foundation
 
-/// Deliberately not `Date`: keeping date and time apart (§5) makes collapsing a wall-clock intention into an instant unrepresentable.
+/// Deliberately not `Date`: keeping date and time apart makes collapsing a wall-clock intention into an instant unrepresentable.
 nonisolated struct CalendarDate: Hashable, Comparable, Sendable, Codable, CustomStringConvertible {
     let year: Int
     let month: Int
@@ -78,7 +78,7 @@ nonisolated struct CalendarDate: Hashable, Comparable, Sendable, Codable, Custom
             [.day], from: other.startOfDay(in: .gmt), to: startOfDay(in: .gmt)).day!
     }
 
-    // Gregorian whatever the device calendar is: year, month and day are ISO fields (§5).
+    // Gregorian whatever the device calendar is: year, month and day are ISO fields.
     private static func gregorian(_ timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

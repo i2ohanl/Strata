@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// No "created" date: §5 dropped `created_at`, and nothing else stored can recover it.
+/// No "created" date: the schema dropped `created_at`, and nothing else stored can recover it.
 struct ProjectHeader: View {
     let content: ProjectContent
     let updatedAt: Date

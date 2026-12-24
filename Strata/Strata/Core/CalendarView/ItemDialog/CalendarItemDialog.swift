@@ -166,7 +166,7 @@ struct CalendarItemDialog: View {
         chosenProjectContent?.color
     }
 
-    /// Picking the project's own colour clears the override, so the item keeps following the project (§4).
+    /// Picking the project's own colour clears the override, so the item keeps following the project.
     private var colorSelection: Binding<ColorPalette> {
         let inherited = projectColor.flatMap(ColorPalette.init(hex:)) ?? .defaultSwatch
         return Binding(

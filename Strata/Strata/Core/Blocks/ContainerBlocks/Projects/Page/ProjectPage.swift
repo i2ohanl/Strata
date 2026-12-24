@@ -82,12 +82,8 @@ struct ProjectPage: View {
         }
     }
 
-    // TODO: When the `note` page is built, move the block-editing actions
-    // (`toggleDone` … `deleteBlock`, `move`, `insert`), their state
-    // (`contentBlocks`, `editError`, `caretRequest`, `saveFlusher`,
-    // `releaseFocusToken`) and the undo flow (`pageUndo`, `undoOrRedo`,
-    // `performUndoStep`) out of this view into a model shared with `NotePage`. See
-    // CLAUDE.md §6, "Planned refactor: shared page model".
+    // TODO: When the note page is built, move the block-editing actions, their state and the undo flow
+    // into a model shared with it. See "Notes page for note block" in agentDocs/TODO.md.
     @ViewBuilder
     private var contentSide: some View {
         if let loadError {

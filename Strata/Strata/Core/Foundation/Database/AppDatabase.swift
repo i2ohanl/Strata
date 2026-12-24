@@ -6,9 +6,9 @@
 import Foundation
 import GRDB
 
-/// The schema in `migrator` is the §5 schema verbatim and is treated as locked.
+/// The schema in `migrator` is the DATABASE_DESIGN.md schema and is treated as locked.
 nonisolated struct AppDatabase {
-    /// One serialized connection is enough at solo scale. GRDB enables foreign keys on every connection (§5 invariant 5);
+    /// One serialized connection is enough at solo scale. GRDB enables foreign keys on every connection (DATABASE_DESIGN.md invariant 5);
     /// `AppDatabaseTests` asserts it, since the cascades rely on it.
     let dbQueue: DatabaseQueue
 
@@ -68,8 +68,8 @@ nonisolated struct AppDatabase {
         var migrator = DatabaseMigrator()
 
         migrator.registerMigration("v1") { db in
-            // §5 verbatim, minus `PRAGMA foreign_keys`: it is per-connection, not schema, and GRDB already applies it.
-            // Seed rows; home_zone is copied into each placed block's time blob at creation (§5).
+            // The documented schema, minus `PRAGMA foreign_keys`: it is per-connection, not schema, and GRDB already applies it.
+            // Seed rows; home_zone is copied into each placed block's time blob at creation.
             try db.execute(sql: """
                 CREATE TABLE blocks (
                     id          TEXT    PRIMARY KEY,          -- UUID

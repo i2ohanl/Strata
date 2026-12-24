@@ -19,27 +19,18 @@ struct ProjectMenuField: View {
                 }
             }
         } label: {
-            HStack(spacing: 6) {
-                if case let .project(content)? = projects.first(where: { $0.id == selection })?.payload {
-                    Circle()
-                        .fill(Color(stored: content.color))
-                        .frame(width: 10, height: 10)
-                    Text(content.title)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-            }
-            .fieldBox()
-            .frame(width: width)
-            .frame(maxWidth: width == nil ? .infinity : nil)
-            .contentShape(Rectangle())
+            MenuFieldLabel(text: chosenProject?.title ?? "", dotColor: chosenProject.map { Color(stored: $0.color) })
+                .frame(width: width)
+                .frame(maxWidth: width == nil ? .infinity : nil)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .accessibilityLabel("Project")
+    }
+
+    private var chosenProject: ProjectContent? {
+        guard case let .project(content)? = projects.first(where: { $0.id == selection })?.payload else { return nil }
+        return content
     }
 }

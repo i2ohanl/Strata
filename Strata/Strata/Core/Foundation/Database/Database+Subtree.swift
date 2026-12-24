@@ -23,7 +23,7 @@ nonisolated extension Database {
     }
 
     /// One statement, so the foreign key is checked once the subtree is gone; also sweeps rows still carrying `deleted_at`.
-    /// Callers remove the id from the parent's `children` in the same transaction (§5 invariant 1).
+    /// Callers remove the id from the parent's `children` in the same transaction (DATABASE_DESIGN.md invariant 1).
     @discardableResult
     func deleteSubtree(rootedAt id: UUID) throws -> Int {
         try execute(sql: """

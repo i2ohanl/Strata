@@ -199,7 +199,7 @@ nonisolated struct CalendarItemDraft: Equatable {
 
     // MARK: - The block
 
-    /// Blank notes and location are omitted rather than stored empty (§4).
+    /// Blank notes and location are omitted rather than stored empty.
     /// A cloud with no colour of its own takes `projectColor`; an event or task follows the project.
     func payload(projectColor: String?, timeZone zone: TimeZoneID? = nil) -> BlockPayload? {
         guard isValid else { return nil }

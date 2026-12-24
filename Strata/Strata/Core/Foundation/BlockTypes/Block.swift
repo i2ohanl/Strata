@@ -11,7 +11,7 @@ nonisolated struct Block: Hashable, Sendable, Identifiable {
     var ownerID: UUID
     var parentID: UUID?
 
-    /// Source of truth for display order (§5 invariant 1).
+    /// Source of truth for display order (DATABASE_DESIGN.md invariant 1).
     var children: [UUID]
 
     var payload: BlockPayload
