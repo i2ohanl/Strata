@@ -32,8 +32,10 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Description: A bar in the month colour view that runs past 08:00 or 22:00 is cut square, left open on that side and hatched in its own colour (`MonthFillBand`). Since the elapsed-time hatching (`.elapsedHatch`) was added behind each day box, the two hatchings blur together. Replace the cut bar's hatching with a different indicator; settle its look with the author. Decide at the same time whether bars get a solid `.windowSurface` base under their tint, as pills did, so the day's hatching stops at their edges.
 1. Feature: Crossing off days in the month view
     - Description: From the author's paper calendar: a cross on each day's box once that day is reviewed, which shows where in the month they are and makes sure every task and event on the past few days has been marked done, cancelled or postponed. Pairs with the elapsed-time hatching (`DayPassage`), which already shows how much of each day has passed. Settle with the author: what crosses a day off (by hand, or automatically once everything on it is resolved), how it looks, where it's stored, and whether "cancelled" and "postponed" become states on tasks and events.
-1. Feature: Day overview popup for the month view
-    - Description: Shows one day in full, including what the colour view (Cmd-T) can only count in its grey "+N" badge. Settle with it how the colour view is toggled in the UI, replacing Cmd-T
+1. Feature: Finish the day overview
+    - Description: The popover itself is built (Cmd-hover on a day). Two parts are left, each to settle with the author first:
+        - How the colour view is toggled in the UI, replacing Cmd-T
+        - Opening the overview from the keyboard. No day in the month can be highlighted by keyboard yet
     - Plan: `plans/DAY_OVERVIEW.md`
 1. Feature: Toggle to show the next month's week in the month view
     - Description: The month grid shows only the weeks that hold a day of the month (since 2026-12-04, `MonthGrid`), so it runs 4 to 6 rows and drops the trailing week that's wholly in the next month. Add a toggle to show that week (or pad to a fixed 6 rows) again. Settle with the author: where the toggle lives (a dropdown, the View menu, or both) and whether it's remembered across launches. Later, not urgent

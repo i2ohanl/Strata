@@ -12,6 +12,7 @@ struct CalendarPane: View {
     let items: [Block]
     let style: MonthViewStyle
     let allowsNewItem: Bool
+    let allowsDayOverview: Bool
     @Binding var newItemDays: NewItemDays?
     var onSelectItem: (Block) -> Void
     var onToggleTaskDone: (Block) -> Void
@@ -26,6 +27,7 @@ struct CalendarPane: View {
             blocks: shownItems + newItemPlaceholder,
             projects: store.projects,
             style: style,
+            allowsDayOverview: allowsDayOverview,
             onSelectItem: { if $0.id != newItemPlaceholderID { onSelectItem($0) } },
             onToggleTaskDone: { if $0.id != newItemPlaceholderID { onToggleTaskDone($0) } },
             newItemDays: Binding(

@@ -16,6 +16,10 @@ nonisolated struct BlockOnDay: Identifiable, Equatable {
         if case .task = block.payload { true } else { false }
     }
 
+    var isDoneTask: Bool {
+        if case let .task(_, content) = block.payload { content.done } else { false }
+    }
+
     var isCarriedOverFromEarlierDay: Bool { day != Self.startDate(of: block) }
 
     var durationMinutes: Int? {

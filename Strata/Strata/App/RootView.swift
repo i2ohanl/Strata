@@ -42,6 +42,7 @@ struct RootView: View {
                     items: calendarItems,
                     style: monthViewStyle,
                     allowsNewItem: editingItem == nil,
+                    allowsDayOverview: !isShowingDialog,
                     newItemDays: $newItemDays,
                     onSelectItem: { editingItem = $0 },
                     onToggleTaskDone: toggleTaskDone,

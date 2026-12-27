@@ -9,6 +9,7 @@ struct MonthCalendarView<NewItemForm: View>: View {
     let blocks: [Block]
     let projects: [Block]
     let style: MonthViewStyle
+    let allowsDayOverview: Bool
     let onSelectItem: (Block) -> Void
     let onToggleTaskDone: (Block) -> Void
     /// Double-clicking a day, or dragging across several, sets it; so does Cmd-N, from outside.
@@ -72,6 +73,13 @@ struct MonthCalendarView<NewItemForm: View>: View {
                 }
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { weeksSize = $0 }
                 .gesture(newItemDrag(across: grid.weeks))
+                .modifier(DayOverviewPeek(
+                    isEnabled: allowsDayOverview && newItemDays == nil,
+                    weeks: grid.weeks,
+                    overview: { day in
+                        DayOverview(layout: DayOverviewLayout(blocks: blocks, on: day), color: color(for:),
+                                    now: day == today ? ClockTime(context.date) : nil)
+                    }))
             }
         }
         .onChange(of: newItemDays) { _, days in showMonth(of: days) }
@@ -129,8 +137,9 @@ struct MonthCalendarView<NewItemForm: View>: View {
     /// Only a drag that reaches another day counts; one that stays on its day does nothing.
     private func newItemDrag(across weeks: [[CalendarDate]]) -> some Gesture {
         func days(_ value: DragGesture.Value, isSettled: Bool) -> NewItemDays? {
-            let days = NewItemDays(dragFrom: day(at: value.startLocation, in: weeks),
-                                   to: day(at: value.location, in: weeks), isSettled: isSettled)
+            let geometry = MonthWeeksGeometry(weeks: weeks, size: weeksSize)
+            let days = NewItemDays(dragFrom: geometry.day(at: value.startLocation),
+                                   to: geometry.day(at: value.location), isSettled: isSettled)
             return days.isSingleDay ? nil : days
         }
         return DragGesture(minimumDistance: 4)
@@ -142,16 +151,6 @@ struct MonthCalendarView<NewItemForm: View>: View {
                 guard settledNewItemDays == nil else { return }
                 newItemDays = days(value, isSettled: true)
             }
-    }
-
-    /// Weeks share the height evenly, so the row and column follow from the point alone; outside the grid snaps to its edge.
-    private func day(at point: CGPoint, in weeks: [[CalendarDate]]) -> CalendarDate {
-        func index(_ offset: CGFloat, _ length: CGFloat, _ count: Int) -> Int {
-            guard length > 0 else { return 0 }
-            return min(max(Int(offset / (length / CGFloat(count))), 0), count - 1)
-        }
-        let row = index(point.y, weeksSize.height, weeks.count)
-        return weeks[row][index(point.x, weeksSize.width, MonthGrid.daysPerWeek)]
     }
 
     private func project(for block: Block) -> ProjectContent? {

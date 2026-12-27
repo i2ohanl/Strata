@@ -20,6 +20,9 @@ extension ShapeStyle where Self == Color {
     static var todayChip: Color { Color(white: 0.85) }
     static var draftBorder: Color { .white }
 
+    /// The current time on a chart that mixes several projects' colours.
+    static var nowLine: Color { .white }
+
     /// The month colour view's count of a day's items it can't draw.
     static var hiddenItemsBadge: Color { Color(white: 0.4) }
 
