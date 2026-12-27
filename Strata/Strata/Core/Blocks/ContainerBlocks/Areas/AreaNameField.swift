@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Return or leaving the field saves; Escape cancels. Only the first of these counts.
+/// Return, leaving the field or leaving its page saves; Escape cancels. Only the first of these counts.
 struct AreaNameField: View {
     let initialName: String
     var onSave: (String) -> Void
@@ -28,6 +28,8 @@ struct AreaNameField: View {
             .onChange(of: isFocused) { _, focused in
                 if !focused { finish { onSave(name) } }
             }
+            // Leaving the page removes the field before it hears that it lost focus.
+            .onDisappear { finish { onSave(name) } }
             // The list can reuse this view, so each appearance starts afresh. Focus waits a run-loop turn:
             // a closing menu hands focus back to the list after this view appears.
             .onAppear {

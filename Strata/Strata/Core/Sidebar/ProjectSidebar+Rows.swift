@@ -41,7 +41,7 @@ extension ProjectSidebar {
             isHighlighted: isHighlighted(area.id),
             isRenaming: Binding(
                 get: { renamingAreaID == area.id },
-                set: { renamingAreaID = $0 ? area.id : nil }),
+                set: { if $0 { renamingAreaID = area.id } else if renamingAreaID == area.id { renamingAreaID = nil } }),
             onToggle: {
                 highlight.noteClick(on: area.id)
                 toggleCollapsed(area.id)
@@ -53,17 +53,17 @@ extension ProjectSidebar {
     }
 
     private var newAreaRow: some View {
-        // Read now: the row clears `newArea` before it hands the name back.
-        let parentID = newArea?.parentID
+        // Read now: the row clears `newArea` before it hands the name back, and mustn't clear a later one.
+        let named = newArea
         return AreaRow(
             title: "",
             isExpanded: true,
             isFixed: true,
             isEmpty: true,
-            isRenaming: Binding(get: { newArea != nil }, set: { if !$0 { newArea = nil } }),
+            isRenaming: Binding(get: { newArea != nil }, set: { if !$0, newArea?.id == named?.id { newArea = nil } }),
             onToggle: {},
-            onRename: { name in perform { try store.createArea(title: name, in: parentID) } },
+            onRename: { name in perform { try store.createArea(title: name, in: named?.parentID) } },
             onDelete: {})
-            .id(newArea?.id)
+            .id(named?.id)
     }
 }
