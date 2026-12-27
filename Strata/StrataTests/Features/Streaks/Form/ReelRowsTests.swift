@@ -31,4 +31,15 @@ struct ReelRowsTests {
         #expect(rows.centeredRow(at: -5_000) == 0)
         #expect(rows.centeredRow(at: 1_000_000) == rows.count - 1)
     }
+
+    @Test func steppingPastEitherEndStaysOnTheReel() {
+        #expect(rows.clamped(-1) == 0)
+        #expect(rows.clamped(rows.count) == rows.count - 1)
+        #expect(rows.clamped(403) == 403)
+    }
+
+    @Test(arguments: [(-1, 7), (-8, 0), (-9, 7)])
+    func aRowAboveTheFirstStillHasAnItem(row: Int, item: Int) {
+        #expect(rows.item(at: row) == item)
+    }
 }

@@ -17,24 +17,19 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
     - Description: In the streak popup (`StreakReel`), the up arrow and VoiceOver's adjust action call `spin(to: centeredRow - 1)` unchecked. At row 0 that asks for row -1, and `ReelRows.item(at: -1)` is `-1 % 8` = -1, an index out of range, so the app traps and the popup's input is lost. Reached by holding the up arrow for about 400 rows. Clamp the row in `spin(to:)` (or re-centre to the middle turn when idle) and make `item(at:)` safe for negative rows. Found in code review 2026-12-21, not reproduced in the app
 3. Bug: Streaks that fail to load show an empty card that still allows creating
     - Description: `StreakCard` runs `store.load()` on appear; if it throws (one undecodable row fails them all), the alert says "Couldn't save that change" and the card shows no streaks. `canCreate` and the next `position` then come from the empty list, so a new streak clashes on position 0 and the total can pass 4. Give loading its own alert and keep `canCreate` false until a load succeeds. Found in code review 2026-12-21, not reproduced in the app
-4. Bug: Marking a forgotten earlier day can lower a streak's count
-    - Description: `StreakProgress.currentRun` always starts at the oldest mark, and after a break restarts only at the next mark after it, so marks before the break are dropped even when they start a valid run. At 3 a week with days 4 and 8 marked, the count is 2; marking day 0 too drops it to 1 (confirmed by running the rule). Not reachable until badges can be dropped on past days (`plans/STREAKS.md` steps 4 and 5). Settle with the author what a break restarts from, and add a test that an extra mark never lowers the count. Found in code review 2026-12-21
-5. Bug: A streak reel can skip steps or pick a row it was only passing
+4. Bug: A streak reel can skip steps or pick a row it was only passing
     - Description: `StreakReel.spin(to:)` sets the target at once, but its own animated scroll is a non-idle phase, so `onScrollGeometryChange` calls `center(row)` for each row it passes and overwrites the target. Holding an arrow can then move backwards or lose presses, and Return mid-spin can save the icon or colour being passed. Pick from geometry only while the user scrolls or drags, not in `.animating`. Found in code review 2026-12-21, not reproduced in the app
-6. Bug: Crowded Calendar preview
+5. Bug: Crowded Calendar preview
     - Description: Side-by-side blocks compress text to "..."
-7. Bug: A weekly streak marked today shows today's weekday as its deadline
+6. Bug: A weekly streak marked today shows today's weekday as its deadline
     - Description: At 1 day a week, the next mark is due exactly 7 days later, and `StreakProgress.dueText` formats it as "EEE" only, so on a Monday the list says "By Mon" beside today's tick. Say "By next Mon" or add the date when `nextDue` is a week away, and test it. Found in code review 2026-12-21
-8. Bug: Month view style toggle gives no feedback on an empty month
+7. Bug: Month view style toggle gives no feedback on an empty month
     - Description: With no calendar blocks showing, Cmd-T (Show Colours / Show Pills) changes nothing visible, so there's no sign it worked or which view is on. Seen 2026-12-04. Settle together with how the colour view is toggled in the UI (Day overview item)
 
 ## Phase v0
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
-1. Feature: Area page
-    - Description: A page for an area: its projects as rows at the top, then its own notes, events, tasks and clouds, with a rail that also shows its projects' calendar blocks. Grouping projects in the sidebar, nesting included, is built. Settle the design with the author first
-    - Plan: `plans/AREAS.md`
 1. Feature: New indicator for colour view bars cut at the 08:00–22:00 window
     - Description: A bar in the month colour view that runs past 08:00 or 22:00 is cut square, left open on that side and hatched in its own colour (`MonthFillBand`). Since the elapsed-time hatching (`.elapsedHatch`) was added behind each day box, the two hatchings blur together. Replace the cut bar's hatching with a different indicator; settle its look with the author. Decide at the same time whether bars get a solid `.windowSurface` base under their tint, as pills did, so the day's hatching stops at their edges.
 1. Feature: Crossing off days in the month view
@@ -78,6 +73,9 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Description: `BlockStore` always records into the global journal, and `RootView` clears it after each month-view edit (`finishEditing`, `toggleTaskDone`). Every new calendar write must remember to clear it. Replace with a store-level way to not record (e.g. `undoable: false`) or a journal scoped to the page
 5. Feature: Calendar view heatmap
 6. Feature: Calendar block priorities
+7. Feature: Area page
+    - Description: A page for an area: its projects as rows at the top, then its own notes, events, tasks and clouds, with a rail that also shows its projects' calendar blocks. Grouping projects in the sidebar, nesting included, is built. Settle the design with the author first
+    - Plan: `plans/AREAS.md`
 
 ## Phase v2
 1. Feature: Items deleted on another device vanish quietly

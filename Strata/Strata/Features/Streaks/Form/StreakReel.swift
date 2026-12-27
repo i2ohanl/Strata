@@ -126,6 +126,7 @@ struct StreakReel<Item: Hashable, Circle: View>: View {
     }
 
     private func spin(to row: Int) {
+        let row = rows.clamped(row)
         center(row)
         withAnimation(.snappy) { position.scrollTo(y: rows.offset(centering: row)) }
     }

@@ -15,7 +15,10 @@ nonisolated struct ReelRows: Equatable, Sendable {
 
     var count: Int { itemCount * Self.turns }
 
-    func item(at row: Int) -> Int { row % itemCount }
+    /// Safe for rows above the first too, where `%` alone is negative.
+    func item(at row: Int) -> Int { (row % itemCount + itemCount) % itemCount }
+
+    func clamped(_ row: Int) -> Int { min(max(row, 0), count - 1) }
 
     /// The item's row in the middle turn, with as much reel above as below.
     func startRow(for item: Int) -> Int { Self.turns / 2 * itemCount + item }
@@ -25,7 +28,6 @@ nonisolated struct ReelRows: Equatable, Sendable {
     }
 
     func centeredRow(at offset: CGFloat) -> Int {
-        let row = Int(((offset + visibleHeight / 2) / rowHeight).rounded(.down))
-        return min(max(row, 0), count - 1)
+        clamped(Int(((offset + visibleHeight / 2) / rowHeight).rounded(.down)))
     }
 }

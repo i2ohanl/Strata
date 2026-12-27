@@ -45,6 +45,7 @@ If day 9 is marked, days 10 and 11 must be too.
 - An unmarked today never breaks a streak, since the day isn't over.
 - A streak breaks as soon as a 7-day stretch can no longer reach the target, not when the stretch ends: at 3 a week, on the 5th rest day in it. Found while building. Otherwise a new daily streak that missed day 2 would keep counting until day 7. Once a first week is complete, both give the same result (tested for every way to mark 12 days).
 - Marking again after a break starts a new run at 1.
+- A break loses the whole streak, recent marks included. So filling in a day 3 or more days back can lower the count, when the longer run it starts has since broken; 1 or 2 days back never does (checked for every way to mark 12 days). Kept by the author 2026-12-28, over restarting from the earliest mark whose run is still unbroken: a miss should mean starting from scratch, and days are only ever filled in a day or two late.
 
 ## Settled details
 
