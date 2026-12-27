@@ -79,7 +79,7 @@ Read when: Working on block types, their `time` and `content` shapes, or any rul
 File location: @agentDocs/BLOCK_SPECIFICS.md
 
 ### Development phases
-Current phase: V1 - Local only (v0 released 2026-11-18)
+Current phase: V1 - Local only (v0 released 2026-11-18; v0.1, a release within V1, released 2026-12-28)
 Purpose: Outlines motivations and outcomes for each phase
 Read when: Planning/scoping features and touching business logic
 File location: @agentDocs/DEVELOPMENT_PHASES.md

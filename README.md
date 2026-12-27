@@ -21,6 +21,8 @@ Two ideas are borrowed from Notion:
 1. **Everything is a block.** Events, tasks, notes, to-dos, projects and areas are all the same kind of thing, told apart by their type.
 2. **Blocks contain other blocks.** An area holds projects, a project holds its events and notes, a note holds its text and to-dos, and so on down.
 
+Streaks are the one exception: see below.
+
 ### Types of block
 
 Blocks fall into three groups:
@@ -37,6 +39,16 @@ Blocks fall into three groups:
 - **Colour follows the project.** A block shows its own colour if it has one, otherwise its project's. Events usually take their project's colour; clouds usually have their own.
 - **Deleting is permanent.** Deleting a block removes it and everything inside it. An area can only be deleted once it is empty.
 - **Clouds can't overlap.** No two clouds may share any time, in any project. Events, tasks and clouds of different kinds can overlap freely, and are shown side by side.
+
+### Streaks
+
+A streak is a habit marked by day, with a target of 1 to 7 days a week. Any 7 days in a row must hold the target, or the streak starts again from scratch. Each marked day carries the streak's badge on the calendar.
+
+Streaks aren't blocks: a streak holds nothing and belongs to no project, so it has its own tables and can be removed without touching the rest of the app.
+
+## Releases
+
+What each release added, and its known limitations, is in [docs/releaseNotes](docs/releaseNotes/).
 
 ## Tech stack
 
