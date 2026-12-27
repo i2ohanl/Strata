@@ -59,7 +59,7 @@ The Xcode project is `Strata/Strata.xcodeproj`. Run these from the `Strata/` fol
 - Build: `xcodebuild -project Strata.xcodeproj -scheme Strata -configuration Debug build`
 - Test: `xcodebuild -project Strata.xcodeproj -scheme Strata -configuration Debug test`
 
-- Run: `scripts/launch-strata.sh` (from the repo root). It builds, stops any running copy safely, launches the fresh build in the background and prints its pid and window id; screenshot with `screencapture -x -l <window>`. Never `kill`, `open` or AppleScript a copy yourself: one run from Xcode sits under its debugger, which freezes it on a signal ("Application not responding").
+- Run: `scripts/launch-strata.sh` (from the repo root). It builds the Debug app, **Strata Dev**, which has its own bundle id and database, stops any running copy of it safely (never the installed `/Applications/Strata.app`), launches the fresh build in the background and prints its pid and window id; screenshot with `screencapture -x -l <window>`. Never `kill`, `open` or AppleScript a copy yourself: one run from Xcode sits under its debugger, which freezes it on a signal ("Application not responding").
 - Drive: `swift scripts/strata-ax.swift <pid> dump` lists the UI; `... press "<label>" [nth]` presses a control and `... select "<row text>"` selects a list row, through Accessibility, without focus or synthetic clicks/keys.
 
 ## Supporting files

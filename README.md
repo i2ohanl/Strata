@@ -75,6 +75,12 @@ Build and run the `Strata` scheme. GRDB is fetched through Swift Package Manager
 ~/Library/Containers/com.rohan.Strata/Data/Library/Application Support/Strata/strata.sqlite
 ```
 
+Debug builds are a separate app, **Strata Dev** (`com.rohan.Strata.dev`, black and white icon), with their own database, settings and notification permission, so both can be open at once. Test runs use this database too:
+
+```
+~/Library/Containers/com.rohan.Strata.dev/Data/Library/Application Support/Strata/strata.sqlite
+```
+
 To run the unit tests, use Product ▸ Test in Xcode, or:
 
 ```bash

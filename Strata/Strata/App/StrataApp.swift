@@ -34,7 +34,7 @@ struct StrataApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Strata") {
+        WindowGroup(RunEnvironment.appName) {
             RootView()
                 .environment(projectStore)
                 .environment(projectStore.blocks)

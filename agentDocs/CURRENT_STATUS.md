@@ -4,6 +4,7 @@ What is built and working on `main`, by feature.
 
 ## Foundation
 - Skeleton and GRDB
+- Debug builds are a separate app, Strata Dev: own bundle id (`com.rohan.Strata.dev`), database, name and icon (`AppIconDev`)
 - v1 migration (`blocks` and `settings`)
 - `BlockStore` for operations every block shares
 - `ProjectStore` for projects
