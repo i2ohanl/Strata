@@ -37,10 +37,14 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
         - How the colour view is toggled in the UI, replacing Cmd-T
         - Opening the overview from the keyboard. No day in the month can be highlighted by keyboard yet
     - Plan: `plans/DAY_OVERVIEW.md`
+1. Feature: Streaks in the day overview
+    - Description: An idea to explore, not decided: show the day's streaks in the overview in some form, if it works. Settle with the author: which streaks show (only those marked that day, or also ones due), what they look like, and whether a day with only streaks still gets the small "Nothing planned" popover. The overview is in `Core/` and streaks are a feature, so it should be one small hook, like the badges in the month's day cell
+    - Plan: `plans/DAY_OVERVIEW.md`
 1. Feature: Toggle to show the next month's week in the month view
     - Description: The month grid shows only the weeks that hold a day of the month (since 2026-12-04, `MonthGrid`), so it runs 4 to 6 rows and drops the trailing week that's wholly in the next month. Add a toggle to show that week (or pad to a fixed 6 rows) again. Settle with the author: where the toggle lives (a dropdown, the View menu, or both) and whether it's remembered across launches. Later, not urgent
 1. Feature: Redesign the create-item dialog and popover
     - Description: Both views of `CalendarItemDialog` — the centered dialog (rail's "+", editing an item) and the compact popover from double-clicking a day in the month view (`Presentation.anchored`: no labels on Location, Project and Notes, fields filling the row, "optional" and the span in a fixed slot after the time). The popover's layout was tuned by hand in its first pass (2026-12-05); the author wants to redesign both screens. Settle the look with the author first. Later, not urgent
+    - Include in the redesign: creating an item without the mouse. Today Tab goes round the form's fields and back to the first, never reaching the Create button, so an item can't be created from the keyboard alone. Reported by the author 2026-12-28. Create is already the default button (`.defaultAction`), so check first whether Return works from each field; macOS's Keyboard navigation setting, which lets Tab reach buttons, may also play a part
 1. Feature: "?" tooltips where the UI needs explaining
     - Description: A small "?" beside certain controls that shows a short explanation. Settle with the author which places need one, and whether it opens on hover or on click
 1. Feature: Clouds in the month view

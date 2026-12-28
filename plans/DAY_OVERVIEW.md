@@ -35,6 +35,7 @@ Put to the author 2026-12-28, with no objection:
 ## Open questions
 
 - How it is opened from the keyboard. No day in the month can be highlighted by keyboard today.
+- Whether streaks can show in it, and in what form. The author wants to explore this; it has its own TODO item.
 - What replaces Cmd-T for switching between pills and colours. In the same TODO item, but separate from the popup.
 
 ## Build steps
