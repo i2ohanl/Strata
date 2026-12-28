@@ -27,12 +27,23 @@ extension ShapeStyle where Self == Color {
     /// Hatching over the part of a day box that has passed.
     static var elapsedHatch: Color { Color.shadeLight.opacity(.subtle) }
 
+    /// The column beside a create dialog's form.
+    static var sideColumn: Color { Color.shadeDark.opacity(.subtle) }
+
+    /// The groove a dialog's tabs sit in.
+    static var tabTrack: Color { Color.shadeDark.opacity(.soft) }
+
     // MARK: Interaction
+
+    static var selectedTab: Color { Color.shadeLight.opacity(.subtle) }
 
     static var hoverHighlight: Color { Color.shadeLight.opacity(.subtle) }
 
     /// A hovered sidebar row, quieter than a hovered button.
     static var rowHoverHighlight: Color { Color.shadeLight.opacity(.trace) }
+
+    /// The key behind a shortcut, such as ⌘1 in a dialog's tabs.
+    static var keyCap: Color { Color.shadeLight.opacity(.subtle) }
 
     static var helpMark: Color { Color.shadeLight.opacity(.subtle) }
 
@@ -45,4 +56,6 @@ extension ShapeStyle where Self == Color {
 
 extension ShapeStyle where Self == AnyShapeStyle {
     static var fieldFill: AnyShapeStyle { AnyShapeStyle(.quaternary.opacity(.medium)) }
+
+    static var focusedFieldFill: AnyShapeStyle { AnyShapeStyle(.tint.opacity(.soft)) }
 }

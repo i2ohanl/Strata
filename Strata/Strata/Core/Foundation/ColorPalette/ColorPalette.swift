@@ -26,6 +26,9 @@ nonisolated enum ColorPalette: String, CaseIterable, Sendable {
 
     var hex: String { rawValue }
 
+    /// Taken from the case, so a new colour brings its own.
+    var name: String { String(describing: self).capitalized }
+
     var assetName: String {
         switch self {
         case .mint: "Palette/Mint"

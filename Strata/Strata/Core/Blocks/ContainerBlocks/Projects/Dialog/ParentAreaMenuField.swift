@@ -9,25 +9,20 @@ import SwiftUI
 struct ParentAreaMenuField: View {
     let areas: [Block]
     @Binding var selection: UUID?
+    let focus: FocusState<ProjectDialogFocus?>.Binding
+    @Binding var isOpen: Bool
 
     var body: some View {
-        Menu {
-            Picker("Inside", selection: $selection) {
-                Text(Self.topLevel).tag(UUID?.none)
-                ForEach(AreaMenuEntry.entries(for: areas)) { entry in
-                    Text(entry.title).tag(Optional(entry.id))
-                }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
-            MenuFieldLabel(text: areas.first { $0.id == selection }?.areaTitle ?? Self.topLevel)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .accessibilityLabel("Inside")
+        DialogMenuField(label: "Inside", value: areas.first { $0.id == selection }?.areaTitle ?? Self.topLevel,
+                        items: items, stop: .area, focus: focus, isOpen: $isOpen)
     }
 
-    private static let topLevel = "None"
+    private var items: [PopUpMenu.Item] {
+        [PopUpMenu.Item(title: Self.topLevel, isSelected: selection == nil) { selection = nil }]
+            + AreaMenuEntry.entries(for: areas).map { entry in
+                PopUpMenu.Item(title: entry.title, isSelected: entry.id == selection) { selection = entry.id }
+            }
+    }
+
+    private static let topLevel = "None (top level)"
 }

@@ -13,11 +13,11 @@ What is built and working on `main`, by feature.
 ## Areas (the area page is still to come, plan in `plans/AREAS.md`)
 - Sidebar groups projects by area. An area is a row like a project row (`AreaRow`), with a chevron in place of the colour bar; clicking the row collapses or opens it; projects are indented under it. Area rows are never selected. Collapsed state remembered (`settings.sidebar_collapsed_areas`)
 - Order: user areas in `settings.sidebar_area_order`, then Other projects, hidden while empty; projects follow their area's `children`
-- The sidebar's bottom button is a "+ New" menu: New Project, New Area
-- New Area and Rename edit the name inline (`AreaNameField`): Return or leaving the field saves, Escape cancels (caught on key press, since Escape otherwise ends editing and saves), a blank name isn't saved
+- The sidebar's bottom button is a "+ New" menu: New Project, New Area. Each opens the New Project dialog on its own tab
+- New Area Inside and Rename edit the name inline (`AreaNameField`): Return or leaving the field saves, Escape cancels (caught on key press, since Escape otherwise ends editing and saves), a blank name isn't saved
 - Right-click a user area for New Area Inside, Rename and Delete…; Delete is greyed out while it holds anything and asks for confirmation; Other projects has no menu
 - Drag in the sidebar (`List` `onMove`): a project joins the area whose rows are just above the drop, at that spot; dropped just below a collapsed area it goes last and the area opens. Other projects and the New Area row can't be dragged. Not undoable. Drop logic is pure in `SidebarRows` (`Core/Sidebar/`)
-- Area menu in the New Project dialog (starts on Other projects) and in the project header, as small grey text above the title; both list every area, Other projects included, then "New area…"
+- Area menu in the New Project dialog (its Area field, starting on Other projects) and in the project header, as small grey text above the title; both list every area, Other projects included, then "New area…"
   - "New area…" turns the menu into a name field; Escape brings the menu back
   - Dialog: the new area is saved in the same transaction as the project, so Cancel leaves nothing behind; left unnamed, the area picked before it is used
   - Header: picking an area moves the project to the end of it, and opens it if collapsed; Return or leaving the field creates the named area and moves the project in. Not undoable
@@ -60,10 +60,13 @@ What is built and working on `main`, by feature.
 - Sidebar list, grouped by area
 - Sidebar marks each project with a thin colour bar, like the header's
 - New Project dialog (`ProjectDialog`): a Project tab with name, area, description and colour from a fixed palette, and an Area tab with name and an "Inside" menu (None is the top level; Other projects isn't listed)
-  - Opens from "+ New" ▸ New Project, or Shift-Cmd-N (File ▸ New Project or Area…) from anywhere, with no projects too; off while a dialog is open
-  - Always starts on Project; Cmd-1 and Cmd-2 switch tabs, keeping the name
+  - Opens from "+ New" ▸ New Project or New Area, or Shift-Cmd-N (File ▸ New Project or Area…) from anywhere, with no projects too; off while a dialog is open
+  - Starts on Project, or on Area from New Area, always with the name focused; Cmd-1 and Cmd-2 switch tabs, keeping the name
   - Creating a project opens its page; creating an area stays where you were
-  - Its tabs and the calendar item popup's are one shared view, `DialogTabBar`
+  - Look (`plans/DIALOG_REDESIGN.md`): the new project or area is a full-colour band, dashed until it has a name, with the title typed on it. The left column shows the sidebar's areas and projects, all open, with the band where the new one will land (`NewBlockPlacement`). An area's band is grey
+  - Fields are plain text under a small label, with a blue box on the focused one. Colour shows its name and opens `PalettePicker`; the description's count shows from 150 of 200; a failed save shows its message under the band
+  - Keyboard (`ProjectDialogFocus`): Tab and Shift-Tab go round name, Area, Colour, Description, Cancel, Create and the tabs, and never leave the dialog. Space or an arrow opens Area, Inside and Colour; the arrows move, Return picks, Escape closes only the menu. Left and Right switch the tabs. Return creates from any field, or goes to the name when it's blank; on Cancel it cancels. The tabs show ⌘1 and ⌘2; no other keys are shown
+  - Its shared pieces are in `Core/UICatalog/DialogForm/`, for the calendar item dialog to use next
 - Project page header: area, title, description, "Updated" date, delete behind a confirmation
 - Header edits in place: title and description save on a typing pause (like content blocks), on Return and when the page is left; a blank title isn't saved and is put back when focus leaves
 - Thin colour bar before the title opens the swatch popover

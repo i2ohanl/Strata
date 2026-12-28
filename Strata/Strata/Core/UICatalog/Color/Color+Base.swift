@@ -29,6 +29,15 @@ extension ShapeStyle where Self == Color {
     /// An area's calendar checkbox; areas have no colour of their own.
     static var areaCheckbox: Color { Color(white: 0.65) }
 
+    // MARK: Create dialogs
+
+    /// A new area's band, a grey outside the palette so it can't be taken for a chosen colour.
+    static var areaBand: Color { Color(red: 0.361, green: 0.361, blue: 0.38) }
+
+    static var confirmButton: Color { Color(white: 0.95) }
+
+    static var confirmButtonDisabled: Color { Color(white: 0.29) }
+
     // MARK: Surfaces
 
     /// The window's own background, for a tinted fill that must hide what's behind it.

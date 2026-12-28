@@ -1,6 +1,6 @@
 # Dialog redesign: "the block is the form"
 
-Status: look signed off on mockups by the author, 2026-12-29. Not built.
+Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and waits for the author's approval. The item dialog and popover are not started.
 
 ## What it is
 
@@ -61,7 +61,7 @@ The same band, fields, buttons and Timed switch, without the timeline. A drag ac
 - Space flips Timed, and opens Project, Area or Colour. The arrows move, Return picks, and Escape closes only the menu or pop-out.
 - Return creates from any field, except in Notes, where it adds a line and Cmd-Return creates. In a project's description it creates, since that is a short subtitle.
 - Return with a mistake moves focus to the field to fix.
-- A focused field has a blue tint and border. Create shows a small Return sign, and hints for the focused field sit at the bottom left.
+- A focused field has a blue tint and border. The only keys shown are ⌘1, ⌘2 and so on, beside each tab's name: no hints at the bottom and no Return sign on Create (author, 2026-12-29, unlike the mockups).
 
 ## Assumed
 
@@ -91,6 +91,14 @@ Put to the author, with no objection:
 - What Return does today in the multi-line fields (Notes, Description).
 - Whether Up and Down can be caught in the date and time fields.
 - That Cmd-1 to Cmd-3 work inside the popover.
+
+Found while building the project and area dialog, 2026-12-29:
+- Tab skips buttons and menus with the setting off, and with it on it goes on into the window behind. So the dialog moves Tab through its own list of stops (`dialogKeyStop`, `ProjectDialogFocus`).
+- Return reaches Create from every field there, the multi-line Description included, as long as Create isn't disabled. It is only dimmed.
+- SwiftUI's `Menu` can't be opened by a key, so the fields open a native menu themselves (`PopUpMenu`).
+- When a dialog opens, the window can hand the keyboard back to a button behind it, so the dialog asks for it again for a moment (`ProjectDialog.holdFocus`). The item dialog will need the same.
+- "+ New" ▸ New Area opens this dialog on its Area tab (author, 2026-12-29). New Area Inside still names the area in the sidebar.
+- Still to check, for the item dialog: Return in Notes, Up and Down in the date and time fields, and Cmd-1 to Cmd-3 in the popover.
 
 ## Open questions
 

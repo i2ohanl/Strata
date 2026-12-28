@@ -16,6 +16,11 @@ struct ColorPaletteTests {
         #expect(ColorPalette.defaultSwatch.hex == "#84e3c8")
     }
 
+    @Test func namesComeFromTheCases() {
+        #expect(ColorPalette.mint.name == "Mint")
+        #expect(ColorPalette.periwinkle.name == "Periwinkle")
+    }
+
     @Test func looksUpStoredHexCaseInsensitively() {
         #expect(ColorPalette(hex: "#FF7480") == .coral)
         #expect(ColorPalette(hex: "#123456") == nil)

@@ -7,21 +7,26 @@ import SwiftUI
 
 struct PalettePicker: View {
     @Binding var selection: ColorPalette
-    var onPick: () -> Void
+    /// Lets the arrows move a highlight, Return or Space pick it and Escape close.
+    var takesKeyboard = false
+    var onClose: () -> Void
 
-    private let columns = Array(repeating: GridItem(.fixed(28), spacing: 12), count: 7)
+    @State private var highlighted: ColorPalette?
+    @FocusState private var isFocused: Bool
+
+    private static let columnCount = 7
+    private let columns = Array(repeating: GridItem(.fixed(28), spacing: 12), count: columnCount)
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 12) {
             ForEach(ColorPalette.allCases, id: \.self) { swatch in
                 Button {
-                    selection = swatch
-                    onPick()
+                    pick(swatch)
                 } label: {
                     Circle()
                         .fill(Color(swatch.assetName))
                         .frame(width: 28, height: 28)
-                        .swatchRing(swatch == selection ? .selected : .hover)
+                        .swatchRing(ring(for: swatch))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(describing: swatch))
@@ -30,5 +35,41 @@ struct PalettePicker: View {
         }
         .fixedSize()
         .padding(14)
+        .focusable(takesKeyboard)
+        .focused($isFocused)
+        .focusEffectDisabled()
+        .onKeyPress(phases: [.down, .repeat], action: handleKey)
+        .onAppear { isFocused = takesKeyboard }
+    }
+
+    private func ring(for swatch: ColorPalette) -> SwatchRing {
+        if swatch == selection { return .selected }
+        return swatch == highlighted ? .highlighted : .hover
+    }
+
+    private func pick(_ swatch: ColorPalette) {
+        selection = swatch
+        onClose()
+    }
+
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        guard takesKeyboard else { return .ignored }
+        switch press.key {
+        case .leftArrow: moveHighlight(.left)
+        case .rightArrow: moveHighlight(.right)
+        case .upArrow: moveHighlight(.up)
+        case .downArrow: moveHighlight(.down)
+        case .return, .space: pick(highlighted ?? selection)
+        case .escape: onClose()
+        default: return .ignored
+        }
+        return .handled
+    }
+
+    private func moveHighlight(_ move: SwatchGrid.Move) {
+        let swatches = ColorPalette.allCases
+        let grid = SwatchGrid(count: swatches.count, columns: Self.columnCount)
+        guard let index = swatches.firstIndex(of: highlighted ?? selection) else { return }
+        highlighted = swatches[grid.index(from: index, moving: move)]
     }
 }

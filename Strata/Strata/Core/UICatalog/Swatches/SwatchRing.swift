@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-enum SwatchRing { case selected, hover }
+enum SwatchRing { case selected, highlighted, hover }
 
 struct SwatchRingModifier: ViewModifier {
     let ring: SwatchRing
@@ -14,14 +14,21 @@ struct SwatchRingModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                if ring == .selected || isHovered {
+                if ring != .hover || isHovered {
                     Circle()
-                        .strokeBorder(ring == .selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary),
-                                      lineWidth: 2)
+                        .strokeBorder(style, lineWidth: 2)
                         .padding(-3)
                 }
             }
             .onHover { isHovered = $0 }
+    }
+
+    private var style: AnyShapeStyle {
+        switch ring {
+        case .selected: AnyShapeStyle(.primary)
+        case .highlighted: AnyShapeStyle(.tint)
+        case .hover: AnyShapeStyle(.secondary)
+        }
     }
 }
 

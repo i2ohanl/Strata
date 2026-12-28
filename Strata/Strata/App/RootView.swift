@@ -6,7 +6,8 @@ struct RootView: View {
     @Environment(ProjectStore.self) private var store
 
     @State private var selectedProjectID: UUID?
-    @State private var isCreatingProject = false
+    /// The tab the New Project dialog opened on, while it's open.
+    @State private var newProjectTab: ProjectDialog.Tab?
     @State private var isCreatingItem = false
     @State private var editingItem: Block?
     @State private var newItemDays: NewItemDays?
@@ -20,7 +21,7 @@ struct RootView: View {
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
     private var isShowingDialog: Bool {
-        isCreatingProject || isCreatingItem || editingItem != nil || newItemDays?.isSettled == true
+        newProjectTab != nil || isCreatingItem || editingItem != nil || newItemDays?.isSettled == true
     }
 
     private var selectedProject: Block? {
@@ -32,7 +33,7 @@ struct RootView: View {
             ProjectSidebar(
                 mode: mode, selection: $selectedProjectID, allowsShortcuts: !isShowingDialog, onOpenProject: openProject
             ) {
-                isCreatingProject = true
+                newProjectTab = $0
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         } detail: {
@@ -72,7 +73,7 @@ struct RootView: View {
         }
         .toolbar(removing: .title)
         .focusedSceneValue(\.newItem, newItemAction)
-        .focusedSceneValue(\.newProjectOrArea, isShowingDialog ? nil : { isCreatingProject = true })
+        .focusedSceneValue(\.newProjectOrArea, isShowingDialog ? nil : { newProjectTab = .project })
         .onChange(of: selectedProjectID) { _, newID in
             if newID != nil { mode = .project }
         }
@@ -82,14 +83,15 @@ struct RootView: View {
         .errorAlert("Couldn't save that change", message: $editError)
         .errorAlert("Couldn't load the calendar", message: $loadError)
         .overlay {
-            if isCreatingProject {
+            if let newProjectTab {
                 ProjectDialog(
-                    areas: store.areas, defaultAreaID: store.defaultAreaID,
-                    onCancel: { isCreatingProject = false },
+                    startingOn: newProjectTab,
+                    areas: store.areas, projects: store.projects, defaultAreaID: store.defaultAreaID,
+                    onCancel: { self.newProjectTab = nil },
                     onCreate: createProject,
                     onCreateArea: { title, parentID in
                         try store.createArea(title: title, in: parentID)
-                        isCreatingProject = false
+                        self.newProjectTab = nil
                     })
             } else if isCreatingItem, let project = selectedProject {
                 CalendarItemDialog(
@@ -214,7 +216,7 @@ struct RootView: View {
 
     private func createProject(title: String, color: ColorPalette, description: String, area: AreaChoice) throws {
         let project = try store.createProject(title: title, color: color, description: description, in: area)
-        isCreatingProject = false
+        newProjectTab = nil
         selectedProjectID = project.id
     }
 

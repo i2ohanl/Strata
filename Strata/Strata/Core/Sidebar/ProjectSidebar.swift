@@ -14,10 +14,10 @@ struct ProjectSidebar: View {
     /// Off while a dialog is open.
     var allowsShortcuts = true
     var onOpenProject: (UUID) -> Void
-    var onNewProject: () -> Void
+    var onNew: (ProjectDialog.Tab) -> Void
 
     @State private var errorMessage: String?
-    /// A fresh id per New Area, so the list never hands back the last attempt's row.
+    /// A fresh id per New Area Inside, so the list never hands back the last attempt's row.
     @State var newArea: SidebarRows.NewArea?
     @State var renamingAreaID: UUID?
     @State var areaPendingDelete: Block?
@@ -68,8 +68,8 @@ struct ProjectSidebar: View {
             Divider()
 
             Menu {
-                Button("New Project", action: onNewProject)
-                Button("New Area") { newArea = SidebarRows.NewArea(id: UUID()) }
+                Button("New Project") { onNew(.project) }
+                Button("New Area") { onNew(.area) }
             } label: {
                 Label("New", systemImage: "plus")
                     .frame(maxWidth: .infinity, alignment: .leading)
