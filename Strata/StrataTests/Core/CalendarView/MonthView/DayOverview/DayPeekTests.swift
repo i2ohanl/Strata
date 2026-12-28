@@ -14,7 +14,7 @@ struct DayPeekTests {
     private func open(on day: CalendarDate) -> DayPeek {
         var peek = DayPeek()
         peek.hover(day)
-        peek.setCommandHeld(true)
+        peek.setOptionHeld(true)
         peek.openPendingDay()
         return peek
     }
@@ -29,7 +29,7 @@ struct DayPeekTests {
 
     @Test func theFirstDayWaitsForTheDelay() {
         var peek = DayPeek()
-        peek.setCommandHeld(true)
+        peek.setOptionHeld(true)
         peek.hover(monday)
         #expect(peek.pendingDay == monday)
         #expect(peek.shownDay == nil)
@@ -40,7 +40,7 @@ struct DayPeekTests {
 
     @Test func movingOnBeforeTheDelayWaitsOnTheNewDay() {
         var peek = DayPeek()
-        peek.setCommandHeld(true)
+        peek.setOptionHeld(true)
         peek.hover(monday)
         peek.hover(tuesday)
         #expect(peek.pendingDay == tuesday)
@@ -61,15 +61,15 @@ struct DayPeekTests {
 
     @Test func lettingGoOfCommandCloses() {
         var peek = open(on: monday)
-        peek.setCommandHeld(false)
+        peek.setOptionHeld(false)
         #expect(peek.shownDay == nil)
         #expect(peek.pendingDay == nil)
     }
 
     @Test func holdingCommandAgainWaitsAgain() {
         var peek = open(on: monday)
-        peek.setCommandHeld(false)
-        peek.setCommandHeld(true)
+        peek.setOptionHeld(false)
+        peek.setOptionHeld(true)
         #expect(peek.shownDay == nil)
         #expect(peek.pendingDay == monday)
     }

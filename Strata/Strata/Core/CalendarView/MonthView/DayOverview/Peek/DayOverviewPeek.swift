@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Shows a day's overview over the month's weeks while Cmd is held and the pointer rests on the day.
+/// Shows a day's overview over the month's weeks while Option is held and the pointer rests on the day.
 struct DayOverviewPeek: ViewModifier {
     let isEnabled: Bool
     let weeks: [[CalendarDate]]
@@ -23,11 +23,11 @@ struct DayOverviewPeek: ViewModifier {
                 next.hover(hovered)
                 if next != peek { peek = next }
             }
-            .onCommandHold { isHeld in
-                peek.setCommandHeld(isHeld && isEnabled)
+            .onOptionHold { isHeld in
+                peek.setOptionHeld(isHeld && isEnabled)
             }
             .onChange(of: isEnabled) { _, isEnabled in
-                if !isEnabled { peek.setCommandHeld(false) }
+                if !isEnabled { peek.setOptionHeld(false) }
             }
             .task(id: peek.pendingDay) {
                 guard peek.pendingDay != nil, (try? await Task.sleep(for: DayPeek.delay)) != nil else { return }
