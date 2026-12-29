@@ -1,3 +1,5 @@
+# ✅ DONE
+
 # Streaks
 
 Status: behaviour settled 2026-12-21. Steps 1 to 3 built the same day: the rule (`Features/Streaks/Rule/`), storage (`Features/Streaks/Store/`) and the card with its popup (`Features/Streaks/Card/`, `Features/Streaks/BadgeCatalog/`). Steps 4 and 5, badges on the calendar and dragging them (`Features/Streaks/Badges/`), built the same day. All five steps are built.

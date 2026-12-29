@@ -17,11 +17,9 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
     - Description: `StreakCard` runs `store.load()` on appear; if it throws (one undecodable row fails them all), the alert says "Couldn't save that change" and the card shows no streaks. `canCreate` and the next `position` then come from the empty list, so a new streak clashes on position 0 and the total can pass 4. Give loading its own alert and keep `canCreate` false until a load succeeds. Found in code review 2026-12-21, not reproduced in the app
 3. Bug: A streak reel can skip steps or pick a row it was only passing
     - Description: `StreakReel.spin(to:)` sets the target at once, but its own animated scroll is a non-idle phase, so `onScrollGeometryChange` calls `center(row)` for each row it passes and overwrites the target. Holding an arrow can then move backwards or lose presses, and Return mid-spin can save the icon or colour being passed. Pick from geometry only while the user scrolls or drags, not in `.animating`. Found in code review 2026-12-21, not reproduced in the app
-4. Bug: Crowded Calendar preview
-    - Description: Side-by-side blocks compress text to "..."
-5. Bug: A weekly streak marked today shows today's weekday as its deadline
+4. Bug: A weekly streak marked today shows today's weekday as its deadline
     - Description: At 1 day a week, the next mark is due exactly 7 days later, and `StreakProgress.dueText` formats it as "EEE" only, so on a Monday the list says "By Mon" beside today's tick. Say "By next Mon" or add the date when `nextDue` is a week away, and test it. Found in code review 2026-12-21
-6. Bug: Month view style toggle gives no feedback on an empty month
+5. Bug: Month view style toggle gives no feedback on an empty month
     - Description: With no calendar blocks showing, Cmd-T (Show Colours / Show Pills) changes nothing visible, so there's no sign it worked or which view is on. Seen 2026-12-04. Settle together with how the colour view is toggled in the UI (Day overview item)
 
 ## Phase v0
@@ -37,7 +35,7 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 1. Feature: Crossing off days in the month view
     - Description: From the author's paper calendar: a cross on each day's box once that day is reviewed, which shows where in the month they are and makes sure every task and event on the past few days has been marked done, cancelled or postponed. Pairs with the elapsed-time hatching (`DayPassage`), which already shows how much of each day has passed. Settle with the author: what crosses a day off (by hand, or automatically once everything on it is resolved), how it looks, where it's stored, and whether "cancelled" and "postponed" become states on tasks and events.
 1. Feature: Finish the day overview
-    - Description: The popover itself is built (Cmd-hover on a day). Two parts are left, each to settle with the author first:
+    - Description: The popover itself is built (Option-hover on a day). Two parts are left, each to settle with the author first:
         - How the colour view is toggled in the UI, replacing Cmd-T
         - Opening the overview from the keyboard. No day in the month can be highlighted by keyboard yet
     - Plan: `plans/DAY_OVERVIEW.md`

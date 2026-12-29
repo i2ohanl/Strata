@@ -1,3 +1,5 @@
+# ✅ DONE
+
 # Sidebar traversal: design
 
 Status: built 2026-12-20. Some checks are left for the author (`BUILD_STEPS.md`, step 5). Build steps are in `BUILD_STEPS.md`.

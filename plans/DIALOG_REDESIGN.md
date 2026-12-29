@@ -1,3 +1,5 @@
+# ✅ DONE
+
 # Dialog redesign: "the block is the form"
 
 Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30), with its hard cases (step 4). Editing and deleting are built (step 5, 2026-12-30). All of these are approved. So is the month popover (step 6, 2026-12-30). The keyboard path was checked in all three and its gaps fixed (step 7, 2026-12-30), which waits for the author's review. The docs below are updated.

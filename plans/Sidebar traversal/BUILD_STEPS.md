@@ -1,3 +1,5 @@
+# ✅ DONE
+
 # Sidebar traversal: build steps
 
 Behaviour is in `DESIGN.md`. One step at a time, each checked in the running app before the next.

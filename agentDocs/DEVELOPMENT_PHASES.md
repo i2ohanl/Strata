@@ -17,6 +17,7 @@ Outcome: Additional to v0: Must include calendar view, must include polished use
 
 Releases within v1 are numbered 0.x until the outcome above is met:
 - v0.1 (released 2026-12-28): areas, streaks and creating items from the month view. Release notes: `docs/releaseNotes/v0.1.md`
+- v0.1.1 (released 2026-12-30): redesigned create and edit dialogs, and the day overview. Release notes: `docs/releaseNotes/v0.1.1.md`
 
 ### Phase v2: Cloud sync + Cross device
 Motivation: To be able to access calendar data remotely (on mobile) done with free 7-day application and/or web interface. 

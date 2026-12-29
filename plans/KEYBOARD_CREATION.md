@@ -1,3 +1,5 @@
+# ✅ DONE
+
 # Shift-Cmd-N: new project or area
 
 Status: built 2026-12-20.
