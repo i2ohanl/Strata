@@ -104,9 +104,9 @@ struct RootView: View {
                         rememberProject(projectID)
                     })
             } else if let item = editingItem, let projectID = item.parentID {
-                CalendarItemDialog(
+                TimelineItemDialog(
                     projects: store.projects, initialProjectID: projectID, editing: item,
-                    calendarBlocks: calendarBlocks(inProject:),
+                    loadBlocks: calendarBlocksAcrossProjects,
                     onCancel: { editingItem = nil },
                     onSave: { payload, _ in
                         try store.blocks.updateCalendarItem(id: item.id, to: payload)
@@ -180,11 +180,6 @@ struct RootView: View {
             loadError = error.localizedDescription
             return []
         }
-    }
-
-    private func calendarBlocks(inProject projectID: UUID) -> [Block] {
-        guard let project = store.projects.first(where: { $0.id == projectID }) else { return [] }
-        return (try? store.blocks.calendarChildren(of: project)) ?? []
     }
 
     /// Sets the mode as well, because `onChange` doesn't fire when the project was already selected.

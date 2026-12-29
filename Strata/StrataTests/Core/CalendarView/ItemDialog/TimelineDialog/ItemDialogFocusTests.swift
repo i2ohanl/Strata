@@ -17,7 +17,7 @@ struct ItemDialogFocusTests {
     @Test func aTimedEventStopsAtBothDatesAndTimes() {
         #expect(ItemDialogFocus.stops(for: draft(.event)) == [
             .title, .timed, .startDate, .startTime, .endDate, .endTime,
-            .project, .color, .location, .notes, .cancel, .create, .tabs])
+            .project, .color, .location, .notes, .cancel, .confirm, .tabs])
     }
 
     @Test func anUntimedEventStopsAtItsDayAndLength() {
@@ -28,8 +28,23 @@ struct ItemDialogFocusTests {
 
     @Test func aTaskHasNoSwitchOrLocationAndACloudHasNoSwitch() {
         #expect(ItemDialogFocus.stops(for: draft(.task)) == [
-            .title, .startDate, .startTime, .project, .color, .notes, .cancel, .create, .tabs])
+            .title, .startDate, .startTime, .project, .color, .notes, .cancel, .confirm, .tabs])
         #expect(!ItemDialogFocus.stops(for: draft(.cloud)).contains(.timed))
+    }
+
+    @Test func editingSkipsTheFixedTypeAndProjectAndEndsOnDelete() {
+        #expect(ItemDialogFocus.stops(for: draft(.event), isEditing: true) == [
+            .title, .timed, .startDate, .startTime, .endDate, .endTime,
+            .color, .location, .notes, .cancel, .confirm, .delete])
+        #expect(ItemDialogFocus.stops(for: draft(.task), isEditing: true) == [
+            .title, .startDate, .startTime, .color, .notes, .cancel, .confirm, .delete])
+    }
+
+    @Test func theDeleteQuestionStartsOnDeletingAndKeepsTabToItsTwoButtons() {
+        let stops = ItemDialogFocus.deletionStops
+        #expect(stops.first == .confirmDelete)
+        #expect(ItemDialogFocus.confirmDelete.next(in: stops) == .keep)
+        #expect(ItemDialogFocus.keep.next(in: stops) == .confirmDelete)
     }
 
     @Test func theFirstProblemIsTheFieldToFix() {

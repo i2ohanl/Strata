@@ -27,7 +27,8 @@ nonisolated struct CalendarItemDraft: Equatable {
     var type: ItemType
     var title = ""
     var projectID: UUID
-    var color: ColorPalette?
+    /// As stored, so a colour no longer in the palette is kept until another is picked. `nil` follows the project.
+    var colorHex: String?
     var notes = ""
 
     var startDate: CalendarDate
@@ -89,7 +90,7 @@ nonisolated struct CalendarItemDraft: Equatable {
         case let .task(time, content):
             type = .task
             title = content.title
-            color = content.color.flatMap(ColorPalette.init(hex:))
+            colorHex = content.color
             notes = content.description ?? ""
             switch time {
             case let .placed(date, clock, zone):
@@ -104,7 +105,7 @@ nonisolated struct CalendarItemDraft: Equatable {
         case let .event(time, content):
             type = .event
             title = content.title
-            color = content.color.flatMap(ColorPalette.init(hex:))
+            colorHex = content.color
             notes = content.description ?? ""
             location = content.location ?? ""
             switch time {
@@ -117,14 +118,14 @@ nonisolated struct CalendarItemDraft: Equatable {
                 timeZone = zone
             case let .unplaced(startDate, minutes):
                 isTimed = false
-                self.startDate = startDate
+                setTimesForLater(on: startDate, lasting: minutes)
                 durationText = String(minutes)
             }
 
         case let .cloud(time, content):
             type = .cloud
             title = content.title
-            color = content.color.flatMap(ColorPalette.init(hex:))
+            colorHex = content.color
             notes = content.description ?? ""
             location = content.location ?? ""
             startDate = time.startDate
@@ -136,6 +137,28 @@ nonisolated struct CalendarItemDraft: Equatable {
         default:
             return nil
         }
+    }
+
+    /// The times an untimed event starts from if it is made timed.
+    private mutating func setTimesForLater(on day: CalendarDate, lasting minutes: Int) {
+        startTime = CalendarItemDraft(projectID: projectID, on: day).startTime
+        startDate = day
+        guard let startTime else { return }
+        (endDate, endTime) = CalendarDate.dateAndTime(
+            atMinutesSinceEpoch: day.minutesSinceEpoch(at: startTime) + minutes)
+    }
+
+    // MARK: - Colour
+
+    /// `nil` for a colour that isn't in the palette, too.
+    var color: ColorPalette? {
+        get { colorHex.flatMap(ColorPalette.init(hex:)) }
+        set { colorHex = newValue?.hex }
+    }
+
+    func colorName(projectTitle: String) -> String {
+        guard colorHex != nil else { return "Same as \(projectTitle)" }
+        return color?.name ?? "Custom"
     }
 
     // MARK: - Moving the start
@@ -251,14 +274,13 @@ nonisolated struct CalendarItemDraft: Equatable {
         let title = title.trimmed
         let notes = notes.trimmedOrNil
         let location = location.trimmedOrNil
-        let own = color?.hex
         let timeZone = zone ?? self.timeZone
 
         switch type {
         case .task:
             let time: TaskTime = dueTime.map { .placed(date: startDate, time: $0, timezone: timeZone) }
                 ?? .unplaced(date: startDate)
-            return .task(time, TaskContent(title: title, color: own, description: notes))
+            return .task(time, TaskContent(title: title, color: colorHex, description: notes))
 
         case .event:
             let time: EventTime = if isTimed, let startTime, let endTime {
@@ -267,28 +289,18 @@ nonisolated struct CalendarItemDraft: Equatable {
             } else {
                 .unplaced(startDate: startDate, durationMinutes: untimedDurationMinutes ?? Self.defaultUntimedMinutes)
             }
-            return .event(time, EventContent(title: title, color: own, description: notes, location: location))
+            return .event(time, EventContent(title: title, color: colorHex, description: notes, location: location))
 
         case .cloud:
             guard let startTime, let endTime else { return nil }
             let time = CloudTime(startDate: startDate, startTime: startTime,
                                  endDate: endDate, endTime: endTime, timezone: timeZone)
-            return .cloud(time, CloudContent(title: title, color: own,
+            return .cloud(time, CloudContent(title: title, color: colorHex,
                                              description: notes, location: location))
         }
     }
 
-    // MARK: - The calendar preview
-
-    static let maxCalendarPreviewDays = 31
-
-    var previewDays: [CalendarDate] {
-        guard isPlacedSpan, let endTime, let spanMinutes, spanMinutes > 0 else { return [startDate] }
-        let days = CalendarPreviewLayout.days(from: startDate, to: endDate)
-        // A span ending at midnight sharp doesn't touch its last day.
-        let touched = endTime.minutesSinceMidnight == 0 ? Array(days.dropLast()) : days
-        return Array(touched.prefix(Self.maxCalendarPreviewDays))
-    }
+    // MARK: - Drawing it before it is saved
 
     func previewPayload(timeZone: TimeZoneID? = nil) -> BlockPayload? {
         guard endError == nil, durationError == nil else { return nil }

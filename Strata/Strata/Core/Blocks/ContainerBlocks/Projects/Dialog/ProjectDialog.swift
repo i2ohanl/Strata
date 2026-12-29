@@ -91,7 +91,7 @@ struct ProjectDialog: View {
             // Set in by the track's own padding, so the first tab's box lines up with the title.
             DialogTypeTabs(tabs: Tab.allCases, selection: $tab, label: \.rawValue, stop: .tabs, focus: $focus)
                 .padding(.leading, DialogMetrics.sideColumnWidth + DialogMetrics.formInset - 3)
-                .padding(.top, 27)
+                .padding(.top, DialogMetrics.topRowTop)
 
             VStack(alignment: .leading, spacing: 0) {
                 band(depth: placement.depth)

@@ -20,6 +20,7 @@ struct ItemTimeline: View {
     private static let columnGap: CGFloat = 3
     private static let dayBarWidth: CGFloat = 14
     private static let besideWidth: CGFloat = 84
+    private static let dayTitleRise: CGFloat = 4
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -39,7 +40,8 @@ struct ItemTimeline: View {
             .frame(width: DialogMetrics.sideColumnWidth, alignment: .topLeading)
             .frame(maxHeight: .infinity, alignment: .topLeading)
             .mask {
-                Rectangle().padding(.top, layout.clockTop)
+                // A day's names stand a little above their bars.
+                Rectangle().padding(.top, layout.clockTop - (layout.scale == .days ? Self.dayTitleRise : 0))
             }
 
             if let untimed { untimedRows(untimed) }
@@ -47,7 +49,8 @@ struct ItemTimeline: View {
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.leading, Self.gutter)
-                .frame(height: ItemTimelineLayout.headerHeight)
+                .frame(height: DialogMetrics.topRowHeight)
+                .padding(.top, DialogMetrics.topRowTop)
         }
         .frame(width: DialogMetrics.sideColumnWidth, alignment: .topLeading)
         .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -118,7 +121,7 @@ struct ItemTimeline: View {
         name(of: piece)
             .padding(.leading, Self.gutter + Self.dayBarWidth + 8)
             .padding(.trailing, Self.trailingGap)
-            .offset(y: layout.y(piece.minutes.lowerBound) + (piece.entry.isTask ? 4 : -4))
+            .offset(y: layout.y(piece.minutes.lowerBound) + (piece.entry.isTask ? 4 : -Self.dayTitleRise))
     }
 
     private func name(of piece: ItemTimelineLayout.Piece) -> some View {
@@ -167,7 +170,7 @@ struct ItemTimeline: View {
                 .font(.system(size: 12))
                 .padding(.leading, Self.gutter)
                 .padding(.trailing, Self.trailingGap)
-                .offset(y: 58)
+                .offset(y: 64)
             }
             Text("No time")
                 .font(.system(size: 11))

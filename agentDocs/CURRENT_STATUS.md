@@ -102,7 +102,7 @@ What is built and working on `main`, by feature.
 - Clicking a row opens it to edit
 
 ## Create-item popup (`plans/DIALOG_REDESIGN.md`)
-- `TimelineItemDialog`, opened from the rail's "+"; editing and the month view's popover still use the older `CalendarItemDialog`
+- `TimelineItemDialog`, opened from the rail's "+", and for editing (below); the month view's popover still uses the older `CalendarItemDialog`
 - The new item is a full-colour band across the dialog, with the title typed on it. Its left end sits at its time on a timeline of every project's items, each in its own colour
   - The band stays put and the hours move behind it: about an hour before the start and five after, past midnight too. A longer item runs down the timeline and off the bottom
   - An event is solid, a cloud the same shape but muted, a task a line with its circle; with no time, a dashed band (a dashed line for a task) above the morning, and the day's other untimed items above that
@@ -117,33 +117,17 @@ What is built and working on `main`, by feature.
 - Errors show under their field, and Create is dimmed: an end before the start (only the start is marked on the timeline), a missing time (the band fades out)
 - A cloud that overlaps any other cloud, in any project, can't be created: as soon as the times overlap, a message names the one it hits, which is outlined on the timeline (`CalendarItemDraft.clashingCloud`)
 
-## Edit and delete popup
-- Clicking a rail row (anywhere but a task's box) opens `CalendarItemDialog` in edit mode
-- Everything is filled in (`CalendarItemDraft(editing:)`)
-- Type and project are fixed
-- Delete button behind a confirmation
-- Save goes through `BlockStore.updateCalendarItem`, which keeps the block's id, place and a task's done state
-- Cloud overlap check re-runs, ignoring the cloud itself
+## Edit and delete popup (`plans/DIALOG_REDESIGN.md`)
+- Clicking a rail row (anywhere but a task's box), or a pill or bar in the month view, opens `TimelineItemDialog` in edit mode, filled in by `CalendarItemDraft(editing:)`
+- The type is plain text in place of the tabs, and the project is fixed. The Timed switch stays for events: an untimed one switched on starts at 08:00 on its day (the next half hour if that's today) and keeps its length
+- A finished task's circle is filled with a tick and its title is grey; saving keeps its done state
+- A colour no longer in the palette is kept and shows as "Custom" with a dot in its real colour, until another is picked (`CalendarItemDraft.colorHex`)
+- The edited item is left out of the timeline and of the live cloud overlap check
+- Save goes through `BlockStore.updateCalendarItem`, which keeps the block's id, place and a task's done state, and checks cloud overlap again, ignoring the cloud itself
+- Delete, bottom left, asks "Delete this event for good?" along the bottom of the dialog (`DeleteQuestion`); nothing else in the dialog can be used until it is answered
+- Keyboard: Tab leaves out the tabs and the project, and ends on Delete, after Save. The question opens on "Delete event", so Return deletes; Tab moves only between its two buttons; Escape keeps the item and goes back to Delete. Holding Return down doesn't answer it
 - Save and delete are both undoable from the project page
 - The rail reloads through `itemsRevision`
-- The edited item is left out of the preview's blocks
-
-## Calendar preview
-- Strip down the right of the edit popup
-- Scrolling view of the days the new item covers (at most 31)
-- Shows the chosen project's events, tasks and clouds on a real clock
-- Same scale as the rail, with each block at its own minute
-- Overlapping blocks go side by side in columns
-- Untimed events and tasks sit in a strip at the top of their day
-- The new item is drawn among them with a white border and re-draws as its fields change
-- Blank title shows "New event" and the like
-- Nothing is drawn while the end isn't after the start
-- "Now" line in the project's colour on today
-- No hover card on blocks (removed 2026-11-25)
-- Scrolls to an hour above the start; with no time, to the very top
-- Read-only
-- Layout is pure logic in `CalendarPreviewLayout`
-- Changing the Project menu reloads the blocks
 
 ## Calendar month view
 - The app opens in Calendar mode
@@ -158,7 +142,7 @@ What is built and working on `main`, by feature.
 - "+N more" when a day has more than fit
 - No hover card on pills (removed 2026-11-23)
 - Hovering an item highlights every piece of it at once, so a multi-day event lights up on all its days and weeks, in both pills and colour view (shared `CalendarItemHover`)
-- Clicking a pill opens `CalendarItemDialog` in edit mode, the same as a rail row: read, edit, delete
+- Clicking a pill opens `TimelineItemDialog` in edit mode, the same as a rail row: read, edit, delete
 - Edits made here are not undoable; the journal is cleared after each, so they can't be undone later from a project page
 - Pure logic in `MonthGrid`, `MonthDayEntries` and `MonthWeekLayout`; loaded through `ProjectStore.calendarBlocksAcrossProjects`
 - Both modes share one sidebar row (`ProjectRow`): clicking it opens the project, it shows the pointing-hand cursor and a very faint rounded highlight on hover (`.rowHoverHighlight`). The only difference: in Calendar mode it adds a checkbox in the project's colour (dark tick when on) that filters the month view without navigating, and no row stays selected
@@ -173,9 +157,9 @@ What is built and working on `main`, by feature.
   - Opens and closes with the standard macOS animation; moving to another day switches at once, without one; over the popover it stays. Letting go of Option closes it, as do another key, leaving the app or a dialog opening
 - Elapsed time is hatched in each day box's background, in both views: past days fully, today left to right across 08:00–22:00 (`MonthDayWindow.minutes`), neutral grey (`.elapsedHatch`), no line at the edge. Pills sit on a solid `.windowSurface` base under their tint, so they cover it. The amount comes from `DayPassage` (`Core/Foundation/Time/`), which the rail's block hatching uses too
 - The filter is remembered across launches: hidden project ids in `settings.calendar_hidden_projects`; new projects start shown
-- Double-clicking an empty part of a day box, in either view, opens a popover pointing at that day (`CalendarItemDialog`, `Presentation.anchored`) to create an event, task or cloud
+- Double-clicking an empty part of a day box, in either view, opens a popover pointing at that day (`CalendarItemDialog`) to create an event, task or cloud
   - Opens on the Event tab; today starts at the next half hour, any other day (past included) at 08:00; events and clouds run 1 hour (`CalendarItemDraft(on:)`)
-  - Compact form: same tabs and fields as the centered dialog, no preview strip, no labels on Location, Project and Notes, date fields fill the row, "optional" and the span sit in a fixed slot after the time
+  - Compact form: the same tabs, no timeline, no labels on Location, Project and Notes, date fields fill the row, "optional" and the span sit in a fixed slot after the time
   - Starts in the project an item was last created in, anywhere in the app (`settings.last_used_project`, `ProjectStore.newItemProject`), even if unticked; with none, or once it is deleted, the first ticked project
   - While open, a placeholder of the new item ("New event" until titled) is drawn in the month with the real pill / colour-view layout; clicking it does nothing
   - Create goes through `BlockStore.insertChild`, clears the undo journal and reloads the month; Escape, Cancel or clicking outside closes it unsaved
@@ -210,7 +194,8 @@ What is built and working on `main`, by feature.
 - Slash commands
 - Upcoming grouping
 - Create-item draft
-- Calendar preview layout
+- Day layout (`CalendarPreviewLayout`)
+- The item dialog's timeline, Tab stops and field to fix
 - Month grid, day entries, week layout and where each day sits
 - Day overview: its list and chart, time labels, and when it opens, switches and closes
 - Notifications

@@ -399,33 +399,7 @@ struct CalendarItemDraftTests {
         #expect(draft.location == "Library")
     }
 
-    // MARK: - Calendar preview
-
-    @Test func previewShowsEveryDayASpanTouches() {
-        var draft = draft(.event)
-        draft.endDate = date("2026-09-30")
-        #expect(draft.previewDays == [date("2026-09-28"), date("2026-09-29"), date("2026-09-30")])
-
-        // Ending at midnight sharp doesn't touch the last day.
-        draft.endTime = time("00:00")
-        #expect(draft.previewDays == [date("2026-09-28"), date("2026-09-29")])
-    }
-
-    @Test func previewShowsJustTheStartDayOtherwise() {
-        var task = draft(.task)
-        task.startDate = date("2026-10-01")
-        task.endDate = date("2026-10-05")
-        #expect(task.previewDays == [date("2026-10-01")])
-
-        var untimed = draft(.event)
-        untimed.isTimed = false
-        untimed.endDate = date("2026-10-05")
-        #expect(untimed.previewDays == [untimed.startDate])
-
-        var backwards = draft(.cloud)
-        backwards.endDate = date("2026-09-01")
-        #expect(backwards.previewDays == [backwards.startDate])
-    }
+    // MARK: - Drawing it before it is saved
 
     @Test func previewNamesAnUntitledDraftAndSkipsABrokenOne() {
         var draft = draft(.event)
@@ -471,5 +445,45 @@ struct CalendarItemDraftTests {
         #expect(CalendarItemDraft(editing: Block(ownerID: UUID(), payload: .task(.unplaced(date: date("2026-10-06")),
                                                                               TaskContent(title: "Orphan")),
                                                  updatedAt: Date())) == nil)
+    }
+
+    @Test func aColourNoLongerInThePaletteSurvivesAnEdit() throws {
+        let payload = BlockPayload.cloud(
+            CloudTime(startDate: date("2026-10-06"), startTime: time("13:00"), endDate: date("2026-10-06"),
+                      endTime: time("17:00"), timezone: zone),
+            CloudContent(title: "Writing", color: "#123456"))
+        var draft = try #require(CalendarItemDraft(editing: block(payload)))
+        #expect(draft.color == nil)
+        #expect(draft.colorName(projectTitle: "Thesis") == "Custom")
+        #expect(draft.payload() == payload)
+
+        draft.color = .sky
+        #expect(draft.colorName(projectTitle: "Thesis") == "Sky")
+        draft.color = nil
+        #expect(draft.colorHex == nil)
+        #expect(draft.colorName(projectTitle: "Thesis") == "Same as Thesis")
+    }
+
+    @Test func anUntimedEventMadeTimedStaysOnItsDayAndKeepsItsLength() throws {
+        let payload = BlockPayload.event(.unplaced(startDate: date("2020-10-06"), durationMinutes: 90),
+                                         EventContent(title: "Read"))
+        var draft = try #require(CalendarItemDraft(editing: block(payload)))
+        draft.isTimed = true
+        #expect(draft.startDate == date("2020-10-06"))
+        #expect(draft.startTime == time("08:00"))
+        #expect(draft.endDate == date("2020-10-06"))
+        #expect(draft.endTime == time("09:30"))
+    }
+
+    @Test func aCloudBeingEditedClashesWithOthersOnly() throws {
+        func cloud(_ start: String, _ end: String) -> Block {
+            block(.cloud(CloudTime(startDate: date("2026-10-06"), startTime: time(start), endDate: date("2026-10-06"),
+                                   endTime: time(end), timezone: zone), CloudContent(title: start)))
+        }
+        let (edited, other) = (cloud("13:00", "14:00"), cloud("15:00", "16:00"))
+        var draft = try #require(CalendarItemDraft(editing: edited))
+        #expect(draft.clashingCloud(in: [other]) == nil)
+        draft.endTime = time("15:30")
+        #expect(draft.clashingCloud(in: [other])?.id == other.id)
     }
 }

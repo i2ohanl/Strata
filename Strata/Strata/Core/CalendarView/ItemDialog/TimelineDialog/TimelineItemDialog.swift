@@ -5,16 +5,19 @@
 
 import SwiftUI
 
-/// A new event, task or cloud, drawn as a band in its place among every project's items that day.
+/// Creates or edits an event, task or cloud, drawn as a band in its place among every project's items that day.
 struct TimelineItemDialog: View {
     let projects: [Block]
     let loadBlocks: () -> [Block]
     var onCancel: () -> Void
     var onSave: (_ payload: BlockPayload, _ projectID: UUID) throws -> Void
+    let editing: Block?
+    var onDelete: () throws -> Void
 
     @State private var draft: CalendarItemDraft
     @State private var blocks: [Block] = []
     @State private var error: String?
+    @State private var isConfirmingDelete = false
     /// The field whose menu or pop-out is showing.
     @State private var openField: ItemDialogFocus?
     @FocusState private var focus: ItemDialogFocus?
@@ -24,13 +27,18 @@ struct TimelineItemDialog: View {
     private static let formLeading = DialogMetrics.sideColumnWidth + DialogMetrics.formInset
 
     init(projects: [Block], initialProjectID: UUID, type: CalendarItemDraft.ItemType = .task,
+         editing: Block? = nil,
          loadBlocks: @escaping () -> [Block], onCancel: @escaping () -> Void,
-         onSave: @escaping (_ payload: BlockPayload, _ projectID: UUID) throws -> Void) {
+         onSave: @escaping (_ payload: BlockPayload, _ projectID: UUID) throws -> Void,
+         onDelete: @escaping () throws -> Void = {}) {
         self.projects = projects
         self.loadBlocks = loadBlocks
         self.onCancel = onCancel
         self.onSave = onSave
-        _draft = State(initialValue: CalendarItemDraft(type: type, projectID: initialProjectID))
+        self.editing = editing
+        self.onDelete = onDelete
+        _draft = State(initialValue: editing.flatMap(CalendarItemDraft.init(editing:))
+            ?? CalendarItemDraft(type: type, projectID: initialProjectID))
     }
 
     var body: some View {
@@ -41,12 +49,19 @@ struct TimelineItemDialog: View {
 
             dialog
         }
-        .onAppear { blocks = loadBlocks() }
+        .onAppear { blocks = loadBlocks().filter { $0.id != editing?.id } }
         .onChange(of: draft) { error = nil }
         .onChange(of: draft.type) {
             if focus != .tabs { focus = .title }
         }
-        .dialogFocus($focus, stops: ItemDialogFocus.stops(for: draft), openField: $openField)
+        // Once the buttons have changed places, as focus can't go to one that isn't there yet.
+        .onChange(of: isConfirmingDelete) { _, isConfirming in focus = isConfirming ? .confirmDelete : .delete }
+        .dialogFocus($focus, stops: stops, openField: $openField)
+    }
+
+    private var stops: [ItemDialogFocus] {
+        isConfirmingDelete ? ItemDialogFocus.deletionStops
+            : ItemDialogFocus.stops(for: draft, isEditing: editing != nil)
     }
 
     private var dialog: some View {
@@ -61,7 +76,7 @@ struct TimelineItemDialog: View {
                 // Set in by the track's own padding, so the first tab's box lines up with the title.
                 .padding(.leading, Self.formLeading - 3)
                 .padding(.trailing, DialogMetrics.trailingInset)
-                .padding(.top, 27)
+                .padding(.top, DialogMetrics.topRowTop)
 
             band(layout)
                 // A long item hangs below this, rather than stretching the dialog.
@@ -73,34 +88,59 @@ struct TimelineItemDialog: View {
                 form(isLowered: hasNotice(layout))
                     .padding(.trailing, DialogMetrics.trailingInset)
                 Spacer(minLength: 0)
-                DialogFooter(confirmTitle: "Create \(typeName)", canConfirm: draft.isValid && clashingCloud == nil,
-                             // In the notes, Return adds a line.
-                             confirmShortcut: focus == .notes
-                                 ? KeyboardShortcut(.return, modifiers: .command) : .defaultAction,
-                             cancelStop: .cancel, confirmStop: .create, focus: $focus,
-                             onCancel: onCancel, onConfirm: create)
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 18)
+                footer
             }
             .padding(.leading, Self.formLeading)
             .padding(.top, Self.bandTop + DialogMetrics.bandHeight)
         }
+        // The question is the only thing to answer while it shows.
+        .allowsHitTesting(!isConfirmingDelete)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .overlay(alignment: .bottomTrailing) {
+            if isConfirmingDelete {
+                DeleteQuestion(typeName: typeName, focus: $focus, onKeep: { isConfirmingDelete = false }, onDelete: delete)
+                    .frame(width: Self.size.width - DialogMetrics.sideColumnWidth)
+            }
+        }
         .background(.thickMaterial, in: DialogMetrics.cardShape)
         .clipShape(DialogMetrics.cardShape)
         .shadow(color: .dropShadow, radius: 24, y: 8)
     }
 
+    @ViewBuilder
+    private var footer: some View {
+        if !isConfirmingDelete {
+            DialogFooter(confirmTitle: editing == nil ? "Create \(typeName)" : "Save",
+                         canConfirm: draft.isValid && clashingCloud == nil,
+                         // In the notes, Return adds a line.
+                         confirmShortcut: focus == .notes
+                             ? KeyboardShortcut(.return, modifiers: .command) : .defaultAction,
+                         cancelStop: .cancel, confirmStop: .confirm, focus: $focus,
+                         onCancel: onCancel, onConfirm: save,
+                         deleteStop: editing == nil ? nil : .delete, onDelete: { isConfirmingDelete = true })
+                .padding(.trailing, 20)
+                .padding(.bottom, 18)
+        }
+    }
+
     private var topRow: some View {
         HStack {
-            DialogTypeTabs(tabs: CalendarItemDraft.ItemType.allCases, selection: $draft.type, label: \.label,
-                           stop: .tabs, focus: $focus)
+            if editing == nil {
+                DialogTypeTabs(tabs: CalendarItemDraft.ItemType.allCases, selection: $draft.type, label: \.label,
+                               stop: .tabs, focus: $focus)
+            } else {
+                Text(draft.type.label)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 3)
+            }
             Spacer()
             if draft.type == .event {
                 DialogSwitch(label: "Timed", isOn: $draft.isTimed, tint: Color(stored: project?.color),
                              stop: .timed, focus: $focus)
             }
         }
+        .frame(height: DialogMetrics.topRowHeight)
     }
 
     private var typeName: String { draft.type.label.lowercased() }
@@ -149,14 +189,38 @@ struct TimelineItemDialog: View {
     private var title: some View {
         HStack(spacing: 12) {
             if draft.type == .task {
-                Circle()
-                    .strokeBorder(itemColor, lineWidth: 2)
-                    .frame(width: 20, height: 20)
-                    .accessibilityHidden(true)
+                doneMark
             }
-            DialogBandTitle(placeholder: "New \(typeName)", text: $draft.title)
+            let field = DialogBandTitle(placeholder: "New \(typeName)", text: $draft.title)
                 .focused($focus, equals: .title)
+            if isDoneTask {
+                field.foregroundStyle(.secondary)
+            } else {
+                field
+            }
         }
+    }
+
+    private var isDoneTask: Bool {
+        guard case let .task(_, content)? = editing?.payload else { return false }
+        return content.done
+    }
+
+    private var doneMark: some View {
+        Circle()
+            .fill(isDoneTask ? itemColor : .clear)
+            .strokeBorder(itemColor, lineWidth: 2)
+            .overlay {
+                if isDoneTask {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(itemColor.onFill)
+                }
+            }
+            .frame(width: 20, height: 20)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Done")
+            .accessibilityHidden(!isDoneTask)
     }
 
     private var look: ItemBandLook {
@@ -203,7 +267,7 @@ struct TimelineItemDialog: View {
         shownError != nil || !layout.unnamedOverlaps.isEmpty
     }
 
-    /// Just under the band: why it can't be created, or else what it overlaps where the timeline has no room for names.
+    /// Just under the band: why it can't be saved, or else what it overlaps where the timeline has no room for names.
     @ViewBuilder
     private func notice(_ overlaps: [Block]) -> some View {
         if let shownError {
@@ -238,10 +302,10 @@ struct TimelineItemDialog: View {
             whenRow
 
             HStack(alignment: .top, spacing: 20) {
-                DialogMenuField(label: "Project", value: project?.title ?? "", dotColor: Color(stored: project?.color),
-                                items: projectItems, stop: .project, focus: $focus, isOpen: isOpen(.project))
-                DialogColorField(name: draft.color?.name ?? "Same as \(project?.title ?? "project")", shown: itemColor,
-                                 isInherited: draft.color == nil, selection: colorSelection,
+                projectField
+                DialogColorField(name: draft.colorName(projectTitle: project?.title ?? "project"), shown: itemColor,
+                                 isInherited: draft.colorHex == nil, marksSelection: shownPaletteColor != nil,
+                                 selection: colorSelection,
                                  stop: .color, focus: $focus, isOpen: isOpen(.color))
             }
 
@@ -252,6 +316,19 @@ struct TimelineItemDialog: View {
             notes(lines: isLowered ? 2 : 3)
         }
         .padding(.top, isLowered ? 18 : 24)
+    }
+
+    @ViewBuilder
+    private var projectField: some View {
+        let dotColor = Color(stored: project?.color)
+        if editing == nil {
+            DialogMenuField(label: "Project", value: project?.title ?? "", dotColor: dotColor,
+                            items: projectItems, stop: .project, focus: $focus, isOpen: isOpen(.project))
+        } else {
+            DialogFormField(label: "Project") {
+                DialogMenuValue(text: project?.title ?? "", dotColor: dotColor, isFixed: true)
+            }
+        }
     }
 
     @ViewBuilder
@@ -394,21 +471,26 @@ struct TimelineItemDialog: View {
         }
     }
 
-    private var itemColor: Color { Color(stored: draft.color?.hex ?? project?.color) }
+    private var itemColor: Color { Color(stored: draft.colorHex ?? project?.color) }
 
     private func color(of block: Block) -> Color {
         block.displayColor(projectColor: projectContent(block.parentID)?.color)
     }
 
+    private var projectPaletteColor: ColorPalette? { (project?.color).flatMap(ColorPalette.init(hex:)) }
+
+    /// `nil` when the item is drawn in a colour that isn't in the palette.
+    private var shownPaletteColor: ColorPalette? { draft.colorHex == nil ? projectPaletteColor : draft.color }
+
     /// Picking the project's own colour clears the override, so the item keeps following the project.
     private var colorSelection: Binding<ColorPalette> {
-        let inherited = (project?.color).flatMap(ColorPalette.init(hex:)) ?? .defaultSwatch
-        return Binding(get: { draft.color ?? inherited }, set: { draft.color = $0 == inherited ? nil : $0 })
+        Binding(get: { shownPaletteColor ?? .defaultSwatch },
+                set: { draft.color = $0 == projectPaletteColor ? nil : $0 })
     }
 
-    // MARK: - Creating
+    // MARK: - Saving
 
-    private func create() {
+    private func save() {
         if let problem = ItemDialogFocus.firstProblem(in: draft) {
             focus = problem
             return
@@ -421,10 +503,57 @@ struct TimelineItemDialog: View {
         do {
             try onSave(payload, draft.projectID)
         } catch {
-            // A refusal, such as overlapping clouds, reads as a plain statement, not a failure.
-            self.error = (error as? BlockStoreError)?.errorDescription
-                ?? "Couldn't create \(typeName): \(error.localizedDescription)"
+            show(error, verb: editing == nil ? "create" : "save")
         }
+    }
+
+    private func show(_ error: Error, verb: String) {
+        // A refusal, such as overlapping clouds, reads as a plain statement, not a failure.
+        self.error = (error as? BlockStoreError)?.errorDescription
+            ?? "Couldn't \(verb) \(typeName): \(error.localizedDescription)"
+    }
+
+    // MARK: - Deleting
+
+    private func delete() {
+        do {
+            try onDelete()
+        } catch {
+            isConfirmingDelete = false
+            show(error, verb: "delete")
+        }
+    }
+}
+
+/// Takes the place of the dialog's buttons until it is answered.
+private struct DeleteQuestion: View {
+    let typeName: String
+    let focus: FocusState<ItemDialogFocus?>.Binding
+    var onKeep: () -> Void
+    var onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Delete this \(typeName) for good?")
+                .font(.system(size: 14))
+            Spacer(minLength: 0)
+            Button("Keep it", action: onKeep)
+                .keyboardShortcut(.cancelAction)
+                .buttonStyle(DialogButtonStyle(role: .keep))
+                .focusable(false)
+                .dialogFocusRing(focus.wrappedValue == .keep)
+                .dialogKeyStop(.keep, focus: focus, keys: [.space, .return]) { _ in onKeep() }
+            // No default action: holding Return on Delete would answer the question too.
+            Button("Delete \(typeName)", action: onDelete)
+                .buttonStyle(DialogButtonStyle(role: .confirmDelete))
+                .focusable(false)
+                .dialogFocusRing(focus.wrappedValue == .confirmDelete)
+                .dialogKeyStop(.confirmDelete, focus: focus, keys: [.space, .return]) { _ in onDelete() }
+        }
+        .padding(.leading, DialogMetrics.formInset)
+        .padding(.trailing, 20)
+        .frame(height: 64)
+        .background(.dangerPanel, in: Rectangle())
     }
 }
 

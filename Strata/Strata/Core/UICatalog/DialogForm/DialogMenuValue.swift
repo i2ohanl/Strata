@@ -11,6 +11,8 @@ struct DialogMenuValue: View {
     var dotColor: Color?
     /// For a value that is inherited, not chosen.
     var isQuiet = false
+    /// For a value that can't be changed.
+    var isFixed = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -21,12 +23,14 @@ struct DialogMenuValue: View {
             }
             HStack(spacing: 6) {
                 Text(text)
-                    .foregroundStyle(isQuiet ? .secondary : .primary)
+                    .foregroundStyle(isQuiet || isFixed ? .secondary : .primary)
                     .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+                if !isFixed {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .contentShape(Rectangle())

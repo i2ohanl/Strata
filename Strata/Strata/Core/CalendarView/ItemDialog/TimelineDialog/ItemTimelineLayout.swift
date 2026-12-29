@@ -24,7 +24,8 @@ nonisolated struct ItemTimelineLayout: Equatable {
     }
 
     static let bandTop: CGFloat = 92
-    static let headerHeight: CGFloat = 44
+    /// Clear of the date, which sits level with the dialog's tabs.
+    static let headerHeight: CGFloat = 66
     static let gutter: CGFloat = 56
     private static let titleHeight: CGFloat = 16
     private static let shortestMinutes = 30

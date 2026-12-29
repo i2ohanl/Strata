@@ -52,8 +52,6 @@ struct CalendarPane: View {
             CalendarItemDialog(
                 projects: store.projects, initialProjectID: project.id, type: .event,
                 day: days.first, through: days.last, blankTimes: days.hasBlankTimes,
-                presentation: .anchored,
-                calendarBlocks: { _ in [] },
                 onCancel: closeNewItem,
                 onSave: { payload, projectID in
                     try onCreateItem(payload, projectID)

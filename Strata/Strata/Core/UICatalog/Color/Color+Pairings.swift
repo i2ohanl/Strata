@@ -33,6 +33,9 @@ extension ShapeStyle where Self == Color {
     /// The column beside a create dialog's form.
     static var sideColumn: Color { Color.shadeDark.opacity(.subtle) }
 
+    /// Along the bottom of a dialog while it asks before deleting.
+    static var dangerPanel: Color { Color.danger.opacity(.subtle) }
+
     /// The groove a dialog's tabs sit in.
     static var tabTrack: Color { Color.shadeDark.opacity(.soft) }
 

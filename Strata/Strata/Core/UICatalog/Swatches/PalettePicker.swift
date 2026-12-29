@@ -9,6 +9,8 @@ struct PalettePicker: View {
     @Binding var selection: ColorPalette
     /// Lets the arrows move a highlight, Return or Space pick it and Escape close.
     var takesKeyboard = false
+    /// Off while the colour shown isn't in the palette, so none looks chosen.
+    var marksSelection = true
     var onClose: () -> Void
 
     @State private var highlighted: ColorPalette?
@@ -30,7 +32,7 @@ struct PalettePicker: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(String(describing: swatch))
-                .accessibilityAddTraits(swatch == selection ? .isSelected : [])
+                .accessibilityAddTraits(swatch == marked ? .isSelected : [])
             }
         }
         .fixedSize()
@@ -42,8 +44,10 @@ struct PalettePicker: View {
         .onAppear { isFocused = takesKeyboard }
     }
 
+    private var marked: ColorPalette? { marksSelection ? selection : nil }
+
     private func ring(for swatch: ColorPalette) -> SwatchRing {
-        if swatch == selection { return .selected }
+        if swatch == marked { return .selected }
         return swatch == highlighted ? .highlighted : .hover
     }
 
@@ -59,7 +63,8 @@ struct PalettePicker: View {
         case .rightArrow: moveHighlight(.right)
         case .upArrow: moveHighlight(.up)
         case .downArrow: moveHighlight(.down)
-        case .return, .space: pick(highlighted ?? selection)
+        case .return, .space:
+            if let swatch = highlighted ?? marked { pick(swatch) } else { onClose() }
         case .escape: onClose()
         default: return .ignored
         }
@@ -69,7 +74,10 @@ struct PalettePicker: View {
     private func moveHighlight(_ move: SwatchGrid.Move) {
         let swatches = ColorPalette.allCases
         let grid = SwatchGrid(count: swatches.count, columns: Self.columnCount)
-        guard let index = swatches.firstIndex(of: highlighted ?? selection) else { return }
+        guard let current = highlighted ?? marked, let index = swatches.firstIndex(of: current) else {
+            highlighted = swatches.first
+            return
+        }
         highlighted = swatches[grid.index(from: index, moving: move)]
     }
 }

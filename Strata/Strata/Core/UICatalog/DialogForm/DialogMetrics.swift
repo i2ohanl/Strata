@@ -9,6 +9,9 @@ import SwiftUI
 nonisolated enum DialogMetrics {
     static let sideColumnWidth: CGFloat = 264
     static let bandHeight: CGFloat = 72
+    /// The row above the band: the tabs, and whatever lines up with them.
+    static let topRowTop: CGFloat = 27
+    static let topRowHeight: CGFloat = 36
     /// From the side column to the title and the fields.
     static let formInset: CGFloat = 28
     static let trailingInset: CGFloat = 24
