@@ -19,17 +19,19 @@ private struct DialogFocus<Stop: DialogStop>: ViewModifier {
     let focus: FocusState<Stop?>.Binding
     let stops: [Stop]
     @Binding var openField: Stop?
+    @State private var previousStops: [Stop] = []
 
     func body(content: Content) -> some View {
         content
             .task { await holdFocus(at: stops[0]) }
+            .onChange(of: stops) { old, _ in previousStops = old }
             .onChange(of: openField) { closed, open in
-                if open == nil, let closed, stops.contains(closed) { focus.wrappedValue = closed }
+                if open == nil, let closed { focus.wrappedValue = closed.returning(to: stops, from: previousStops) }
             }
             .onChange(of: focus.wrappedValue) { old, new in
                 // Losing focus would leave Tab to the window behind.
                 guard new == nil, openField == nil else { return }
-                let stop = old.flatMap { stops.contains($0) ? $0 : nil } ?? stops[0]
+                let stop = old?.returning(to: stops, from: previousStops) ?? stops[0]
                 Task { await holdFocus(at: stop) }
             }
             .onKeyPress(phases: [.down, .repeat], action: moveFocus)

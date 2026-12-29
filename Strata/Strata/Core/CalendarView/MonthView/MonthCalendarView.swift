@@ -12,7 +12,7 @@ struct MonthCalendarView<NewItemForm: View>: View {
     let allowsDayOverview: Bool
     let onSelectItem: (Block) -> Void
     let onToggleTaskDone: (Block) -> Void
-    /// Double-clicking a day, or dragging across several, sets it; so does Cmd-N, from outside.
+    /// Double-clicking a day, or dragging across several, sets it.
     @Binding var newItemDays: NewItemDays?
     @ViewBuilder let newItemForm: (NewItemDays) -> NewItemForm
 
@@ -82,12 +82,6 @@ struct MonthCalendarView<NewItemForm: View>: View {
                     }))
             }
         }
-        .onChange(of: newItemDays) { _, days in showMonth(of: days) }
-    }
-
-    private func showMonth(of days: NewItemDays?) {
-        guard let day = days?.anchor, !MonthGrid(containing: shownMonth).days.contains(day) else { return }
-        shownMonth = day.firstOfMonth
     }
 
     private func header(today: CalendarDate) -> some View {

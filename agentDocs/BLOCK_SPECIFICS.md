@@ -16,7 +16,7 @@ This file is for specific details on each block, divided by the group the belong
 
 3. **`cloud`** — a coloured background band for elastic life-areas: study, cooking, self-care. Events sit freely on top of it. The app **never arbitrates** — it shows you the tradeoff and you decide. Opens into a detail window like an event and can hold child notes.
 - `time`: always placed, `{ start_date, start_time, end_date, end_time, timezone }`
-- `content`: `title`, `color` (normally set), `description`, `location`
+- `content`: `title`, `color`, `description`, `location`
 
 #### Content blocks — no `time`, live inside a parent's tree
 
@@ -54,7 +54,7 @@ This file is for specific details on each block, divided by the group the belong
 
 **Project membership (v1):** a single project, expressed via `parent_id`. **No link table in v1.** Deleting or archiving a project cascades to its events. An area is the exception: it can't be deleted while it holds anything.
 
-**Colour is derived:** displayed colour = the block's own `color` if set → else the project's colour → else a neutral default. For events, an own colour is a rare override (the project usually wins). For clouds, an own colour is normally set.
+**Colour is derived:** displayed colour = the block's own `color` if set → else the project's colour → else a neutral default. An own colour is stored only when one is picked for that block, clouds included (decided 2026-12-29); otherwise it follows its project. Clouds saved before then keep the colour that was stored for them.
 
 **Overlap:** only **clouds** forbid same-type overlap — no two clouds may overlap. Events, tasks, and every cross-type combination stack freely and render side by side. The overlap check runs only when creating or moving a cloud. At single-user scale, loading the day's clouds and comparing in code is fine; no index is needed.
 

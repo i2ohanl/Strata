@@ -102,17 +102,22 @@ What is built and working on `main`, by feature.
 - Clicking a row opens it to edit
 
 ## Create-item popup (`plans/DIALOG_REDESIGN.md`)
-- `TimelineItemDialog`, opened from the rail's "+", and for editing (below); the month view's popover still uses the older `CalendarItemDialog`
+- `TimelineItemDialog`, opened from the rail's "+" or Cmd-N, and for editing (below). The month view's popover (`NewItemPopover`, under Calendar month view) is the same form without the timeline; what they share is at the top of `ItemDialog/` (`ItemForm`, `ItemDialogTopRow`, `ItemDialogFooter`, `ItemDialogSave`)
 - The new item is a full-colour band across the dialog, with the title typed on it. Its left end sits at its time on a timeline of every project's items, each in its own colour
   - The band stays put and the hours move behind it: about an hour before the start and five after, past midnight too. A longer item runs down the timeline and off the bottom
   - An event is solid, a cloud the same shape but muted, a task a line with its circle; with no time, a dashed band (a dashed line for a task) above the morning, and the day's other untimed items above that
   - What it overlaps goes in columns beside it, tasks included; when several share that space, a line under the band names them
   - Under an hour, its timeline end is as short as it lasts, half an hour at least. Past midnight the next day's name marks the line; from 24 hours on, the timeline shows a row per day
+- Cmd-N (File ▸ New Item…) works from anywhere and opens it as "+" does: on the Task tab, due today, with an event or cloud starting at the next half hour
+  - On a project page it starts in that project; on the calendar, in the project an item was last created in (`ProjectStore.newItemProject`). Either way the page behind stays where it was
+  - Created from the calendar, an item can't be undone, like the month view's other edits
+  - Off while a dialog is open or with no projects. Replaces the system's New Window
 - A tab each for task, event and cloud (Cmd-1, Cmd-2, Cmd-3)
 - Task: due date and optional time. Event: Timed switch, with start and end, or a day and a length (30 min when left blank). Cloud: start and end
 - Project, Colour ("Same as <project>" until one is picked), Location (not for tasks) and Notes
 - No item stores a colour unless one was picked for it, clouds included
 - Keyboard (`ItemDialogFocus`): Tab goes round every field and never leaves the dialog; Up and Down move a time by 15 minutes and a date by a day, the start carrying the end along; Space flips Timed and opens dates, Project and Colour; Return creates, or goes to the field to fix; in Notes it adds a line and Cmd-Return creates
+  - In a date's calendar the arrows move by a day or a week, Return or Space picks and Escape closes only the calendar
 - Creation goes through `BlockStore.insertChild`
 - Errors show under their field, and Create is dimmed: an end before the start (only the start is marked on the timeline), a missing time (the band fades out)
 - A cloud that overlaps any other cloud, in any project, can't be created: as soon as the times overlap, a message names the one it hits, which is outlined on the timeline (`CalendarItemDraft.clashingCloud`)
@@ -157,9 +162,11 @@ What is built and working on `main`, by feature.
   - Opens and closes with the standard macOS animation; moving to another day switches at once, without one; over the popover it stays. Letting go of Option closes it, as do another key, leaving the app or a dialog opening
 - Elapsed time is hatched in each day box's background, in both views: past days fully, today left to right across 08:00–22:00 (`MonthDayWindow.minutes`), neutral grey (`.elapsedHatch`), no line at the edge. Pills sit on a solid `.windowSurface` base under their tint, so they cover it. The amount comes from `DayPassage` (`Core/Foundation/Time/`), which the rail's block hatching uses too
 - The filter is remembered across launches: hidden project ids in `settings.calendar_hidden_projects`; new projects start shown
-- Double-clicking an empty part of a day box, in either view, opens a popover pointing at that day (`CalendarItemDialog`) to create an event, task or cloud
+- Double-clicking an empty part of a day box, in either view, opens a popover pointing at that day (`NewItemPopover`) to create an event, task or cloud
   - Opens on the Event tab; today starts at the next half hour, any other day (past included) at 08:00; events and clouds run 1 hour (`CalendarItemDraft(on:)`)
-  - Compact form: the same tabs, no timeline, no labels on Location, Project and Notes, date fields fill the row, "optional" and the span sit in a fixed slot after the time
+  - The item dialog's look and form (`plans/DIALOG_REDESIGN.md`): the title on a full-colour band from edge to edge, muted for a cloud, a line for a task, dashed with no time. An item of a day or more shows its days and length in the band. 404 wide, so the tabs' ⌘ keys fit beside the Timed switch
+  - An error makes it taller. A cloud that overlaps another, in a hidden project too, says so as soon as the times overlap
+  - Keyboard as in the item dialog: Tab goes round and never leaves it, Return creates or goes to the field to fix, Escape closes an open menu or pop-out first
   - Starts in the project an item was last created in, anywhere in the app (`settings.last_used_project`, `ProjectStore.newItemProject`), even if unticked; with none, or once it is deleted, the first ticked project
   - While open, a placeholder of the new item ("New event" until titled) is drawn in the month with the real pill / colour-view layout; clicking it does nothing
   - Create goes through `BlockStore.insertChild`, clears the undo journal and reloads the month; Escape, Cancel or clicking outside closes it unsaved
@@ -169,11 +176,7 @@ What is built and working on `main`, by feature.
   - The popover points at the day the drag was let go on
   - Starts like a double-click on the first day (next half hour today, else 08:00) and ends at the same time on the last day (`CalendarItemDraft(on:through:)`)
   - Cloud keeps the range; Task, or an event made untimed, sits on the first day (untimed with the 30 min default)
-- Cmd-N (File ▸ New Item…) opens the same popover on today, with today's date and both times blank (`CalendarItemDraft(blankTimes:)`)
-  - Works from anywhere: a project page switches to Calendar, and another month jumps back to today's
-  - An event left blank is saved as untimed (30 min); one time alone, or blank times across several days, blocks Create with a message; a cloud needs both times
-  - Off while a dialog is open or with no projects. Replaces the system's New Window
-- Time fields are read as they are typed, in every item dialog, so a time still being edited counts when Create is clicked (`ClockTimeField`)
+- Time fields are read as they are typed, in every item dialog, so a time still being edited counts when Create is clicked (`ItemForm`)
   - Only 24-hour `hh:mm` or `hhmm` counts (`09:30`, `0930`); anything else is ignored and the last valid time comes back on leaving the field
 
 ## Notifications (`Features/Reminders/`)

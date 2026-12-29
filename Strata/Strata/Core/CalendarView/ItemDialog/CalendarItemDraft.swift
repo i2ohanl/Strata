@@ -17,6 +17,8 @@ nonisolated struct CalendarItemDraft: Equatable {
             case .cloud: "Cloud"
             }
         }
+
+        var name: String { label.lowercased() }
     }
 
     static let defaultUntimedMinutes = RailScale.minutesPerTaskRow
@@ -36,13 +38,11 @@ nonisolated struct CalendarItemDraft: Equatable {
 
     /// Event only; a cloud is always placed, so this is ignored for one.
     var isTimed = true
-    /// Blank only when `allowsBlankTimes`; an event left blank is saved as untimed.
     var startTime: ClockTime?
     var endDate: CalendarDate { didSet { clearedSpan = nil } }
     var endTime: ClockTime? { didSet { clearedSpan = nil } }
     /// The length from before the start was cleared, so typing a new start still carries the end along.
     private var clearedSpan: Int?
-    let allowsBlankTimes: Bool
     var durationText = ""
     var location = ""
     /// Kept from the item being edited; new items use the current zone.
@@ -51,18 +51,11 @@ nonisolated struct CalendarItemDraft: Equatable {
     /// Today starts at the next half hour; any other `day` at 08:00.
     /// Through a later `lastDay`, it ends at the same time on that day, otherwise an hour on.
     init(type: ItemType = .task, projectID: UUID, on day: CalendarDate? = nil, through lastDay: CalendarDate? = nil,
-         blankTimes: Bool = false, now: Date = Date(), in timeZone: TimeZone = .current) {
+         now: Date = Date(), in timeZone: TimeZone = .current) {
         self.type = type
         self.projectID = projectID
-        allowsBlankTimes = blankTimes
 
         let today = CalendarDate(now, in: timeZone)
-        if blankTimes {
-            startDate = day ?? today
-            endDate = lastDay ?? startDate
-            return
-        }
-
         let start: Int
         if let day, day != today {
             start = day.minutesSinceEpoch(at: Self.otherDayStart)
@@ -232,8 +225,7 @@ nonisolated struct CalendarItemDraft: Equatable {
         if let spanMinutes { return spanMinutes <= 0 ? "Must end after it starts." : nil }
         if startTime != nil { return "Add an end time." }
         if endTime != nil { return "Add a start time." }
-        if endDate != startDate { return "Add times to span several days." }
-        return allowsBlankTimes ? nil : "Add start and end times."
+        return "Add start and end times."
     }
 
     var untimedDurationMinutes: Int? {
@@ -250,7 +242,6 @@ nonisolated struct CalendarItemDraft: Equatable {
     var isValid: Bool {
         !title.trimmed.isEmpty
             && endError == nil && durationError == nil
-            && !(type == .cloud && spanMinutes == nil)
     }
 
     /// The earliest cloud this one would overlap; `nil` for other types, or while the times aren't usable.
@@ -283,11 +274,14 @@ nonisolated struct CalendarItemDraft: Equatable {
             return .task(time, TaskContent(title: title, color: colorHex, description: notes))
 
         case .event:
-            let time: EventTime = if isTimed, let startTime, let endTime {
-                .placed(startDate: startDate, startTime: startTime,
-                        endDate: endDate, endTime: endTime, timezone: timeZone)
+            let time: EventTime
+            if isTimed {
+                guard let startTime, let endTime else { return nil }
+                time = .placed(startDate: startDate, startTime: startTime,
+                               endDate: endDate, endTime: endTime, timezone: timeZone)
             } else {
-                .unplaced(startDate: startDate, durationMinutes: untimedDurationMinutes ?? Self.defaultUntimedMinutes)
+                guard let untimedDurationMinutes else { return nil }
+                time = .unplaced(startDate: startDate, durationMinutes: untimedDurationMinutes)
             }
             return .event(time, EventContent(title: title, color: colorHex, description: notes, location: location))
 
@@ -303,9 +297,8 @@ nonisolated struct CalendarItemDraft: Equatable {
     // MARK: - Drawing it before it is saved
 
     func previewPayload(timeZone: TimeZoneID? = nil) -> BlockPayload? {
-        guard endError == nil, durationError == nil else { return nil }
         var preview = self
-        if title.trimmedOrNil == nil { preview.title = "New \(type.label.lowercased())" }
+        if title.trimmedOrNil == nil { preview.title = untitledName }
         return preview.payload(timeZone: timeZone)
     }
 

@@ -17,14 +17,13 @@ struct CalendarItemDraftTests {
 
     /// 28 Sep 2026, `clock` in Melbourne.
     private func draft(_ type: CalendarItemDraft.ItemType = .event, at clock: String = "10:12",
-                       on day: String? = nil, through lastDay: String? = nil,
-                       blankTimes: Bool = false) -> CalendarItemDraft {
+                       on day: String? = nil, through lastDay: String? = nil) -> CalendarItemDraft {
         let parts = clock.split(separator: ":").map { Int($0)! }
         let now = Calendar(identifier: .gregorian).date(
             from: DateComponents(timeZone: melbourne, year: 2026, month: 9, day: 28,
                                  hour: parts[0], minute: parts[1]))!
         return CalendarItemDraft(type: type, projectID: project, on: day.map(date), through: lastDay.map(date),
-                                 blankTimes: blankTimes, now: now, in: melbourne)
+                                 now: now, in: melbourne)
     }
 
     // MARK: - Defaults
@@ -97,8 +96,21 @@ struct CalendarItemDraftTests {
 
     @Test func throughTheSameDayLastsAnHour() {
         let draft = draft(at: "10:12", on: "2026-10-06", through: "2026-10-06")
+        #expect(draft.daysLabel == nil)
         #expect(draft.endDate == date("2026-10-06"))
         #expect(draft.endTime == time("09:00"))
+    }
+
+    @Test func onlyADayOrMoreIsNamedByItsDays() {
+        var draft = draft(at: "10:12", on: "2026-12-28", through: "2026-12-30")
+        let (first, last) = (date("2026-12-28"), date("2026-12-30"))
+        #expect(draft.daysLabel == "\(first.formatted("EEEd")) – \(last.formatted("EEEdMMM")), 2d")
+
+        draft.moveStart(date: date("2026-12-30"))
+        #expect(draft.daysLabel?.hasPrefix(last.formatted("EEEdMMM")) == true)
+
+        draft.isTimed = false
+        #expect(draft.daysLabel == nil)
     }
 
     @Test func untimedAcrossSeveralDaysSitsOnTheFirstForTheDefaultLength() {
@@ -113,27 +125,29 @@ struct CalendarItemDraftTests {
         #expect(minutes == CalendarItemDraft.defaultUntimedMinutes)
     }
 
-    // MARK: - Blank times
+    // MARK: - Cleared times
 
-    @Test func blankTimesKeepTodaysDateEvenLateInTheDay() {
-        let draft = draft(at: "23:45", blankTimes: true)
-        #expect(draft.startDate == date("2026-09-28"))
-        #expect(draft.endDate == date("2026-09-28"))
-        #expect(draft.startTime == nil)
-        #expect(draft.endTime == nil)
-        #expect(draft.endError == nil)
+    private func clearedDraft(_ type: CalendarItemDraft.ItemType = .event) -> CalendarItemDraft {
+        var draft = draft(type)
+        draft.title = "Call bank"
+        draft.clearStartTime()
+        draft.endTime = nil
+        return draft
     }
 
-    @Test func anEventLeftBlankIsSavedAsUntimed() {
-        var draft = draft(blankTimes: true)
-        draft.title = "Call bank"
+    @Test func anEventWithoutTimesNeedsThemOrTimedSwitchedOff() {
+        var draft = clearedDraft()
+        #expect(draft.endError == "Add start and end times.")
+        #expect(!draft.isValid)
+        #expect(draft.payload() == nil)
+
+        draft.isTimed = false
         #expect(draft.payload() == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 30), EventContent(title: "Call bank")))
     }
 
     @Test func oneTimeWithoutTheOtherIsAnError() {
-        var draft = draft(blankTimes: true)
-        draft.title = "Call bank"
+        var draft = clearedDraft()
         draft.moveStart(time: time("09:00"))
         #expect(draft.endError == "Add an end time.")
         #expect(!draft.isValid)
@@ -147,17 +161,8 @@ struct CalendarItemDraftTests {
         #expect(!draft.isValid)
     }
 
-    @Test func blankTimesCannotSpanSeveralDays() {
-        var draft = draft(blankTimes: true)
-        draft.title = "Hackathon"
-        draft.endDate = date("2026-09-30")
-        #expect(draft.endError != nil)
-        #expect(!draft.isValid)
-    }
-
     @Test func aCloudNeedsBothTimes() {
-        var draft = draft(.cloud, blankTimes: true)
-        draft.title = "Study"
+        var draft = clearedDraft(.cloud)
         #expect(!draft.isValid)
         #expect(draft.previewPayload() == nil)
         draft.startTime = time("09:00")
@@ -165,11 +170,10 @@ struct CalendarItemDraftTests {
         #expect(draft.isValid)
     }
 
-    @Test func movingABlankStartDateCarriesTheEndDate() {
-        var draft = draft(blankTimes: true)
+    @Test func movingTheStartDateWithoutTimesCarriesTheEndDate() {
+        var draft = clearedDraft()
         draft.moveStart(date: date("2026-10-02"))
         #expect(draft.endDate == date("2026-10-02"))
-        #expect(draft.endError == nil)
     }
 
     // MARK: - Moving the start
@@ -264,15 +268,6 @@ struct CalendarItemDraftTests {
         draft.endTime = time("18:00")
         draft.moveStart(time: time("15:00"))
         #expect(draft.endTime == time("18:00"))
-    }
-
-    @Test func aTimedEventNeedsBothTimesUnlessItOpenedBlank() {
-        var draft = draft(.event)
-        draft.title = "Talk"
-        draft.clearStartTime()
-        draft.endTime = nil
-        #expect(draft.endError == "Add start and end times.")
-        #expect(!draft.isValid)
     }
 
     @Test func aDueTimeMovesOnlyOnceThereIsOne() {

@@ -28,6 +28,10 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
+1. Cleanup: Merge small single-use files into their parent's file
+    - Description: The one-type-per-file rule has left many tiny files (on 2026-12-30, 147 of the app's 245 Swift files were 40 lines or shorter). A component used by only one other component always goes in that component's file, `private` where possible; it moves out only when a second file uses it. The aim is fewer files, with no change in behaviour
+        - **First, revisit the rule with the author**: "One primary type per file" in `CODING_STANDARDS.md`, and what there conflicts with merging: one file per subview for views with several subviews, and splitting at roughly 300 lines. Settle whether the new rule covers only views or logic types too, then update the standards before merging anything
+        - Then merge one folder at a time, so each step is easy to review
 1. Feature: New indicator for colour view bars cut at the 08:00–22:00 window
     - Description: A bar in the month colour view that runs past 08:00 or 22:00 is cut square, left open on that side and hatched in its own colour (`MonthFillBand`). Since the elapsed-time hatching (`.elapsedHatch`) was added behind each day box, the two hatchings blur together. Replace the cut bar's hatching with a different indicator; settle its look with the author. Decide at the same time whether bars get a solid `.windowSurface` base under their tint, as pills did, so the day's hatching stops at their edges.
 1. Feature: Crossing off days in the month view
@@ -42,9 +46,6 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
     - Plan: `plans/DAY_OVERVIEW.md`
 1. Feature: Toggle to show the next month's week in the month view
     - Description: The month grid shows only the weeks that hold a day of the month (since 2026-12-04, `MonthGrid`), so it runs 4 to 6 rows and drops the trailing week that's wholly in the next month. Add a toggle to show that week (or pad to a fixed 6 rows) again. Settle with the author: where the toggle lives (a dropdown, the View menu, or both) and whether it's remembered across launches. Later, not urgent
-1. Feature: Redesign the create dialogs
-    - Description: A new look for the calendar item dialog, its month view popover and the new project or area dialog, all usable without the mouse. The design is settled. Later, not urgent
-    - Plan: `plans/DIALOG_REDESIGN.md`
 1. Feature: "?" tooltips where the UI needs explaining
     - Description: A small "?" beside certain controls that shows a short explanation. Settle with the author which places need one, and whether it opens on hover or on click
 1. Feature: Clouds in the month view
@@ -70,11 +71,15 @@ Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 4. Cleanup: Month pill project lookups
     - Description: each pill calls `MonthCalendarView`'s `project(for:)` and `color(for:)`, and both scan `projects` linearly on every render. Build a `[UUID: ProjectContent]` once per body, or pass the project into `color`
 4. Cleanup: Shared `Block.projectContent` accessor
-    - Description: the `guard case let .project(content)? = …payload` step is repeated in `MonthCalendarView`, `CalendarItemDialog.chosenProjectContent`, `ProjectMenuField`, `ProjectRow` and `ProjectPage`. One accessor in `Core/Foundation/BlockTypes/`
+    - Description: the `guard case let .project(content)? = …payload` step is repeated in `MonthCalendarView`, `ItemProjects`, `ProjectRow` and `ProjectPage`. One accessor in `Core/Foundation/BlockTypes/`
 4. Cleanup: Rename `CalendarPreviewLayout`
-    - Description: It now lays out both the create-item preview and the month colour view (`within:` a window), so "Preview" no longer fits. Something like `DayTimelineLayout`. Touches the preview, `MonthCalendarView`, the layout's tests and the docs; agree the name with the author first
+    - Description: It now lays out the item dialog's timeline, the month colour view (`within:` a window) and the day overview's chart, so "Preview" no longer fits. Something like `DayTimelineLayout`. Touches the item dialog, `MonthCalendarView`, the day overview, the layout's tests and the docs; agree the name with the author first
 4. Cleanup: Month view edits skip undo at the store
-    - Description: `BlockStore` always records into the global journal, and `RootView` clears it after each month-view edit (`finishEditing`, `toggleTaskDone`). Every new calendar write must remember to clear it. Replace with a store-level way to not record (e.g. `undoable: false`) or a journal scoped to the page
+    - Description: `BlockStore` always records into the global journal, and `RootView` clears it after each month-view edit (`finishEditing`, `toggleTaskDone`). Every new calendar write must remember to clear it. Replace with a store-level way to not record (e.g. `undoable: false`) or a journal scoped to the page. Settle together with the next item, which may replace it
+4. Cleanup: Undo only for content blocks, if possible
+    - Description: Cmd-Z would cover only content blocks (text, headings, to-dos, notes). Creating, editing, ticking off or deleting an event, task or cloud would no longer be undoable, from the project page included
+    - **Remind the author when starting this**, before writing code: check whether it makes the existing undo mechanism simpler or more complex, both contextually (the rules to know and explain) and in the implementation. If it comes out more complex, stop and decide with the author whether it's still worth doing
+    - For that check: today the journal never looks at a block's type, and it restores a parent's whole `children` list. A project's `children` holds calendar and content blocks together, so an unrecorded calendar edit between two content edits could leave the list an undo puts back out of date. Look also at content blocks inside an event or cloud, which are deleted with it
 5. Feature: Calendar view heatmap
 6. Feature: Calendar block priorities
 7. Feature: Area page

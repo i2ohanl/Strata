@@ -14,4 +14,11 @@ nonisolated extension DialogStop {
         guard let index = stops.firstIndex(of: self) else { return stops[0] }
         return stops[(index + (backwards ? stops.count - 1 : 1)) % stops.count]
     }
+
+    /// Where the keyboard goes back to. A field swapped for another in its place gives way to that one.
+    func returning(to stops: [Self], from previous: [Self]) -> Self {
+        if stops.contains(self) { return self }
+        guard previous.count == stops.count, let index = previous.firstIndex(of: self) else { return stops[0] }
+        return stops[index]
+    }
 }

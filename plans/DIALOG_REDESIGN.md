@@ -1,6 +1,6 @@
 # Dialog redesign: "the block is the form"
 
-Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30), with its hard cases (step 4). Editing and deleting are built (step 5, 2026-12-30) and wait for the author's review. Next: the month popover (step 6), the only thing still on the old dialog.
+Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30), with its hard cases (step 4). Editing and deleting are built (step 5, 2026-12-30). All of these are approved. So is the month popover (step 6, 2026-12-30). The keyboard path was checked in all three and its gaps fixed (step 7, 2026-12-30), which waits for the author's review. The docs below are updated.
 
 ## What it is
 
@@ -8,7 +8,7 @@ A new look for the popups that create things: the calendar item dialog (also use
 
 The new item is drawn as a full-colour band across the dialog. Its left end is the item in its place on the timeline, or in the sidebar for a project or area. The rest of the band holds the title, and the other fields sit below it.
 
-Mockups: [Strata dialog design languages](https://claude.ai/artifact/HDQpRZCxCstFDTucwu8wQ6), private to the author. Direction B, pages "B: hard cases", "B: keyboard" and "B: project and area". Mockup sizes, in points: item dialog 800 × 500, project dialog 800 × 440, popover 370 × 428, left column 264, band 72.
+Mockups: [Strata dialog design languages](https://claude.ai/artifact/HDQpRZCxCstFDTucwu8wQ6), private to the author. Direction B, pages "B: hard cases", "B: keyboard" and "B: project and area". Mockup sizes, in points: item dialog 800 × 500, project dialog 800 × 440, popover 370 × 428 (built 404 wide, see below), left column 264, band 72.
 
 ## Settled by the author
 
@@ -24,7 +24,7 @@ From the author, 2026-12-29:
 - **The timeline doesn't scroll.** The band stays where it is and the hours move behind it when the start changes. It shows about an hour before the start and five after; anything outside that isn't drawn, and a longer item is cut off at the bottom edge.
 - **Clouds follow their project's colour**, like events and tasks: only a colour picked for the cloud itself is stored.
 - **Events have a Timed switch**, in the dialog and the popover alike. Off, the form asks for Day and Length; on, for Starts and Ends. It replaces three earlier ideas that clashed: a "Remove time" link, treating empty times as untimed, and a length field that appeared by itself.
-- **With Timed on, an event needs both times** before it can be created. Untimed always means switching Timed off, in the Cmd-N popover too.
+- **With Timed on, an event needs both times** before it can be created. Untimed always means switching Timed off, in the popover too.
 
 ## In the signed-off mockups
 
@@ -35,7 +35,7 @@ From the author, 2026-12-29:
 - The band shows the times and length on the timeline side. Tasks are a line, with their done circle beside the title. Clouds have a muted fill with light text, and the same corners and text position as events (author, 2026-12-30, unlike the mockups' rounder ends).
 - **Overlaps**: the new item takes its own column beside what it overlaps.
 - **Lengths**: under half an hour, the timeline end is half the band's height. Past midnight and over several days, it runs down the timeline, which changes to a row per day for several days.
-- **No time**: a dashed band at the top of the day. An event with Timed off shows its length (30 min when blank). With Timed on and no times yet, as Cmd-N opens it, the band says "Add times". A task is "Due that day", and a cloud needs times before it can be created.
+- **No time**: a dashed band at the top of the day. An event with Timed off shows its length (30 min when blank). With Timed on and its times cleared, the band says "Add times". A task is "Due that day", and a cloud needs times before it can be created.
 - **Editing**: the type is plain text and the project is fixed, as now. Delete is at the bottom left, and asks "Delete this event for good?" along the bottom of the dialog instead of in an alert.
 - **Errors** sit under the field they are about, in today's words. A cloud that hits another outlines that cloud.
 
@@ -77,7 +77,7 @@ Put to the author, with no objection:
 - **A removed colour is lost on editing today.** `CalendarItemDraft(editing:)` drops a stored hex that isn't in the palette, so saving any other change also resets the item to its project's colour. "Custom" needs the draft to keep the hex.
 - **Clouds following their project.** `payload(projectColor:)` stores the project's colour in a cloud that has none of its own. It should store nothing, as for events and tasks; drawing already falls back to the project's colour (`displayColor`). `CalendarItemDraftTests` checks the old rule. Clouds saved before this keep their stored colour, since a copied colour can't be told from a picked one.
 - **Every project's items.** `CalendarPreview` takes one project's blocks and one project's colour. It needs all of them (`ProjectStore.calendarBlocksAcrossProjects`) and each block's own project colour.
-- **Blank times.** Today an event from Cmd-N with both times empty is saved as untimed (`allowsBlankTimes`, `CalendarItemDraft.payload`). That goes: the popover still opens with empty times, but they must be filled in or Timed switched off.
+- **Blank times.** Today an event from Cmd-N with both times empty is saved as untimed (`allowsBlankTimes`, `CalendarItemDraft.payload`). That goes, and since 2026-12-30 nothing opens with empty times: Cmd-N opens the item dialog instead.
 - **The clashing cloud.** The refusal (`cloudOverlaps`) carries only a title, and comes on saving. Outlining the cloud needs its id, and the cloud can be in another project.
 - **Return with a mistake.** Create is disabled while the form isn't valid, so Return does nothing then. It has to reach the form some other way.
 - **The area grey** is an interface colour: a new role in `Color+Base.swift`, never in `ColorPalette`. Mocked as `#5c5c61` with light text.
@@ -123,9 +123,24 @@ Settled while building editing and deleting, 2026-12-30:
 - The timeline's date sits level with the type tabs, not up by the dialog's top edge as in the mockups (author). The hours start below it, so a little less shows above the band.
 - Focus can't go to a button in the same update that adds it, so it moves once the buttons have changed places.
 
-## Open questions
+Decided by the author for the popover, 2026-12-30:
+- Its tabs show ⌘1, ⌘2 and ⌘3, as in the item dialog. It is 404 wide, not the mockups' 370, so they fit beside the Timed switch.
+- **Cmd-N opens the item dialog, the same as the rail's "+"**, with the same defaults: a task, due today, with the next half hour ready for an event or cloud. The popover is only for double-clicking or dragging on the calendar. This replaces the blank Cmd-N popover, so the code for blank times is gone.
+- No "now" line on the item dialog's timeline.
+- The name of an item just after a several-day event's start can be half hidden behind the band. Left as it is.
 
-- The old preview drew a "now" line on today. The mockups have none, so the new timeline leaves it out. Should it come back?
+Found while building the popover, 2026-12-30:
+- Cmd-1 to Cmd-3 work inside it.
+- Return in a text field doesn't reach the default button in a popover, though it does in a dialog, so the popover submits from the fields itself.
+- Return can run a button's action as it was some updates ago, so saving reads the draft live (`ItemDialogSave`).
+- The popover only grows for an error if its content keeps its own height (`fixedSize`).
+- A popover can close by itself when it is opened while the app is in the background, as when a tool drives the app. With the app in front it always stayed open, so check it there.
+- Cmd-N on the calendar has no open project to start in, so it starts in the one an item was last created in, as the popover does. On a project page it starts in that project and stays on the page, like "+".
+
+Found while checking the keyboard path, 2026-12-30:
+- Picking "New area…" by keyboard put the focus on the project's name. A field swapped for another in its place now hands the focus to that one (`DialogStop.returning`).
+- In the date pop-out, Return went through to Create instead of picking the day. It now takes its own keys (`DatePopOut`): the arrows move by a day or a week, Return or Space picks, Escape closes.
+- After a failed save, Return left the field's text selected, so carrying on typing wiped it. The caret now goes to the end (`DialogCaret`).
 
 ## Build order
 
@@ -146,7 +161,4 @@ Suggested. Each step leaves the app working.
 
 ## Rules to update when built
 
-- `agentDocs/CURRENT_STATUS.md`: New Project dialog, Create-item popup, Edit and delete popup, Calendar preview, and the popover under Calendar month view.
-- `agentDocs/BLOCK_SPECIFICS.md` and `README.md`: both say clouds usually have their own colour.
-- `agentDocs/CODING_STANDARDS.md`: "New dialogs and views match the existing app" describes `ProjectDialog`'s old look.
-- `agentDocs/TODO.md`: remove the item "Redesign the create dialogs".
+Done 2026-12-30: `CURRENT_STATUS.md`, `BLOCK_SPECIFICS.md`, `README.md`, `CODING_STANDARDS.md`, `TODO.md` and `SAMPLE_DATA.md`.

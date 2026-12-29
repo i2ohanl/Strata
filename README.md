@@ -36,7 +36,7 @@ Blocks fall into three groups:
 ### How blocks behave
 
 - **One parent.** Every block sits inside exactly one other block, or at the top level. An event, task or cloud belongs to one project, and a project to one area.
-- **Colour follows the project.** A block shows its own colour if it has one, otherwise its project's. Events usually take their project's colour; clouds usually have their own.
+- **Colour follows the project.** A block shows its own colour if it has one, otherwise its project's. That goes for events, tasks and clouds alike.
 - **Deleting is permanent.** Deleting a block removes it and everything inside it. An area can only be deleted once it is empty.
 - **Clouds can't overlap.** No two clouds may share any time, in any project. Events, tasks and clouds of different kinds can overlap freely, and are shown side by side.
 

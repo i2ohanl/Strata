@@ -8,7 +8,8 @@ struct RootView: View {
     @State private var selectedProjectID: UUID?
     /// The tab the New Project dialog opened on, while it's open.
     @State private var newProjectTab: ProjectDialog.Tab?
-    @State private var isCreatingItem = false
+    /// The project the new item's dialog opened on, while it's open.
+    @State private var newItemProjectID: UUID?
     @State private var editingItem: Block?
     @State private var newItemDays: NewItemDays?
     @State private var itemsRevision = 0
@@ -21,7 +22,7 @@ struct RootView: View {
     private static let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
 
     private var isShowingDialog: Bool {
-        newProjectTab != nil || isCreatingItem || editingItem != nil || newItemDays?.isSettled == true
+        newProjectTab != nil || newItemProjectID != nil || editingItem != nil || newItemDays?.isSettled == true
     }
 
     private var selectedProject: Block? {
@@ -42,7 +43,7 @@ struct RootView: View {
                 CalendarPane(
                     items: calendarItems,
                     style: monthViewStyle,
-                    allowsNewItem: editingItem == nil,
+                    allowsNewItem: editingItem == nil && newItemProjectID == nil,
                     allowsDayOverview: !isShowingDialog,
                     newItemDays: $newItemDays,
                     onSelectItem: { editingItem = $0 },
@@ -93,14 +94,15 @@ struct RootView: View {
                         try store.createArea(title: title, in: parentID)
                         self.newProjectTab = nil
                     })
-            } else if isCreatingItem, let project = selectedProject {
+            } else if let newItemProjectID {
                 TimelineItemDialog(
-                    projects: store.projects, initialProjectID: project.id,
+                    projects: store.projects, initialProjectID: newItemProjectID,
                     loadBlocks: calendarBlocksAcrossProjects,
-                    onCancel: { isCreatingItem = false },
+                    onCancel: { self.newItemProjectID = nil },
                     onSave: { payload, projectID in
                         try store.blocks.insertChild(payload, inParent: projectID, after: nil)
-                        isCreatingItem = false
+                        self.newItemProjectID = nil
+                        if mode == .calendar { showCalendarEdit() }
                         rememberProject(projectID)
                     })
             } else if let item = editingItem, let projectID = item.parentID {
@@ -131,7 +133,7 @@ struct RootView: View {
                     try store.updateProject(id: project.id, title: title, color: color, description: description)
                 },
                 onMove: { try store.moveProject(id: project.id, to: $0) },
-                onAddItem: { isCreatingItem = true },
+                onAddItem: startNewItem,
                 onEditItem: { editingItem = $0 },
                 itemsRevision: itemsRevision,
                 onDelete: { try deleteProject(project.id) })
@@ -144,9 +146,14 @@ struct RootView: View {
 
     private func createCalendarItem(_ payload: BlockPayload, inProject projectID: UUID) throws {
         try store.blocks.insertChild(payload, inParent: projectID, after: nil)
+        showCalendarEdit()
+        rememberProject(projectID)
+    }
+
+    /// Month view has no undo, so its edits mustn't wait in the journal for the next project page.
+    private func showCalendarEdit() {
         store.blocks.journal.clear()
         itemsRevision += 1
-        rememberProject(projectID)
     }
 
     /// The item is already saved, so a failure here is reported on its own rather than as a failed create.
@@ -159,12 +166,13 @@ struct RootView: View {
     }
 
     private var newItemAction: (() -> Void)? {
-        isShowingDialog || store.projects.isEmpty ? nil : { startNewItemToday() }
+        isShowingDialog || store.projects.isEmpty ? nil : { startNewItem() }
     }
 
-    private func startNewItemToday() {
-        mode = .calendar
-        newItemDays = NewItemDays(on: CalendarDate(Date()), hasBlankTimes: true)
+    private func startNewItem() {
+        // Drops a drag still under way across the month.
+        newItemDays = nil
+        newItemProjectID = (mode == .project ? selectedProject : nil)?.id ?? store.newItemProject?.id
     }
 
     private struct CalendarReload: Equatable {
@@ -190,7 +198,6 @@ struct RootView: View {
 
     private func finishEditing() {
         editingItem = nil
-        // Month view has no undo, so its edits mustn't wait in the journal for the next project page.
         if mode == .calendar { store.blocks.journal.clear() }
         itemsRevision += 1
     }

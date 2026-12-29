@@ -63,4 +63,20 @@ struct ItemDialogFocusTests {
         draft.isTimed = false
         #expect(ItemDialogFocus.firstProblem(in: draft) == .length)
     }
+
+    @Test func anEventWithoutTimesIsFixedAtItsStartTime() {
+        var draft = CalendarItemDraft(type: .event, projectID: UUID())
+        draft.clearStartTime()
+        draft.endTime = nil
+        draft.title = "Talk"
+        #expect(ItemDialogFocus.firstProblem(in: draft) == .startTime)
+    }
+
+    @Test func anOverlappedCloudIsFixedAtTheStartTimeOnceTheRestIsRight() {
+        let other = Block(ownerID: UUID(), payload: .text(TextContent(text: "")), updatedAt: Date())
+        var draft = draft(.cloud)
+        #expect(ItemDialogFocus.firstProblem(in: draft, clashingWith: other) == .startTime)
+        draft.title = ""
+        #expect(ItemDialogFocus.firstProblem(in: draft, clashingWith: other) == .title)
+    }
 }

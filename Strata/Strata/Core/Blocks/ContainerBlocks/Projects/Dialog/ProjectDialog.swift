@@ -249,6 +249,7 @@ struct ProjectDialog: View {
             }
         } catch {
             self.error = "Couldn't create \(tab.rawValue.lowercased()): \(error.localizedDescription)"
+            DialogCaret.moveToEndAfterReturn()
         }
     }
 }

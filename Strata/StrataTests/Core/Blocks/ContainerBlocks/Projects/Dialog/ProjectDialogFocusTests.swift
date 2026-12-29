@@ -25,4 +25,13 @@ struct ProjectDialogFocusTests {
     @Test func aStopThatIsGoneStartsAgainFromTheName() {
         #expect(ProjectDialogFocus.color.next(in: ProjectDialogFocus.areaStops) == .title)
     }
+
+    @Test func theKeyboardReturnsToWhatTookAFieldsPlace() {
+        let menu = ProjectDialogFocus.projectStops(isNamingArea: false)
+        let naming = ProjectDialogFocus.projectStops(isNamingArea: true)
+        #expect(ProjectDialogFocus.area.returning(to: naming, from: menu) == .newAreaName)
+        #expect(ProjectDialogFocus.newAreaName.returning(to: menu, from: naming) == .area)
+        #expect(ProjectDialogFocus.color.returning(to: naming, from: menu) == .color)
+        #expect(ProjectDialogFocus.color.returning(to: ProjectDialogFocus.areaStops, from: menu) == .title)
+    }
 }

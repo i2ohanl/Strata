@@ -48,10 +48,9 @@ struct CalendarPane: View {
 
     @ViewBuilder
     private func newItemForm(on days: NewItemDays) -> some View {
-        if let project = store.newItemProject {
-            CalendarItemDialog(
-                projects: store.projects, initialProjectID: project.id, type: .event,
-                day: days.first, through: days.last, blankTimes: days.hasBlankTimes,
+        if let draft = startingDraft(on: days) {
+            NewItemPopover(
+                projects: store.projects, blocks: items, draft: draft,
                 onCancel: closeNewItem,
                 onSave: { payload, projectID in
                     try onCreateItem(payload, projectID)
@@ -61,16 +60,16 @@ struct CalendarPane: View {
         }
     }
 
+    private func startingDraft(on days: NewItemDays) -> CalendarItemDraft? {
+        store.newItemProject.map {
+            CalendarItemDraft(type: .event, projectID: $0.id, on: days.first, through: days.last)
+        }
+    }
+
     /// The new item drawn in the month as it will look, until it is created or dropped.
     /// While a drag is under way there is no form yet, so the draft comes from the dragged days.
     private var newItemPlaceholder: [Block] {
-        let dragDraft = newItemDays.flatMap { days in
-            store.newItemProject.map {
-                CalendarItemDraft(type: .event, projectID: $0.id, on: days.first, through: days.last,
-                                  blankTimes: days.hasBlankTimes)
-            }
-        }
-        guard let draft = newItemDraft ?? dragDraft,
+        guard let draft = newItemDraft ?? newItemDays.flatMap(startingDraft(on:)),
               let payload = draft.previewPayload()
         else { return [] }
         return [Block(id: newItemPlaceholderID, ownerID: newItemPlaceholderID, parentID: draft.projectID,
