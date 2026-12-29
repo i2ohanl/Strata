@@ -451,9 +451,9 @@ struct BlockStoreTests {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let one = try store.createProject(title: "One", color: .mint, description: "")
         let two = try store.createProject(title: "Two", color: .peach, description: "")
-        try store.blocks.insertChild(cloud("Study", 6, 9, 12), inParent: one.id, after: nil)
+        let study = try store.blocks.insertChild(cloud("Study", 6, 9, 12), inParent: one.id, after: nil).child
 
-        #expect(throws: BlockStoreError.cloudOverlaps(title: "Study")) {
+        #expect(throws: BlockStoreError.cloudOverlaps(study.id, title: "Study")) {
             try store.blocks.insertChild(cloud("Cooking", 6, 11, 13), inParent: two.id, after: nil)
         }
         #expect(try store.blocks.calendarChildren(of: store.projects.first { $0.id == two.id }!).isEmpty)
@@ -519,10 +519,10 @@ struct BlockStoreTests {
         let store = try ProjectStore(database: try AppDatabase.inMemory())
         let project = try store.createProject(title: "One", color: .mint, description: "")
         let study = try store.blocks.insertChild(cloud("Study", 6, 9, 12), inParent: project.id, after: nil).child
-        try store.blocks.insertChild(cloud("Cooking", 6, 14, 16), inParent: project.id, after: nil)
+        let cooking = try store.blocks.insertChild(cloud("Cooking", 6, 14, 16), inParent: project.id, after: nil).child
 
         try store.blocks.updateCalendarItem(id: study.id, to: cloud("Study", 6, 10, 13))
-        #expect(throws: BlockStoreError.cloudOverlaps(title: "Cooking")) {
+        #expect(throws: BlockStoreError.cloudOverlaps(cooking.id, title: "Cooking")) {
             try store.blocks.updateCalendarItem(id: study.id, to: cloud("Study", 6, 10, 15))
         }
         #expect(try stored(store, project).first { $0.id == study.id }?.payload

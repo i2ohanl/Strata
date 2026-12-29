@@ -250,6 +250,31 @@ struct CalendarItemDraftTests {
         #expect(draft.endTime == time("11:15"))
     }
 
+    @Test func retypingAClearedStartStillCarriesTheEnd() {
+        var draft = draft(.event)
+        draft.clearStartTime()
+        #expect(draft.endError == "Add a start time.")
+        draft.moveStart(time: time("15:00"))
+        #expect(draft.endTime == time("16:00"))
+    }
+
+    @Test func aClearedStartForgetsTheLengthOnceTheEndIsChanged() {
+        var draft = draft(.event)
+        draft.clearStartTime()
+        draft.endTime = time("18:00")
+        draft.moveStart(time: time("15:00"))
+        #expect(draft.endTime == time("18:00"))
+    }
+
+    @Test func aTimedEventNeedsBothTimesUnlessItOpenedBlank() {
+        var draft = draft(.event)
+        draft.title = "Talk"
+        draft.clearStartTime()
+        draft.endTime = nil
+        #expect(draft.endError == "Add start and end times.")
+        #expect(!draft.isValid)
+    }
+
     @Test func aDueTimeMovesOnlyOnceThereIsOne() {
         var draft = draft(.task)
         draft.shiftDue(byMinutes: 15)
@@ -258,6 +283,33 @@ struct CalendarItemDraftTests {
         draft.shiftDue(byMinutes: -15)
         #expect(draft.dueTime == time("23:50"))
         #expect(draft.startDate == date("2026-09-27"))
+        #expect(draft.endDate == date("2026-09-27"))
+    }
+
+    // MARK: - Overlapping clouds
+
+    private func cloud(_ title: String, _ start: String, _ end: String) -> Block {
+        let day = date("2026-09-28")
+        return block(.cloud(CloudTime(startDate: day, startTime: time(start), endDate: day, endTime: time(end),
+                                      timezone: zone), CloudContent(title: title)))
+    }
+
+    @Test func aCloudFindsTheEarliestOneItOverlapsBeforeItHasATitle() {
+        var draft = draft(.cloud)
+        draft.endTime = time("14:00")
+        let blocks = [cloud("Later", "13:00", "15:00"), cloud("Study", "09:00", "11:00")]
+        #expect(draft.clashingCloud(in: blocks)?.calendarTitle == "Study")
+
+        draft.moveStart(time: time("15:00"))
+        #expect(draft.clashingCloud(in: blocks) == nil)
+    }
+
+    @Test func onlyCloudsClashAndOnlyWithUsableTimes() {
+        let blocks = [cloud("Study", "09:00", "18:00")]
+        #expect(draft(.event).clashingCloud(in: blocks) == nil)
+        var cloud = draft(.cloud)
+        cloud.endTime = time("10:00")
+        #expect(cloud.clashingCloud(in: blocks) == nil)
     }
 
     // MARK: - The block

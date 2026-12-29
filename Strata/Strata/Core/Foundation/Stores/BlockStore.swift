@@ -261,7 +261,7 @@ final class BlockStore {
 
         for cloud in clouds where cloud.id != id {
             if case let .cloud(other, content) = cloud.payload, time.overlaps(other) {
-                throw BlockStoreError.cloudOverlaps(title: content.title)
+                throw BlockStoreError.cloudOverlaps(cloud.id, title: content.title)
             }
         }
     }
@@ -352,12 +352,12 @@ nonisolated enum BlockStoreError: Error, Equatable, LocalizedError {
     case typeHasNoText(BlockType)
     case hasNoParent(UUID)
     case notAChild(UUID, parent: UUID)
-    case cloudOverlaps(title: String)
+    case cloudOverlaps(UUID, title: String)
     case notACalendarItem(UUID)
 
     var errorDescription: String? {
         switch self {
-        case let .cloudOverlaps(title): "Overlaps the cloud \"\(title)\"."
+        case let .cloudOverlaps(_, title): "Overlaps the cloud \"\(title)\"."
         case .notFound: "This item no longer exists. It may have been deleted elsewhere."
         default: "Something went wrong saving this change."
         }

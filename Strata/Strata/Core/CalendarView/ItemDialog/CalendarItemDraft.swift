@@ -37,8 +37,10 @@ nonisolated struct CalendarItemDraft: Equatable {
     var isTimed = true
     /// Blank only when `allowsBlankTimes`; an event left blank is saved as untimed.
     var startTime: ClockTime?
-    var endDate: CalendarDate
-    var endTime: ClockTime?
+    var endDate: CalendarDate { didSet { clearedSpan = nil } }
+    var endTime: ClockTime? { didSet { clearedSpan = nil } }
+    /// The length from before the start was cleared, so typing a new start still carries the end along.
+    private var clearedSpan: Int?
     let allowsBlankTimes: Bool
     var durationText = ""
     var location = ""
@@ -140,7 +142,7 @@ nonisolated struct CalendarItemDraft: Equatable {
 
     /// Carries the end along, so the length is unchanged.
     mutating func moveStart(date: CalendarDate? = nil, time: ClockTime? = nil) {
-        let span = spanMinutes
+        let span = spanMinutes ?? clearedSpan
         let daysMoved = date?.days(since: startDate) ?? 0
         startDate = date ?? startDate
         startTime = time ?? startTime
@@ -150,6 +152,11 @@ nonisolated struct CalendarItemDraft: Equatable {
         } else {
             endDate = endDate.adding(days: daysMoved)
         }
+    }
+
+    mutating func clearStartTime() {
+        clearedSpan = spanMinutes ?? clearedSpan
+        startTime = nil
     }
 
     /// Carries the end along, over midnight too. Does nothing while there is no start time.
@@ -167,8 +174,9 @@ nonisolated struct CalendarItemDraft: Equatable {
 
     mutating func shiftDue(byMinutes minutes: Int) {
         guard let dueTime else { return }
-        (startDate, self.dueTime) = CalendarDate.dateAndTime(
-            atMinutesSinceEpoch: startDate.minutesSinceEpoch(at: dueTime) + minutes)
+        let moved = CalendarDate.dateAndTime(atMinutesSinceEpoch: startDate.minutesSinceEpoch(at: dueTime) + minutes)
+        moveStart(date: moved.0)
+        self.dueTime = moved.1
     }
 
     // MARK: - Validity
@@ -181,6 +189,11 @@ nonisolated struct CalendarItemDraft: Equatable {
 
     var spanLabel: String? {
         spanMinutes.flatMap { $0 > 0 ? Self.durationLabel(minutes: $0) : nil }
+    }
+
+    /// `nil` when the item has no time.
+    var shownStartTime: ClockTime? {
+        isPlacedSpan ? startTime : type == .task ? dueTime : nil
     }
 
     var isPlacedSpan: Bool {
@@ -196,7 +209,8 @@ nonisolated struct CalendarItemDraft: Equatable {
         if let spanMinutes { return spanMinutes <= 0 ? "Must end after it starts." : nil }
         if startTime != nil { return "Add an end time." }
         if endTime != nil { return "Add a start time." }
-        return endDate != startDate ? "Add times to span several days." : nil
+        if endDate != startDate { return "Add times to span several days." }
+        return allowsBlankTimes ? nil : "Add start and end times."
     }
 
     var untimedDurationMinutes: Int? {
@@ -214,6 +228,17 @@ nonisolated struct CalendarItemDraft: Equatable {
         !title.trimmed.isEmpty
             && endError == nil && durationError == nil
             && !(type == .cloud && spanMinutes == nil)
+    }
+
+    /// The earliest cloud this one would overlap; `nil` for other types, or while the times aren't usable.
+    func clashingCloud(in blocks: [Block]) -> Block? {
+        guard case let .cloud(time, _)? = previewPayload() else { return nil }
+        return blocks
+            .compactMap { block -> (block: Block, start: Int)? in
+                guard case let .cloud(other, _) = block.payload, time.overlaps(other) else { return nil }
+                return (block, other.startDate.minutesSinceEpoch(at: other.startTime))
+            }
+            .min { $0.start < $1.start }?.block
     }
 
     // MARK: - The block

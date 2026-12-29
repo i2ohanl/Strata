@@ -7,139 +7,154 @@ import SwiftUI
 
 /// Every project's items around the new one. The band stays put, so the hours move behind it when the start changes.
 struct ItemTimeline: View {
-    let blocks: [Block]
-    let day: CalendarDate
-    /// `nil` for an item with no time, which sits above the morning.
-    let startTime: ClockTime?
-    let bandTop: CGFloat
-    let height: CGFloat
+    let layout: ItemTimelineLayout
+    let title: String
+    /// The day's other untimed items, shown above the band; `nil` while the item has a time.
+    let untimed: [Block]?
+    /// The cloud the new one was refused for.
+    let clashingID: UUID?
     let color: (Block) -> Color
 
-    static let gutter: CGFloat = 56
-    /// An hour is as tall as the band.
-    static let minuteHeight = DialogMetrics.bandHeight / CGFloat(ClockTime.minutesPerHour)
-    private static let headerHeight: CGFloat = 44
+    private static let gutter = ItemTimelineLayout.gutter
     private static let trailingGap: CGFloat = 14
     private static let columnGap: CGFloat = 3
-    private static let morning = ClockTime(hour: 8, minute: 0)!
+    private static let dayBarWidth: CGFloat = 14
+    private static let besideWidth: CGFloat = 84
 
     var body: some View {
-        let layout = ItemTimelineLayout(blocks: blocks, window: window)
         ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
-                ForEach(layout.hours, id: \.self, content: hourRule)
-                ForEach(layout.spans, content: span)
-                ForEach(layout.tasks, content: taskLine)
+                ForEach(layout.marks, id: \.self, content: mark)
+                ForEach(layout.spans) { piece in
+                    placed(piece, span(piece))
+                }
+                ForEach(layout.tasks) { piece in
+                    placed(piece, taskLine(piece))
+                }
+                if layout.scale == .days {
+                    ForEach((layout.spans + layout.tasks).filter(\.showsTitle), content: dayTitle)
+                }
             }
-            .animation(.snappy, value: anchorMinute)
-            .frame(width: DialogMetrics.sideColumnWidth, height: height, alignment: .topLeading)
-            .mask(alignment: .top) {
-                Rectangle().padding(.top, clockTop)
+            .animation(.snappy, value: layout)
+            .frame(width: DialogMetrics.sideColumnWidth, alignment: .topLeading)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .mask {
+                Rectangle().padding(.top, layout.clockTop)
             }
 
-            if startTime == nil { untimedRows }
+            if let untimed { untimedRows(untimed) }
 
-            Text(day.formatted("EEEdMMM"))
+            Text(title)
                 .font(.system(size: 13, weight: .semibold))
                 .padding(.leading, Self.gutter)
-                .frame(height: Self.headerHeight)
+                .frame(height: ItemTimelineLayout.headerHeight)
         }
-        .frame(width: DialogMetrics.sideColumnWidth, height: height, alignment: .topLeading)
+        .frame(width: DialogMetrics.sideColumnWidth, alignment: .topLeading)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(.sideColumn, in: Rectangle())
     }
 
-    // MARK: - The scale
+    // MARK: - Hours and days
 
-    private var anchorMinute: Int { day.minutesSinceEpoch(at: startTime ?? Self.morning) }
-
-    private var anchorTop: CGFloat {
-        startTime == nil ? bandTop + DialogMetrics.bandHeight + 34 : bandTop
-    }
-
-    private var clockTop: CGFloat {
-        startTime == nil ? bandTop + DialogMetrics.bandHeight + 8 : Self.headerHeight
-    }
-
-    private var window: Range<Int> {
-        let above = Int((anchorTop - clockTop) / Self.minuteHeight)
-        let below = Int((height - anchorTop) / Self.minuteHeight)
-        return (anchorMinute - above)..<(anchorMinute + below + 1)
-    }
-
-    private func y(_ minute: Int) -> CGFloat {
-        anchorTop + CGFloat(minute - anchorMinute) * Self.minuteHeight
+    @ViewBuilder
+    private func mark(_ minute: Int) -> some View {
+        let (date, time) = CalendarDate.dateAndTime(atMinutesSinceEpoch: minute)
+        let isMidnight = time.minutesSinceMidnight == 0
+        if layout.scale == .days {
+            Rectangle().fill(.timelineRule)
+                .frame(height: 1)
+                .offset(y: layout.y(minute))
+            Text(date.formatted("EEEd"))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .padding(.leading, 10)
+                .offset(y: max(layout.y(minute), ItemTimelineLayout.headerHeight) + 5)
+        } else {
+            HStack(spacing: 10) {
+                Text(isMidnight ? date.formatted("EEEd") : time.description)
+                    .font(.system(size: 11, weight: isMidnight ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(isMidnight ? .primary : .secondary)
+                    .fixedSize()
+                    .frame(width: Self.gutter - 10, alignment: .trailing)
+                Rectangle().fill(.timelineRule).frame(height: 1)
+            }
+            .frame(height: 0)
+            .offset(y: layout.y(minute))
+        }
     }
 
     // MARK: - Pieces
 
-    private func hourRule(_ minute: Int) -> some View {
-        HStack(spacing: 10) {
-            Text(CalendarDate.dateAndTime(atMinutesSinceEpoch: minute).1.description)
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: Self.gutter - 10, alignment: .trailing)
-            Rectangle().fill(.timelineRule).frame(height: 1)
-        }
-        .frame(height: 0)
-        .offset(y: y(minute))
-    }
-
     private func span(_ piece: ItemTimelineLayout.Piece) -> some View {
         let color = color(piece.entry.block)
-        return RoundedRectangle(cornerRadius: 6)
-            .fill(color.opacity(.soft))
+        let isClashing = piece.entry.id == clashingID
+        let isDay = layout.scale == .days
+        return RoundedRectangle(cornerRadius: isDay ? 2 : 6)
+            .fill(isDay ? color : color.opacity(.soft))
+            .strokeBorder(.danger, lineWidth: isClashing ? 2 : 0)
             .overlay(alignment: .bottomLeading) {
-                if piece.showsTitle {
-                    Text(piece.entry.block.calendarTitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(color)
-                        .lineLimit(1)
-                        .padding(8)
+                if piece.showsTitle && !isDay {
+                    name(of: piece).padding(8)
                 }
             }
             .clipped()
-            .padding(.vertical, 1)
-            .modifier(ColumnPlacement(piece: piece, y: y(piece.minutes.lowerBound)))
+            .padding(.vertical, isDay ? 0 : 1)
+            .frame(height: max(layout.height(of: piece), isDay ? 4 : 0))
     }
 
     private func taskLine(_ piece: ItemTimelineLayout.Piece) -> some View {
-        let color = color(piece.entry.block)
-        return VStack(alignment: .leading, spacing: 4) {
-            Rectangle().fill(color).frame(height: 2)
-            Text(piece.entry.block.calendarTitle)
-                .font(.system(size: 12))
-                .foregroundStyle(color)
-                .lineLimit(1)
-                .padding(.leading, 10)
+        VStack(alignment: .leading, spacing: 4) {
+            Rectangle().fill(color(piece.entry.block)).frame(height: 2)
+            if piece.showsTitle && layout.scale == .hours {
+                name(of: piece).padding(.leading, 10)
+            }
         }
         .opacity(piece.entry.isDoneTask ? .medium : nil)
-        .modifier(ColumnPlacement(piece: piece, y: y(piece.minutes.lowerBound)))
     }
 
-    private struct ColumnPlacement: ViewModifier {
-        let piece: ItemTimelineLayout.Piece
-        let y: CGFloat
+    private func dayTitle(_ piece: ItemTimelineLayout.Piece) -> some View {
+        name(of: piece)
+            .padding(.leading, Self.gutter + Self.dayBarWidth + 8)
+            .padding(.trailing, Self.trailingGap)
+            .offset(y: layout.y(piece.minutes.lowerBound) + (piece.entry.isTask ? 4 : -4))
+    }
 
-        func body(content: Content) -> some View {
-            let width = DialogMetrics.sideColumnWidth - ItemTimeline.gutter - ItemTimeline.trailingGap
-            let columns = CGFloat(piece.columnCount)
-            let columnWidth = (width - ItemTimeline.columnGap * (columns - 1)) / columns
-            content
-                .frame(width: columnWidth, height: CGFloat(piece.minutes.count) * ItemTimeline.minuteHeight,
-                       alignment: .top)
-                .offset(x: ItemTimeline.gutter + CGFloat(piece.column) * (columnWidth + ItemTimeline.columnGap), y: y)
+    private func name(of piece: ItemTimelineLayout.Piece) -> some View {
+        Text(piece.entry.block.calendarTitle)
+            .font(.system(size: 12))
+            .foregroundStyle(color(piece.entry.block))
+            .lineLimit(1)
+    }
+
+    private func placed(_ piece: ItemTimelineLayout.Piece, _ content: some View) -> some View {
+        let width: CGFloat = if layout.scale == .days && (piece.isBesideItem || !piece.entry.isTask) {
+            Self.dayBarWidth
+        } else if piece.isBesideItem {
+            Self.besideWidth
+        } else {
+            DialogMetrics.sideColumnWidth - Self.gutter - Self.trailingGap
         }
+        let columns = CGFloat(piece.columnCount)
+        let gap = layout.scale == .days ? 1 : Self.columnGap
+        let columnWidth = max((width - gap * (columns - 1)) / columns, 1)
+        return content
+            .frame(width: columnWidth, alignment: .top)
+            .offset(x: Self.gutter + CGFloat(piece.column) * (columnWidth + gap), y: layout.y(piece.minutes.lowerBound))
     }
 
     // MARK: - No time
 
-    /// The day's other untimed items, in the space above the band.
-    private var untimedRows: some View {
-        let blocks = ItemTimelineLayout.untimed(blocks, on: day)
-        return Group {
+    private func untimedRows(_ blocks: [Block]) -> some View {
+        Group {
             if let first = blocks.first {
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
+                    if case .task = first.payload {
+                        Circle()
+                            .strokeBorder(color(first), lineWidth: 1.5)
+                            .frame(width: 10, height: 10)
+                    }
                     Text(first.calendarTitle)
                         .foregroundStyle(color(first))
                         .lineLimit(1)
@@ -158,7 +173,7 @@ struct ItemTimeline: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .frame(width: Self.gutter - 6, height: DialogMetrics.bandHeight, alignment: .trailing)
-                .offset(y: bandTop)
+                .offset(y: ItemTimelineLayout.bandTop)
         }
     }
 }

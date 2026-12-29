@@ -105,14 +105,17 @@ What is built and working on `main`, by feature.
 - `TimelineItemDialog`, opened from the rail's "+"; editing and the month view's popover still use the older `CalendarItemDialog`
 - The new item is a full-colour band across the dialog, with the title typed on it. Its left end sits at its time on a timeline of every project's items, each in its own colour
   - The band stays put and the hours move behind it: about an hour before the start and five after, past midnight too. A longer item runs down the timeline and off the bottom
-  - An event is solid, a cloud the same shape but muted, a task a line with its circle; with no time, a dashed band above the morning
+  - An event is solid, a cloud the same shape but muted, a task a line with its circle; with no time, a dashed band (a dashed line for a task) above the morning, and the day's other untimed items above that
+  - What it overlaps goes in columns beside it, tasks included; when several share that space, a line under the band names them
+  - Under an hour, its timeline end is as short as it lasts, half an hour at least. Past midnight the next day's name marks the line; from 24 hours on, the timeline shows a row per day
 - A tab each for task, event and cloud (Cmd-1, Cmd-2, Cmd-3)
 - Task: due date and optional time. Event: Timed switch, with start and end, or a day and a length (30 min when left blank). Cloud: start and end
 - Project, Colour ("Same as <project>" until one is picked), Location (not for tasks) and Notes
 - No item stores a colour unless one was picked for it, clouds included
 - Keyboard (`ItemDialogFocus`): Tab goes round every field and never leaves the dialog; Up and Down move a time by 15 minutes and a date by a day, the start carrying the end along; Space flips Timed and opens dates, Project and Colour; Return creates, or goes to the field to fix; in Notes it adds a line and Cmd-Return creates
 - Creation goes through `BlockStore.insertChild`
-- A cloud that overlaps any other cloud, in any project, is refused with the name of the one it hits
+- Errors show under their field, and Create is dimmed: an end before the start (only the start is marked on the timeline), a missing time (the band fades out)
+- A cloud that overlaps any other cloud, in any project, can't be created: as soon as the times overlap, a message names the one it hits, which is outlined on the timeline (`CalendarItemDraft.clashingCloud`)
 
 ## Edit and delete popup
 - Clicking a rail row (anywhere but a task's box) opens `CalendarItemDialog` in edit mode

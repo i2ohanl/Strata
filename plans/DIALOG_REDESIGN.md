@@ -1,6 +1,6 @@
 # Dialog redesign: "the block is the form"
 
-Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30) and waits for the author's review. Next: its hard cases (step 4). Editing and the month popover still use the old dialog.
+Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30), with its hard cases (step 4), which wait for the author's review. Next: editing and deleting (step 5). Editing and the month popover still use the old dialog.
 
 ## What it is
 
@@ -104,7 +104,14 @@ Found while building the item dialog, 2026-12-30:
 - Return in Notes adds a line only because the field catches it first; Create moves to Cmd-Return while Notes has focus.
 - A field with its own submit action keeps Return from reaching Create, so the time fields have none.
 - Keeping focus and moving Tab is now shared by both dialogs (`dialogFocus`, `DialogStop`).
-- Left for step 4: a cloud's band blends into an item of the same colour behind it, and an untimed item, an end before the start and a clash only have a plain version.
+
+Settled while building the hard cases, 2026-12-30:
+- An item of 24 hours or more is drawn against days; anything shorter keeps the hours.
+- Tasks inside the new item's time move beside it too, or the band would hide them.
+- Where two or more things sit side by side beside the item, they have no room for names, and a line under the band lists what it overlaps (three, then "+N more"). On the days scale there is no such line, as in the mockup.
+- A cloud's overlap shows as soon as its times overlap, not on Create (author, 2026-12-30). Return then goes to the start time. Saving still checks too. The popover and editing should do the same.
+- Clearing a time field leaves it missing, with the error under it. Typing a new start still carries the end along.
+- The bottom right corner of a long item stays sharp, following the author's choice for events and clouds, not the mockups.
 
 ## Open questions
 
