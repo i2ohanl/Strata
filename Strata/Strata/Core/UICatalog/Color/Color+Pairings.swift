@@ -22,6 +22,9 @@ extension ShapeStyle where Self == Color {
     /// The hairlines between days of the month grid.
     static var gridLine: Color { Color.shadeLight.opacity(.subtle) }
 
+    /// The hours behind a new item in its dialog, quieter than the month's lines.
+    static var timelineRule: Color { Color.shadeLight.opacity(.faint) }
+
     static var insetPanel: Color { Color.shadeDark.opacity(.faint) }
 
     /// Hatching over the part of a day box that has passed.

@@ -73,8 +73,7 @@ struct CalendarPane: View {
             }
         }
         guard let draft = newItemDraft ?? dragDraft,
-              case let .project(content)? = store.projects.first(where: { $0.id == draft.projectID })?.payload,
-              let payload = draft.previewPayload(projectColor: content.color)
+              let payload = draft.previewPayload()
         else { return [] }
         return [Block(id: newItemPlaceholderID, ownerID: newItemPlaceholderID, parentID: draft.projectID,
                       payload: payload, updatedAt: Date())]

@@ -9,6 +9,8 @@ import SwiftUI
 struct DialogMenuValue: View {
     let text: String
     var dotColor: Color?
+    /// For a value that is inherited, not chosen.
+    var isQuiet = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -19,6 +21,7 @@ struct DialogMenuValue: View {
             }
             HStack(spacing: 6) {
                 Text(text)
+                    .foregroundStyle(isQuiet ? .secondary : .primary)
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))

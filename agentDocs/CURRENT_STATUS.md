@@ -66,7 +66,7 @@ What is built and working on `main`, by feature.
   - Look (`plans/DIALOG_REDESIGN.md`): the new project or area is a full-colour band, dashed until it has a name, with the title typed on it. The left column shows the sidebar's areas and projects, all open, with the band where the new one will land (`NewBlockPlacement`). An area's band is grey
   - Fields are plain text under a small label, with a blue box on the focused one. Colour shows its name and opens `PalettePicker`; the description's count shows from 150 of 200; a failed save shows its message under the band
   - Keyboard (`ProjectDialogFocus`): Tab and Shift-Tab go round name, Area, Colour, Description, Cancel, Create and the tabs, and never leave the dialog. Space or an arrow opens Area, Inside and Colour; the arrows move, Return picks, Escape closes only the menu. Left and Right switch the tabs. Return creates from any field, or goes to the name when it's blank; on Cancel it cancels. The tabs show ⌘1 and ⌘2; no other keys are shown
-  - Its shared pieces are in `Core/UICatalog/DialogForm/`, for the calendar item dialog to use next
+  - Its shared pieces are in `Core/UICatalog/DialogForm/`, shared with the create-item popup
 - Project page header: area, title, description, "Updated" date, delete behind a confirmation
 - Header edits in place: title and description save on a typing pause (like content blocks), on Return and when the page is left; a blank title isn't saved and is put back when focus leaves
 - Thin colour bar before the title opens the swatch popover
@@ -101,15 +101,16 @@ What is built and working on `main`, by feature.
 - Tasks can be ticked off
 - Clicking a row opens it to edit
 
-## Create-item popup
-- `CalendarItemDialog`, opened from the rail's "+"
-- A tab each for task, event and cloud
-- Title, and colour (the project's until one is picked)
-- Task: due date and optional time
-- Event: Timed switch with start and end; untimed, a date and a duration (30 min when left blank)
-- Cloud: start and end
-- Location, a Project menu and notes
-- Styled like `ProjectDialog`
+## Create-item popup (`plans/DIALOG_REDESIGN.md`)
+- `TimelineItemDialog`, opened from the rail's "+"; editing and the month view's popover still use the older `CalendarItemDialog`
+- The new item is a full-colour band across the dialog, with the title typed on it. Its left end sits at its time on a timeline of every project's items, each in its own colour
+  - The band stays put and the hours move behind it: about an hour before the start and five after, past midnight too. A longer item runs down the timeline and off the bottom
+  - An event is solid, a cloud the same shape but muted, a task a line with its circle; with no time, a dashed band above the morning
+- A tab each for task, event and cloud (Cmd-1, Cmd-2, Cmd-3)
+- Task: due date and optional time. Event: Timed switch, with start and end, or a day and a length (30 min when left blank). Cloud: start and end
+- Project, Colour ("Same as <project>" until one is picked), Location (not for tasks) and Notes
+- No item stores a colour unless one was picked for it, clouds included
+- Keyboard (`ItemDialogFocus`): Tab goes round every field and never leaves the dialog; Up and Down move a time by 15 minutes and a date by a day, the start carrying the end along; Space flips Timed and opens dates, Project and Colour; Return creates, or goes to the field to fix; in Notes it adds a line and Cmd-Return creates
 - Creation goes through `BlockStore.insertChild`
 - A cloud that overlaps any other cloud, in any project, is refused with the name of the one it hits
 
@@ -125,7 +126,7 @@ What is built and working on `main`, by feature.
 - The edited item is left out of the preview's blocks
 
 ## Calendar preview
-- Strip down the right of the create-item popup
+- Strip down the right of the edit popup
 - Scrolling view of the days the new item covers (at most 31)
 - Shows the chosen project's events, tasks and clouds on a real clock
 - Same scale as the rail, with each block at its own minute

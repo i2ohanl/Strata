@@ -152,6 +152,25 @@ nonisolated struct CalendarItemDraft: Equatable {
         }
     }
 
+    /// Carries the end along, over midnight too. Does nothing while there is no start time.
+    mutating func shiftStart(byMinutes minutes: Int) {
+        guard let startTime else { return }
+        let moved = CalendarDate.dateAndTime(atMinutesSinceEpoch: startDate.minutesSinceEpoch(at: startTime) + minutes)
+        moveStart(date: moved.0, time: moved.1)
+    }
+
+    mutating func shiftEnd(byMinutes minutes: Int) {
+        guard let endTime else { return }
+        (endDate, self.endTime) = CalendarDate.dateAndTime(
+            atMinutesSinceEpoch: endDate.minutesSinceEpoch(at: endTime) + minutes)
+    }
+
+    mutating func shiftDue(byMinutes minutes: Int) {
+        guard let dueTime else { return }
+        (startDate, self.dueTime) = CalendarDate.dateAndTime(
+            atMinutesSinceEpoch: startDate.minutesSinceEpoch(at: dueTime) + minutes)
+    }
+
     // MARK: - Validity
 
     /// `nil` while either time is blank.
@@ -200,8 +219,8 @@ nonisolated struct CalendarItemDraft: Equatable {
     // MARK: - The block
 
     /// Blank notes and location are omitted rather than stored empty.
-    /// A cloud with no colour of its own takes `projectColor`; an event or task follows the project.
-    func payload(projectColor: String?, timeZone zone: TimeZoneID? = nil) -> BlockPayload? {
+    /// An item with no colour of its own stores none, and follows its project.
+    func payload(timeZone zone: TimeZoneID? = nil) -> BlockPayload? {
         guard isValid else { return nil }
 
         let title = title.trimmed
@@ -229,7 +248,7 @@ nonisolated struct CalendarItemDraft: Equatable {
             guard let startTime, let endTime else { return nil }
             let time = CloudTime(startDate: startDate, startTime: startTime,
                                  endDate: endDate, endTime: endTime, timezone: timeZone)
-            return .cloud(time, CloudContent(title: title, color: own ?? projectColor,
+            return .cloud(time, CloudContent(title: title, color: own,
                                              description: notes, location: location))
         }
     }
@@ -246,11 +265,11 @@ nonisolated struct CalendarItemDraft: Equatable {
         return Array(touched.prefix(Self.maxCalendarPreviewDays))
     }
 
-    func previewPayload(projectColor: String?, timeZone: TimeZoneID? = nil) -> BlockPayload? {
+    func previewPayload(timeZone: TimeZoneID? = nil) -> BlockPayload? {
         guard endError == nil, durationError == nil else { return nil }
         var preview = self
         if title.trimmedOrNil == nil { preview.title = "New \(type.label.lowercased())" }
-        return preview.payload(projectColor: projectColor, timeZone: timeZone)
+        return preview.payload(timeZone: timeZone)
     }
 
     // MARK: - Labels

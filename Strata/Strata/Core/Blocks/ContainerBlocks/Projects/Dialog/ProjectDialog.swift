@@ -68,29 +68,11 @@ struct ProjectDialog: View {
 
             dialog
         }
-        .task { await holdFocus(at: .title) }
         .onChange(of: tab) {
             error = nil
             if focus != .tabs { focus = .title }
         }
-        .onChange(of: openField) { closed, open in
-            if open == nil, newAreaName == nil { focus = closed }
-        }
-        .onChange(of: focus) { old, new in
-            // Losing focus would leave Tab to the window behind.
-            guard new == nil, openField == nil else { return }
-            let stop = old.flatMap { stops.contains($0) ? $0 : nil } ?? .title
-            Task { await holdFocus(at: stop) }
-        }
-        .onKeyPress(phases: [.down, .repeat], action: moveFocus)
-    }
-
-    /// Asks again for a moment: the window can hand the keyboard back to a button or row behind, as when a menu closes.
-    private func holdFocus(at stop: ProjectDialogFocus) async {
-        for _ in 0..<10 {
-            if focus == nil, openField == nil { focus = stop }
-            try? await Task.sleep(for: .milliseconds(30))
-        }
+        .dialogFocus($focus, stops: stops, openField: $openField)
     }
 
     private var stops: [ProjectDialogFocus] {
@@ -98,13 +80,6 @@ struct ProjectDialog: View {
         case .project: ProjectDialogFocus.projectStops(isNamingArea: newAreaName != nil)
         case .area: ProjectDialogFocus.areaStops
         }
-    }
-
-    private func moveFocus(_ press: KeyPress) -> KeyPress.Result {
-        guard openField == nil, press.key == .tab || press.key == .backTab else { return .ignored }
-        let backwards = press.key == .backTab || press.modifiers.contains(.shift)
-        focus = (focus ?? .title).next(in: stops, backwards: backwards)
-        return .handled
     }
 
     private var dialog: some View {

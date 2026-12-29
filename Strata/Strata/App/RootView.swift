@@ -94,9 +94,9 @@ struct RootView: View {
                         self.newProjectTab = nil
                     })
             } else if isCreatingItem, let project = selectedProject {
-                CalendarItemDialog(
+                TimelineItemDialog(
                     projects: store.projects, initialProjectID: project.id,
-                    calendarBlocks: calendarBlocks(inProject:),
+                    loadBlocks: calendarBlocksAcrossProjects,
                     onCancel: { isCreatingItem = false },
                     onSave: { payload, projectID in
                         try store.blocks.insertChild(payload, inParent: projectID, after: nil)
@@ -171,6 +171,15 @@ struct RootView: View {
         let mode: MainMode
         let revision: Int
         let projectIDs: [UUID]
+    }
+
+    private func calendarBlocksAcrossProjects() -> [Block] {
+        do {
+            return try store.calendarBlocksAcrossProjects()
+        } catch {
+            loadError = error.localizedDescription
+            return []
+        }
     }
 
     private func calendarBlocks(inProject projectID: UUID) -> [Block] {

@@ -9,6 +9,7 @@ import SwiftUI
 struct DialogColorField<Stop: Hashable>: View {
     let name: String
     let shown: Color
+    var isInherited = false
     @Binding var selection: ColorPalette
     let stop: Stop
     let focus: FocusState<Stop?>.Binding
@@ -17,7 +18,7 @@ struct DialogColorField<Stop: Hashable>: View {
     var body: some View {
         DialogFormField(label: "Colour") {
             Button { isOpen = true } label: {
-                DialogMenuValue(text: name, dotColor: shown)
+                DialogMenuValue(text: name, dotColor: shown, isQuiet: isInherited)
             }
             .buttonStyle(.plain)
             .focusable(false)

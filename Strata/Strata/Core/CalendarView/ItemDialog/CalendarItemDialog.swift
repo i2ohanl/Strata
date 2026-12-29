@@ -359,7 +359,7 @@ struct CalendarItemDialog: View {
     }
 
     private func save() {
-        guard let payload = draft.payload(projectColor: projectColor) else { return }
+        guard let payload = draft.payload() else { return }
         let verb = editing == nil ? "create" : "save"
         do {
             try onSave(payload, draft.projectID)

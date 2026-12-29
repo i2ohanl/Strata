@@ -9,6 +9,8 @@ struct DialogFooter<Stop: Hashable>: View {
     let confirmTitle: String
     /// Only dims the button: confirming still runs, so the form can point at what is missing.
     let canConfirm: Bool
+    /// Return, unless the focused field takes Return itself.
+    var confirmShortcut = KeyboardShortcut.defaultAction
     /// Off while Escape means something else, such as closing a field.
     var cancelsOnEscape = true
     let cancelStop: Stop
@@ -27,7 +29,7 @@ struct DialogFooter<Stop: Hashable>: View {
                 .dialogFocusRing(focus.wrappedValue == cancelStop)
                 .dialogKeyStop(cancelStop, focus: focus, keys: [.space, .return]) { _ in onCancel() }
             Button(confirmTitle, action: onConfirm)
-                .keyboardShortcut(focus.wrappedValue == cancelStop ? nil : .defaultAction)
+                .keyboardShortcut(focus.wrappedValue == cancelStop ? nil : confirmShortcut)
                 .buttonStyle(DialogButtonStyle(role: .confirm, isDimmed: !canConfirm))
                 .focusable(false)
                 .dialogFocusRing(focus.wrappedValue == confirmStop)

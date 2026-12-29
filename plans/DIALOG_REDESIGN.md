@@ -1,6 +1,6 @@
 # Dialog redesign: "the block is the form"
 
-Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and waits for the author's approval. The item dialog and popover are not started.
+Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30) and waits for the author's review. Next: its hard cases (step 4). Editing and the month popover still use the old dialog.
 
 ## What it is
 
@@ -32,7 +32,7 @@ From the author, 2026-12-29:
 
 - Tabs top left. For an event, the Timed switch is top right, in the project's colour. Flipping it changes only the Starts and Ends row, so nothing else moves. Tasks have no switch, as their time is optional ("Add time"), and clouds are always timed.
 - Below the band, in two columns: Starts and Ends, Project and Colour, then Location and Notes. A field is plain text with a small label above, with no box until it has focus.
-- The band shows the times and length on the timeline side. Tasks are a line, with their done circle beside the title. Clouds have rounder ends and a muted fill with light text.
+- The band shows the times and length on the timeline side. Tasks are a line, with their done circle beside the title. Clouds have a muted fill with light text, and the same corners and text position as events (author, 2026-12-30, unlike the mockups' rounder ends).
 - **Overlaps**: the new item takes its own column beside what it overlaps.
 - **Lengths**: under half an hour, the timeline end is half the band's height. Past midnight and over several days, it runs down the timeline, which changes to a row per day for several days.
 - **No time**: a dashed band at the top of the day. An event with Timed off shows its length (30 min when blank). With Timed on and no times yet, as Cmd-N opens it, the band says "Add times". A task is "Due that day", and a cloud needs times before it can be created.
@@ -98,11 +98,17 @@ Found while building the project and area dialog, 2026-12-29:
 - SwiftUI's `Menu` can't be opened by a key, so the fields open a native menu themselves (`PopUpMenu`).
 - When a dialog opens, the window can hand the keyboard back to a button behind it, so the dialog asks for it again for a moment (`ProjectDialog.holdFocus`). The item dialog will need the same.
 - "+ New" ▸ New Area opens this dialog on its Area tab (author, 2026-12-29). New Area Inside still names the area in the sidebar.
-- Still to check, for the item dialog: Return in Notes, Up and Down in the date and time fields, and Cmd-1 to Cmd-3 in the popover.
+- Still to check: Cmd-1 to Cmd-3 in the popover.
+
+Found while building the item dialog, 2026-12-30:
+- Return in Notes adds a line only because the field catches it first; Create moves to Cmd-Return while Notes has focus.
+- A field with its own submit action keeps Return from reaching Create, so the time fields have none.
+- Keeping focus and moving Tab is now shared by both dialogs (`dialogFocus`, `DialogStop`).
+- Left for step 4: a cloud's band blends into an item of the same colour behind it, and an untimed item, an end before the start and a clash only have a plain version.
 
 ## Open questions
 
-None.
+- The old preview drew a "now" line on today. The mockups have none, so the new timeline leaves it out. Should it come back?
 
 ## Build order
 

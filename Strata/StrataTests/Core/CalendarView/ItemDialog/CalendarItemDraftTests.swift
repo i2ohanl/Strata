@@ -105,7 +105,7 @@ struct CalendarItemDraftTests {
         var draft = draft(at: "10:12", on: "2026-10-06", through: "2026-10-08")
         draft.title = "Hackathon"
         draft.isTimed = false
-        guard case let .event(.unplaced(startDate, minutes), _)? = draft.payload(projectColor: nil) else {
+        guard case let .event(.unplaced(startDate, minutes), _)? = draft.payload() else {
             Issue.record("Expected an unplaced event")
             return
         }
@@ -127,7 +127,7 @@ struct CalendarItemDraftTests {
     @Test func anEventLeftBlankIsSavedAsUntimed() {
         var draft = draft(blankTimes: true)
         draft.title = "Call bank"
-        #expect(draft.payload(projectColor: nil) == .event(
+        #expect(draft.payload() == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 30), EventContent(title: "Call bank")))
     }
 
@@ -159,7 +159,7 @@ struct CalendarItemDraftTests {
         var draft = draft(.cloud, blankTimes: true)
         draft.title = "Study"
         #expect(!draft.isValid)
-        #expect(draft.previewPayload(projectColor: nil) == nil)
+        #expect(draft.previewPayload() == nil)
         draft.startTime = time("09:00")
         draft.endTime = time("10:00")
         #expect(draft.isValid)
@@ -232,6 +232,34 @@ struct CalendarItemDraftTests {
         #expect(draft.isValid)
     }
 
+    // MARK: - Moving by minutes
+
+    @Test func movingTheStartCarriesTheEndOverMidnight() {
+        var draft = draft(.event, at: "22:40")
+        draft.shiftStart(byMinutes: 60)
+        #expect(draft.startDate == date("2026-09-29"))
+        #expect(draft.startTime == time("00:00"))
+        #expect(draft.endTime == time("01:00"))
+        #expect(draft.spanMinutes == 60)
+    }
+
+    @Test func movingTheEndLeavesTheStart() {
+        var draft = draft(.event)
+        draft.shiftEnd(byMinutes: -15)
+        #expect(draft.startTime == time("10:30"))
+        #expect(draft.endTime == time("11:15"))
+    }
+
+    @Test func aDueTimeMovesOnlyOnceThereIsOne() {
+        var draft = draft(.task)
+        draft.shiftDue(byMinutes: 15)
+        #expect(draft.dueTime == nil)
+        draft.dueTime = time("00:05")
+        draft.shiftDue(byMinutes: -15)
+        #expect(draft.dueTime == time("23:50"))
+        #expect(draft.startDate == date("2026-09-27"))
+    }
+
     // MARK: - The block
 
     @Test func aTaskWithoutATimeIsUnplaced() {
@@ -239,7 +267,7 @@ struct CalendarItemDraftTests {
         draft.title = "  Ch. 1 draft "
         draft.color = .coral
 
-        #expect(draft.payload(projectColor: "#ffd3b6", timeZone: zone) == .task(
+        #expect(draft.payload(timeZone: zone) == .task(
             .unplaced(date: date("2026-09-28")),
             TaskContent(title: "Ch. 1 draft", color: "#ff7480")))
     }
@@ -250,7 +278,7 @@ struct CalendarItemDraftTests {
         draft.dueTime = time("17:00")
         draft.notes = "Re: amendment"
 
-        #expect(draft.payload(projectColor: nil, timeZone: zone) == .task(
+        #expect(draft.payload(timeZone: zone) == .task(
             .placed(date: date("2026-09-28"), time: time("17:00"), timezone: zone),
             TaskContent(title: "Email ethics office", description: "Re: amendment")))
     }
@@ -260,7 +288,7 @@ struct CalendarItemDraftTests {
         draft.title = "Supervisor meeting"
         draft.location = "  "
 
-        #expect(draft.payload(projectColor: "#ffd3b6", timeZone: zone) == .event(
+        #expect(draft.payload(timeZone: zone) == .event(
             .placed(startDate: date("2026-09-28"), startTime: time("10:30"),
                     endDate: date("2026-09-28"), endTime: time("11:30"), timezone: zone),
             EventContent(title: "Supervisor meeting")))
@@ -271,28 +299,28 @@ struct CalendarItemDraftTests {
         draft.title = "Draft figures"
         draft.isTimed = false
 
-        #expect(draft.payload(projectColor: nil, timeZone: zone) == .event(
+        #expect(draft.payload(timeZone: zone) == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 30),
             EventContent(title: "Draft figures")))
 
         draft.durationText = "120"
-        #expect(draft.payload(projectColor: nil, timeZone: zone) == .event(
+        #expect(draft.payload(timeZone: zone) == .event(
             .unplaced(startDate: date("2026-09-28"), durationMinutes: 120),
             EventContent(title: "Draft figures")))
     }
 
-    @Test func aCloudTakesTheProjectColourWhenNoneWasPicked() {
+    @Test func aCloudStoresOnlyAColourPickedForIt() {
         var draft = draft(.cloud)
         draft.title = "Writing time"
 
-        guard case let .cloud(_, content)? = draft.payload(projectColor: "#ffd3b6", timeZone: zone) else {
+        guard case let .cloud(_, content)? = draft.payload(timeZone: zone) else {
             Issue.record("expected a cloud")
             return
         }
-        #expect(content.color == "#ffd3b6")
+        #expect(content.color == nil)
 
         draft.color = .rose
-        guard case let .cloud(_, picked)? = draft.payload(projectColor: "#ffd3b6", timeZone: zone) else {
+        guard case let .cloud(_, picked)? = draft.payload(timeZone: zone) else {
             Issue.record("expected a cloud")
             return
         }
@@ -300,7 +328,7 @@ struct CalendarItemDraftTests {
     }
 
     @Test func anInvalidDraftMakesNoBlock() {
-        #expect(draft(.event).payload(projectColor: nil) == nil)
+        #expect(draft(.event).payload() == nil)
     }
 
     @Test func switchingTypeKeepsTheSharedFieldsAndTheOthersWait() {
@@ -349,16 +377,16 @@ struct CalendarItemDraftTests {
 
     @Test func previewNamesAnUntitledDraftAndSkipsABrokenOne() {
         var draft = draft(.event)
-        guard case let .event(_, content)? = draft.previewPayload(projectColor: nil) else {
+        guard case let .event(_, content)? = draft.previewPayload() else {
             Issue.record("expected an event preview")
             return
         }
         #expect(content.title == "New event")
-        #expect(draft.payload(projectColor: nil) == nil)
+        #expect(draft.payload() == nil)
 
         draft.endTime = draft.startTime
         draft.endDate = draft.startDate
-        #expect(draft.previewPayload(projectColor: nil) == nil)
+        #expect(draft.previewPayload() == nil)
     }
 
     // MARK: - Editing
@@ -382,7 +410,7 @@ struct CalendarItemDraftTests {
         for payload in payloads {
             let draft = try #require(CalendarItemDraft(editing: block(payload)))
             #expect(draft.projectID == project)
-            #expect(draft.payload(projectColor: "#ffd3b6") == payload)
+            #expect(draft.payload() == payload)
         }
     }
 

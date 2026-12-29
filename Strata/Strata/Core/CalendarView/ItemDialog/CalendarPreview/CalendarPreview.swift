@@ -52,7 +52,7 @@ struct CalendarPreview: View {
     }
 
     private var draftBlocks: [Block] {
-        guard let payload = draft.previewPayload(projectColor: project?.color) else { return [] }
+        guard let payload = draft.previewPayload() else { return [] }
         return [Block(id: draftID, ownerID: draftID, payload: payload, updatedAt: Date())]
     }
 
