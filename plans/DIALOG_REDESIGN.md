@@ -2,7 +2,7 @@
 
 # Dialog redesign: "the block is the form"
 
-Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30), with its hard cases (step 4). Editing and deleting are built (step 5, 2026-12-30). All of these are approved. So is the month popover (step 6, 2026-12-30). The keyboard path was checked in all three and its gaps fixed (step 7, 2026-12-30), which waits for the author's review. The docs below are updated.
+Status: look signed off on mockups by the author, 2026-12-29. The project and area dialog is built, keyboard included (build order steps 1 and 2, and its part of 7), and approved. The item dialog is built for a new item from the rail's "+" (step 3, 2026-12-30), with its hard cases (step 4). Editing and deleting are built (step 5, 2026-12-30). All of these are approved. So is the month popover (step 6, 2026-12-30). The keyboard path was checked in all three and its gaps fixed (step 7, 2026-12-30), and the author has reviewed it. The docs below are updated.
 
 ## What it is
 
@@ -119,7 +119,7 @@ Settled while building editing and deleting, 2026-12-30:
 - The delete question opens on "Delete event", so Return deletes and Escape keeps the item (author). Tab moves only between its two buttons, and nothing else in the dialog can be used until it is answered.
 - Delete comes after Save in the Tab order (author), so Shift-Tab from the title reaches it. The type and the project aren't stops, as they are fixed.
 - Holding Return on Delete doesn't answer the question too: only a fresh press does.
-- An untimed event switched to Timed starts at 08:00 on its day (the next half hour if that's today) and keeps its length. Before, it could end before it started. Not yet confirmed by the author.
+- An untimed event switched to Timed starts at 08:00 on its day (the next half hour if that's today) and keeps its length. Before, it could end before it started. Confirmed by the author.
 - While a removed colour shows as "Custom", no colour is ringed in the pop-out, and closing it changes nothing.
 - The old centred dialog and its calendar preview are gone; `CalendarItemDialog` is only the month popover now.
 - The timeline's date sits level with the type tabs, not up by the dialog's top edge as in the mockups (author). The hours start below it, so a little less shows above the band.
