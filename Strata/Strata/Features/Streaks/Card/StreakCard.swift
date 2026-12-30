@@ -170,3 +170,87 @@ struct StreakCard: View {
         }
     }
 }
+
+private struct StreakGridCell: View {
+    let streak: Streak
+    let progress: StreakProgress
+    let today: CalendarDate
+
+    var body: some View {
+        HStack(spacing: 8) {
+            StreakCardBadge(
+                streak: streak, isMarkedToday: progress.isMarkedToday, isDueToday: progress.isDue(on: today))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("\(progress.count)")
+                    .font(.system(size: 15, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color(stored: streak.color.count))
+                Text(streak.name)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private struct StreakListRow: View {
+    let streak: Streak
+    let progress: StreakProgress
+    let today: CalendarDate
+
+    private var isDueToday: Bool { progress.isDue(on: today) }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            StreakCardBadge(streak: streak, isMarkedToday: progress.isMarkedToday, isDueToday: isDueToday)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(streak.name)
+                    .fontWeight(.medium)
+                    .lineLimit(1)
+                Text(progress.dueText(today: today))
+                    .font(.system(size: 11))
+                    .foregroundStyle(isDueToday ? AnyShapeStyle(.streakDue) : AnyShapeStyle(.secondary))
+            }
+            Spacer(minLength: 0)
+            Text("\(progress.count)")
+                .font(.system(size: 17, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(Color(stored: streak.color.count))
+        }
+    }
+}
+
+/// On the card a badge also says how today stands: a tick once marked, a dot while it is the last day to.
+private struct StreakCardBadge: View {
+    let streak: Streak
+    let isMarkedToday: Bool
+    let isDueToday: Bool
+
+    var body: some View {
+        StreakBadge(icon: streak.icon, color: streak.color, size: 28)
+            .overlay(alignment: .topTrailing) {
+                if isMarkedToday {
+                    corner(.streakTick, size: 12) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 7, weight: .heavy))
+                            .foregroundStyle(.onLightFill)
+                    }
+                    .offset(x: 4, y: -3)
+                } else if isDueToday {
+                    corner(.streakDue, size: 9) { EmptyView() }
+                        .offset(x: 2, y: -1)
+                }
+            }
+    }
+
+    /// The ring in the window's colour lifts the mark off the badge.
+    private func corner(_ color: Color, size: CGFloat, @ViewBuilder content: () -> some View) -> some View {
+        Circle()
+            .fill(color)
+            .frame(width: size, height: size)
+            .overlay(content: content)
+            .background(Circle().fill(.windowSurface).padding(-1.5))
+    }
+}

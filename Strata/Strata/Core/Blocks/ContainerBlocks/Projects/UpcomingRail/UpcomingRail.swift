@@ -165,6 +165,81 @@ struct UpcomingRail: View {
     }
 }
 
+private struct GroupHeader: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.caption.weight(.bold))
+                    .tracking(0.8)
+                Spacer()
+                Text(detail)
+                    .font(.caption)
+            }
+            .foregroundStyle(.secondary)
+            Divider()
+        }
+        .padding(.bottom, 2)
+    }
+}
+
+private struct NowLine: View {
+    let time: ClockTime
+    let color: Color
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Rectangle().fill(color).frame(width: 12, height: 1.5)
+            Text(time.description)
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .foregroundStyle(color)
+            Rectangle().fill(color).frame(height: 1.5)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Now, \(time.description)")
+    }
+}
+
+private struct LaterButton: View {
+    let count: Int
+    let isExpanded: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Text(isExpanded ? "Hide later" : "Show later · \(count)")
+                Spacer()
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+            }
+            .fontWeight(.semibold)
+            .foregroundStyle(isExpanded ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .background(isExpanded ? AnyShapeStyle(.primary) : AnyShapeStyle(.clear))
+            .overlay(Rectangle().strokeBorder(.primary, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SubLabel: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(.tertiary)
+            .padding(.top, 4)
+    }
+}
+
 private struct MonthKey: Hashable, Comparable {
     let year: Int
     let month: Int

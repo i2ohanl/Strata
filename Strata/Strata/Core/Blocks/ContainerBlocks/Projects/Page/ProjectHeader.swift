@@ -170,3 +170,77 @@ struct ProjectHeader: View {
         try onSave(trimmedTitle, color, trimmedDescription)
     }
 }
+
+/// The project's area in small grey text. Clicking it offers the others, or a field to name a new one.
+private struct ProjectAreaMenu: View {
+    let areas: [Block]
+    let areaID: UUID
+    @Binding var isNaming: Bool
+    var onMove: (AreaChoice) -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Group {
+            if isNaming {
+                AreaNameField(initialName: "", onSave: { name in
+                    isNaming = false
+                    if let name = name.trimmedOrNil { onMove(.new(name)) }
+                }, onCancel: { isNaming = false })
+                .frame(maxWidth: 240)
+            } else {
+                Menu {
+                    AreaMenuItems(
+                        areas: areas,
+                        selection: Binding(get: { areaID }, set: { onMove(.existing($0)) }),
+                        onNewArea: { isNaming = true })
+                } label: {
+                    Text(areas.first { $0.id == areaID }?.areaTitle ?? "")
+                        .lineLimit(1)
+                        .foregroundStyle(isHovered ? .primary : .secondary)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .onHover { isHovered = $0 }
+                .pointerStyle(.link)
+                .help("Move to another area")
+                .accessibilityLabel("Area")
+            }
+        }
+        .font(.callout)
+    }
+}
+
+private struct ProjectColorBar: View {
+    let color: ColorPalette
+    var onPick: (ColorPalette) -> Void
+
+    @State private var isPicking = false
+    @State private var isHovered = false
+
+    var body: some View {
+        Button {
+            isPicking = true
+        } label: {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(color.assetName))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.outline))
+                .frame(width: 9, height: 34)
+                .opacity(isHovered ? .strong : nil)
+                // A wider grab area than the bar itself.
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .pointerStyle(.link)
+        .help("Change colour")
+        .accessibilityLabel("Colour")
+        .popover(isPresented: $isPicking, arrowEdge: .bottom) {
+            PalettePicker(selection: Binding(get: { color }, set: onPick)) { isPicking = false }
+        }
+    }
+}

@@ -26,10 +26,6 @@ Known bugs, whatever the phase. Ranked by severity, worst first: losing data, th
 Released 2026-11-18. Release notes: `docs/releaseNotes/v0.md`.
 
 ## Phase v1
-1. Cleanup: Merge small single-use files into their parent's file
-    - Description: The one-type-per-file rule has left many tiny files (on 2026-12-30, 147 of the app's 245 Swift files were 40 lines or shorter). A component used by only one other component always goes in that component's file, `private` where possible; it moves out only when a second file uses it. The aim is fewer files, with no change in behaviour
-        - **First, revisit the rule with the author**: "One primary type per file" in `CODING_STANDARDS.md`, and what there conflicts with merging: one file per subview for views with several subviews, and splitting at roughly 300 lines. Settle whether the new rule covers only views or logic types too, then update the standards before merging anything
-        - Then merge one folder at a time, so each step is easy to review
 1. Feature: New indicator for colour view bars cut at the 08:00–22:00 window
     - Description: A bar in the month colour view that runs past 08:00 or 22:00 is cut square, left open on that side and hatched in its own colour (`MonthFillBand`). Since the elapsed-time hatching (`.elapsedHatch`) was added behind each day box, the two hatchings blur together. Replace the cut bar's hatching with a different indicator; settle its look with the author. Decide at the same time whether bars get a solid `.windowSurface` base under their tint, as pills did, so the day's hatching stops at their edges.
 1. Feature: Crossing off days in the month view
